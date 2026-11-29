@@ -1,0 +1,544 @@
+
+<section id="projectCollectionWindow"
+         class="project-collection-window">
+
+    <style>
+
+        .project-collection-window {
+            width: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+            background: #151515;
+            color: #eeeeee;
+            border: 1px solid #444;
+            border-radius: 10px;
+            font-family: Arial, sans-serif;
+        }
+
+        .project-collection-window h2 {
+            margin-top: 0;
+        }
+
+        .collection-statistics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .collection-stat {
+            background: #242424;
+            border: 1px solid #444;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        .collection-stat strong {
+            display: block;
+            font-size: 24px;
+            margin-top: 5px;
+        }
+
+        .collection-category {
+            margin-top: 20px;
+            padding: 15px;
+            background: #202020;
+            border: 1px solid #444;
+            border-radius: 7px;
+        }
+
+        .collection-category h3 {
+            margin-top: 0;
+        }
+
+        .collection-content {
+            max-height: 350px;
+            overflow: auto;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .collection-media-grid {
+            display: grid;
+            grid-template-columns: repeat(
+                auto-fill,
+                minmax(140px, 1fr)
+            );
+            gap: 12px;
+        }
+
+        .collection-media-item {
+            padding: 10px;
+            background: #292929;
+            border: 1px solid #444;
+            border-radius: 6px;
+            overflow-wrap: anywhere;
+        }
+
+        .collection-media-item img,
+        .collection-media-item video {
+            display: block;
+            width: 100%;
+            max-height: 130px;
+            object-fit: contain;
+            background: #080808;
+            margin-bottom: 8px;
+        }
+
+        .collection-status {
+            color: #9bdb9b;
+        }
+
+        .collection-error {
+            color: #ff7777;
+        }
+
+        .collection-window-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+
+        .collection-window-actions button {
+            padding: 10px 15px;
+            cursor: pointer;
+            border: 1px solid #555;
+            border-radius: 5px;
+            background: #333;
+            color: white;
+        }
+
+        .collection-window-actions button:hover {
+            background: #444;
+        }
+
+    </style>
+
+    <header class="collection-window-header">
+
+        <h2>Project Collection Window</h2>
+
+        <p>
+            Live view of all collected project information.
+        </p>
+
+        <p id="collectionStatus"
+           class="collection-status">
+            Waiting for project information...
+        </p>
+
+        <p id="collectionTimestamp">
+            No collection completed yet.
+        </p>
+
+    </header>
+
+    <!-- COLLECTION COUNTS -->
+
+    <div class="collection-statistics">
+
+        <div class="collection-stat">
+            Text Fields
+            <strong id="collectedTextCount">0</strong>
+        </div>
+
+        <div class="collection-stat">
+            Images
+            <strong id="collectedImageCount">0</strong>
+        </div>
+
+        <div class="collection-stat">
+            Videos
+            <strong id="collectedVideoCount">0</strong>
+        </div>
+
+        <div class="collection-stat">
+            ZIP / Archives
+            <strong id="collectedArchiveCount">0</strong>
+        </div>
+
+        <div class="collection-stat">
+            Downloads
+            <strong id="collectedDownloadCount">0</strong>
+        </div>
+
+    </div>
+
+    <!-- WINDOW ACTIONS -->
+
+    <div class="collection-window-actions">
+
+        <button type="button"
+                id="refreshCollectionButton">
+            Collect Now
+        </button>
+
+        <button type="button"
+                id="copyCollectionButton">
+            Copy Collection JSON
+        </button>
+
+    </div>
+
+    <!-- TEXT INFORMATION -->
+
+    <div class="collection-category">
+
+        <h3>Text Information</h3>
+
+        <pre id="collectionTextFields"
+             class="collection-content">No text collected.</pre>
+
+    </div>
+
+    <!-- IMAGES -->
+
+    <div class="collection-category">
+
+        <h3>Project Images</h3>
+
+        <div id="collectionImages"
+             class="collection-media-grid">
+            No images collected.
+        </div>
+
+    </div>
+
+    <!-- VIDEOS -->
+
+    <div class="collection-category">
+
+        <h3>Project Videos</h3>
+
+        <div id="collectionVideos"
+             class="collection-media-grid">
+            No videos collected.
+        </div>
+
+    </div>
+
+    <!-- ARCHIVES -->
+
+    <div class="collection-category">
+
+        <h3>ZIP Files and Archives</h3>
+
+        <pre id="collectionArchives"
+             class="collection-content">No archives collected.</pre>
+
+    </div>
+
+    <!-- DOWNLOADS -->
+
+    <div class="collection-category">
+
+        <h3>Project Downloads</h3>
+
+        <pre id="collectionDownloads"
+             class="collection-content">No downloads collected.</pre>
+
+    </div>
+
+    <!-- COMPLETE PROJECT JSON -->
+
+    <div class="collection-category">
+
+        <h3>Complete Project Information JSON</h3>
+
+        <pre id="collectionProjectJSON"
+             class="collection-content">Waiting for collection.</pre>
+
+    </div>
+
+</section>
+
+<script>
+
+(function () {
+
+    "use strict";
+
+    if (window.ProjectCollectionWindowInitialized) {
+        return;
+    }
+
+    window.ProjectCollectionWindowInitialized = true;
+
+    const $ = id => document.getElementById(id);
+
+    let currentInformation = null;
+
+    function displayJSON(element, data) {
+
+        if (!element) return;
+
+        element.textContent = JSON.stringify(
+            data,
+            null,
+            2
+        );
+
+    }
+
+    function createFileCard(file) {
+
+        const card = document.createElement("div");
+
+        card.className = "collection-media-item";
+
+        const title = document.createElement("strong");
+
+        title.textContent = file.name || "Unnamed file";
+
+        card.appendChild(title);
+
+        const details = document.createElement("p");
+
+        details.textContent =
+            `${file.type || "Unknown type"} | ` +
+            `${file.sizeMB ?? 0} MB`;
+
+        card.appendChild(details);
+
+        if (file.preview) {
+
+            const preview = document.createElement("img");
+
+            preview.src = file.preview;
+
+            preview.alt = file.name || "Image preview";
+
+            card.appendChild(preview);
+
+        }
+
+        return card;
+
+    }
+
+    function displayMedia(container, files, previews, type) {
+
+        container.replaceChildren();
+
+        let count = 0;
+
+        files.forEach(file => {
+
+            container.appendChild(
+                createFileCard(file)
+            );
+
+            count++;
+
+        });
+
+        previews.forEach(preview => {
+
+            if (!preview.src) return;
+
+            const card = document.createElement("div");
+
+            card.className = "collection-media-item";
+
+            const title = document.createElement("strong");
+
+            title.textContent = preview.name;
+
+            card.appendChild(title);
+
+            if (type === "image") {
+
+                const image = document.createElement("img");
+
+                image.src = preview.src;
+
+                image.alt = preview.alt || preview.name;
+
+                card.appendChild(image);
+
+            } else {
+
+                const video = document.createElement("video");
+
+                video.src = preview.src;
+
+                video.controls = true;
+
+                video.preload = "metadata";
+
+                if (preview.poster) {
+                    video.poster = preview.poster;
+                }
+
+                card.appendChild(video);
+
+            }
+
+            container.appendChild(card);
+
+            count++;
+
+        });
+
+        if (count === 0) {
+
+            container.textContent = "No " + type + " collected.";
+
+        }
+
+    }
+
+    function displayCollection(data) {
+
+        if (!data) return;
+
+        currentInformation = data;
+
+        $("collectionStatus").textContent =
+            "Collection completed successfully.";
+
+        $("collectionTimestamp").textContent =
+            "Last collection: " +
+            new Date(data.collectedAt).toLocaleString();
+
+        $("collectedTextCount").textContent =
+            data.totals.textFields;
+
+        $("collectedImageCount").textContent =
+            data.totals.images;
+
+        $("collectedVideoCount").textContent =
+            data.totals.videos;
+
+        $("collectedArchiveCount").textContent =
+            data.totals.archives;
+
+        $("collectedDownloadCount").textContent =
+            data.totals.downloads;
+
+        displayJSON(
+            $("collectionTextFields"),
+            data.formFields
+        );
+
+        displayMedia(
+            $("collectionImages"),
+            data.images.files,
+            data.images.previews,
+            "image"
+        );
+
+        displayMedia(
+            $("collectionVideos"),
+            data.videos.files,
+            data.videos.previews,
+            "video"
+        );
+
+        displayJSON(
+            $("collectionArchives"),
+            data.archives.files
+        );
+
+        displayJSON(
+            $("collectionDownloads"),
+            data.downloads
+        );
+
+        displayJSON(
+            $("collectionProjectJSON"),
+            data
+        );
+
+    }
+
+    /* AUTOMATIC COLLECTION UPDATE */
+
+    window.addEventListener(
+        "projectInformationCollected",
+        event => {
+
+            displayCollection(event.detail);
+
+        }
+    );
+
+    /* MANUAL REFRESH */
+
+    $("refreshCollectionButton").addEventListener(
+        "click",
+        () => {
+
+            if (
+                window.ProjectInformationCollector &&
+                typeof window.ProjectInformationCollector.refresh === "function"
+            ) {
+
+                const result =
+                    window.ProjectInformationCollector.refresh();
+
+                if (result) {
+                    displayCollection(result);
+                }
+
+            }
+
+        }
+    );
+
+    /* COPY COMPLETE JSON */
+
+    $("copyCollectionButton").addEventListener(
+        "click",
+        async () => {
+
+            if (!currentInformation) {
+                alert("There is no collected information to copy.");
+                return;
+            }
+
+            try {
+
+                await navigator.clipboard.writeText(
+                    JSON.stringify(
+                        currentInformation,
+                        null,
+                        2
+                    )
+                );
+
+                $("collectionStatus").textContent =
+                    "Collection JSON copied successfully.";
+
+            } catch (error) {
+
+                console.error(error);
+
+                $("collectionStatus").textContent =
+                    "Could not copy collection JSON.";
+
+            }
+
+        }
+    );
+
+    /* DISPLAY EXISTING COLLECTION IF AVAILABLE */
+
+    if (window.ProjectCollectedInformation) {
+
+        displayCollection(
+            window.ProjectCollectedInformation
+        );
+
+    }
+
+    console.log(
+        "[PROJECT COLLECTION WINDOW] Initialized."
+    );
+
+})();
+
+</script>

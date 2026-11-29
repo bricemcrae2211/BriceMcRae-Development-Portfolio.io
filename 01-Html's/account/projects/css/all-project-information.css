@@ -1,0 +1,163 @@
+/* =========================================
+   SEARCHABLE PROJECT DATA TREE
+========================================= */
+
+#allProjectInformation {
+    padding: 18px;
+    border: 1px solid #383838;
+    border-radius: 8px;
+    background: #111111;
+}
+
+#allProjectInformationHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+#allProjectInformationHeader h2 {
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(18px, 2.5vw, 24px);
+}
+
+#allProjectInformationHeader p {
+    margin: 6px 0 0;
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#allProjectInformationCount,
+.projectInformationPropertyCount {
+    color: #aaaaaa;
+    font-size: 12px;
+}
+
+#projectInformationSearchContainer {
+    margin-bottom: 14px;
+}
+
+#projectInformationSearch {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 12px;
+    border: 1px solid #484848;
+    border-radius: 5px;
+    background: #191919;
+    color: #ffffff;
+    font: inherit;
+}
+
+#projectInformationSearch:focus-visible {
+    outline: 2px solid #7ab7ff;
+    outline-offset: 2px;
+}
+
+#allProjectInformationContent {
+    display: grid;
+    gap: 10px;
+}
+
+.allProjectInformationEntry {
+    min-width: 0;
+    border: 1px solid #383838;
+    border-radius: 6px;
+    background: #171717;
+    overflow: hidden;
+}
+
+.allProjectInformationEntry > summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    padding: 13px 15px;
+    color: #dddddd;
+    cursor: pointer;
+    list-style: none;
+}
+
+.allProjectInformationEntry > summary::before {
+    content: "+";
+    flex: 0 0 12px;
+    color: #9dcaff;
+    font-weight: 700;
+}
+
+.allProjectInformationEntry[open] > summary::before {
+    content: "-";
+}
+
+.allProjectInformationEntry > summary:hover {
+    background: #222222;
+}
+
+.allProjectInformationEntry > summary h3 {
+    flex: 1 1 100%;
+    margin: 0;
+    color: #ffffff;
+    font-size: 16px;
+}
+
+.projectInformationFilename {
+    min-width: 0;
+    color: #aaaaaa;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.allProjectInformationProperties {
+    display: grid;
+    gap: 7px;
+    padding: 0 15px 15px;
+}
+
+.informationProperty {
+    min-width: 0;
+    padding: 9px 11px;
+    border-left: 2px solid #4d83b6;
+    background: #202020;
+    color: #dddddd;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.informationPropertyName {
+    color: #9dcaff;
+    font-weight: 600;
+}
+
+details.informationProperty > .informationPropertyName {
+    cursor: pointer;
+}
+
+.informationPropertyValue {
+    margin-top: 4px;
+    color: #dddddd;
+    white-space: pre-wrap;
+}
+
+.informationNestedContent {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 0 12px;
+}
+
+@media (max-width: 650px) {
+    #allProjectInformation {
+        padding: 12px;
+    }
+
+    .allProjectInformationEntry > summary {
+        padding: 11px;
+    }
+
+    .allProjectInformationProperties {
+        padding: 0 11px 11px;
+    }
+}

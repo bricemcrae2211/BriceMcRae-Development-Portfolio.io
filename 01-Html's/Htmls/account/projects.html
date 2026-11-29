@@ -1,0 +1,367 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Projects</title>
+
+    <link rel="stylesheet" href="/01-Html's/account/projects/css/my-projects.css">
+    <link rel="stylesheet" href="/01-Html's/account/projects/css/all-project-information.css">
+
+    <!-- RESTORED ACCOUNT AND ADMIN MODE -->
+    <script src="/01-Html's/js/account/account-status.js" defer></script>
+
+    <!-- GLOBAL PROJECT DEBUG STATUS -->
+    <script src="/01-Html's/js/project-card-debug-status.js" defer></script>
+    <script src="/01-Html's/js/project-debug-button.js" defer></script>
+
+    <!-- PROJECT PAGE MODULES -->
+    <script src="/01-Html's/js/projects/project-info.js" defer></script>
+    <script src="/01-Html's/js/projects/project-information-loader.js" defer></script>
+    <script src="/01-Html's/js/projects/project-loader.js" defer></script>
+    <script src="/01-Html's/js/projects/project-debug.js" defer></script>
+    <script src="/01-Html's/js/projects/project-analysis.js" defer></script>
+    <script src="/01-Html's/js/projects/my-projects.js" defer></script>
+
+    <!-- PROJECT DATA VISIBILITY -->
+    <script>
+
+        "use strict";
+
+        /* =====================================
+           CHECK THE ONE GLOBAL STATUS
+        ===================================== */
+
+        function isProjectDebugEnabled() {
+
+            const account = window.AccountStatus;
+
+            return (
+                window.projectDebugStatus === true &&
+                account?.isSignedIn === true &&
+                account.isanadmin === true &&
+                account.isadmin === true
+            );
+
+        }
+
+        function synchronizeProjectDebugMode() {
+
+            if (
+                typeof window.setAllProjectDebugEnabled === "function"
+            ) {
+
+                window.setAllProjectDebugEnabled(false, true);
+
+            } else {
+
+                window.projectDebugAllEnabled = false;
+                window.updateProjectPageVisibility();
+
+            }
+
+        }
+
+
+        /* =====================================
+           UPDATE PROJECT PAGE VISIBILITY
+        ===================================== */
+
+        window.updateProjectPageVisibility = function () {
+
+            const section =
+                document.getElementById("projectsSection");
+
+            if (!section) return;
+
+            const adminEnabled = isProjectDebugEnabled();
+            const enabled =
+                adminEnabled &&
+                window.projectDebugAllEnabled === true;
+
+            /* PROJECT DATA STATUS */
+
+            section.setAttribute(
+                "data-project-data",
+                enabled ? "on" : "off"
+            );
+
+            /* ELEMENTS CONTROLLED BY DEBUG STATUS */
+
+            const dataElementsToToggle = [
+
+                "projectStatusPanel",
+                "projectLoader",
+                "projectCount",
+                "projectsEmpty",
+                "projectError",
+                "debugAndInformation"
+
+            ];
+
+            dataElementsToToggle.forEach(function (id) {
+
+                const element = document.getElementById(id);
+
+                if (!element) return;
+
+                element.hidden = !enabled;
+
+            });
+
+            const debugControls =
+                document.getElementById("debugControls");
+
+            if (debugControls) {
+                debugControls.hidden = !adminEnabled;
+            }
+
+            const allDebugButton =
+                document.getElementById("toggleAllProjectDebug");
+
+            if (allDebugButton) {
+                allDebugButton.textContent =
+                    "Below Cards Debug: " +
+                    (enabled ? "On" : "Off");
+                allDebugButton.setAttribute(
+                    "aria-pressed",
+                    String(enabled)
+                );
+            }
+
+            /* HIDE DEBUG WINDOW WHEN DISABLED */
+
+            if (!enabled) {
+
+                const debugWindow =
+                    document.getElementById("debugWindow");
+
+                if (debugWindow) {
+
+                    debugWindow.hidden = true;
+
+                }
+
+            }
+
+            /* UPDATE ALL PROJECT CARD DEBUG */
+
+            if (
+                typeof window.updateProjectDebugControls === "function"
+            ) {
+
+                window.updateProjectDebugControls();
+
+            }
+
+            console.log(
+                "[PROJECT DATA]",
+                enabled ? "ON" : "OFF"
+            );
+
+        };
+
+
+        /* =====================================
+           LISTEN FOR THE ONE STATUS CHANGE
+        ===================================== */
+
+        window.addEventListener(
+            "projectDebugStatusChanged",
+            synchronizeProjectDebugMode
+        );
+
+        window.addEventListener(
+            "projectDebugAllStatusChanged",
+            function () {
+
+                window.updateProjectPageVisibility();
+
+            }
+        );
+
+
+        /* =====================================
+           INITIALIZE
+        ===================================== */
+
+        function initializeProjectDataVisibility() {
+
+            synchronizeProjectDebugMode();
+
+        }
+
+        if (document.readyState === "loading") {
+
+            document.addEventListener(
+                "DOMContentLoaded",
+                initializeProjectDataVisibility
+            );
+
+        } else {
+
+            initializeProjectDataVisibility();
+
+        }
+
+    </script>
+
+</head>
+
+
+<body>
+
+    <section id="projectsSection" data-project-data="/01-Html's/account/off">
+
+        <!-- PROJECT HEADER -->
+
+        <header id="projectsHeader">
+
+            <div id="projectsHeaderContent">
+
+                <div>
+
+                    <h1>My Projects</h1>
+
+                    <p>
+                        Browse my game development and programming projects.
+                    </p>
+
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <div id="projectsContent">
+
+            <section id="projectStatusPanel" class="projectDataPanel" aria-labelledby="projectStatusHeading">
+                <div class="projectPanelHeading">
+                    <h2 id="projectStatusHeading">Project loading status</h2>
+                    <p>File discovery and validation statistics.</p>
+                </div>
+
+                <div id="projectLoader">
+                    <div id="projectLoadStatus" role="status" aria-live="polite">
+                        Loading project information...
+                    </div>
+
+                    <div id="projectStatistics">
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">JSON Files Found</span>
+                            <span class="projectStatisticValue" id="jsonFoundCount">0</span>
+                        </div>
+
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">Valid JSON Files</span>
+                            <span class="projectStatisticValue" id="validProjectCount">0</span>
+                        </div>
+
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">Invalid JSON Files</span>
+                            <span class="projectStatisticValue" id="invalidProjectCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="projectDirectory" aria-labelledby="projectDirectoryHeading">
+                <div class="projectPanelHeading">
+                    <h2 id="projectDirectoryHeading">Project collection</h2>
+                    <p>Browse the available game development and programming projects.</p>
+                </div>
+
+                <div id="projectCount">0 projects</div>
+
+                <div id="projectCardsContainer" class="projectMasonry"></div>
+
+                <div id="projectsEmpty" hidden>
+                    No projects were found.
+                </div>
+
+                <div id="projectError" role="alert" hidden></div>
+            </section>
+
+            <div id="debugControls">
+                <button
+                    id="analyzeButton"
+                    class="projectControlButton"
+                    type="button"
+                >
+                    Analyze Projects
+                </button>
+
+                <button
+                    id="toggleAllProjectDebug"
+                    class="projectControlButton"
+                    type="button"
+                    aria-pressed="false"
+                >
+                    Below Cards Debug: Off
+                </button>
+            </div>
+
+            <div id="debugAndInformation">
+                <section id="projectDiagnostics" aria-labelledby="projectDiagnosticsHeading">
+                    <div class="projectPanelHeading">
+                        <h2 id="projectDiagnosticsHeading">Project diagnostics</h2>
+                        <p>Inspect project loading and card data.</p>
+                    </div>
+
+                    <section id="debugWindow" hidden aria-labelledby="debugWindowHeading">
+                        <div id="debugHeader">
+                            <h3 id="debugWindowHeading">Project Debug Analysis</h3>
+                            <span id="debugStatus">Waiting for analysis...</span>
+                        </div>
+
+                        <div id="debugSummary"></div>
+
+                        <div class="debugGroup">
+                            <h4 id="debugGoodHeading">GOOD</h4>
+                            <div id="debugGoodList" class="debugList"></div>
+                        </div>
+
+                        <div class="debugGroup">
+                            <h4 id="debugBadHeading">BAD</h4>
+                            <div id="debugBadList" class="debugList"></div>
+                        </div>
+                    </section>
+                </section>
+
+                <section id="allProjectInformation" aria-labelledby="allProjectInformationTitle">
+                    <div id="allProjectInformationHeader">
+                        <div>
+                            <h2 id="allProjectInformationTitle">All Project Information</h2>
+                            <p>Search project files and expand a project to inspect its fields.</p>
+                        </div>
+
+                        <span id="allProjectInformationCount">0 projects</span>
+                    </div>
+
+                    <div id="projectInformationSearchContainer">
+                        <input
+                            type="search"
+                            id="projectInformationSearch"
+                            placeholder="Search project information..."
+                            aria-label="Search all project information"
+                        >
+                    </div>
+
+                    <div id="allProjectInformationContent">
+                        <p>Project information will appear here after loading.</p>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+
+    </section>
+
+</body>
+
+</html>

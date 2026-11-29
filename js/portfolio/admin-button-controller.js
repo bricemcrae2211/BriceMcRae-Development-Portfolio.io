@@ -45,20 +45,6 @@
         }
 
         /* =====================================
-           SAVE ADMIN MODE
-        ===================================== */
-
-        function saveAdminMode() {
-
-            if (
-                typeof AccountStatus.saveStatus === "function"
-            ) {
-                AccountStatus.saveStatus();
-            }
-
-        }
-
-        /* =====================================
            UPDATE BUTTON DISPLAY
         ===================================== */
 
@@ -67,9 +53,12 @@
             const hasAccess =
                 hasAdminAccess();
 
-            if (!hasAccess) {
-
-                AccountStatus.isadmin = false;
+            if (
+                !hasAccess &&
+                AccountStatus.isadmin === true
+            ) {
+                AccountStatus.setAdmin(false);
+                return;
 
             }
 
@@ -122,8 +111,6 @@
 
                 if (!hasAdminAccess()) {
 
-                    AccountStatus.isadmin = false;
-
                     updateButton();
 
                     notifyAdminPage();
@@ -132,14 +119,9 @@
 
                 }
 
-                AccountStatus.isadmin =
-                    AccountStatus.isadmin !== true;
-
-                saveAdminMode();
-
-                updateButton();
-
-                notifyAdminPage();
+                AccountStatus.setAdmin(
+                    AccountStatus.isadmin !== true
+                );
 
             }
         );

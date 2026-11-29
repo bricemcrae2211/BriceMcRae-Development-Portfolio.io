@@ -1,0 +1,891 @@
+
+<!-- =====================================================
+     PROJECT DOWNLOADS SECTION
+     COMPLETE HTML + CSS + JAVASCRIPT
+
+     FEATURES
+     01. ZIP drag and drop.
+     02. ZIP file picker.
+     03. Optional ZIP files.
+     04. Download title.
+     05. Download version.
+     06. Download description.
+     07. Add Download.
+     08. Edit ZIP.
+     09. Replace ZIP.
+     10. Edit download information.
+     11. Save Changes.
+     12. Cancel Edit.
+     13. Remove Download.
+     14. ProjectState integration.
+     15. JSON update events.
+===================================================== -->
+
+<section class="project-section dropdown-section" id="projectDownloadsSection">
+
+    <button type="button"
+            class="dropdown-header downloads-header"
+            aria-expanded="false"
+            aria-controls="projectDownloadsDropdown">
+        <span>Project Downloads</span>
+        <span class="dropdown-arrow">▼</span>
+    </button>
+
+    <div class="dropdown-content downloads-content" id="projectDownloadsDropdown" hidden>
+
+        <div class="downloads-group">
+
+            <h3 id="downloadFormHeading">Add Project Download</h3>
+
+            <div class="downloads-edit-notice" id="downloadsEditNotice" hidden>
+                You are editing an existing download.
+            </div>
+
+            <div class="downloads-drop-area" id="downloadsDropArea" tabindex="0" role="button">
+                <div class="downloads-drop-icon">📁</div>
+                <strong>Drag and drop a ZIP file here</strong>
+                <span>Or click to select a ZIP file</span>
+                <div id="selectedZipName">No ZIP file selected</div>
+            </div>
+
+            <input type="file"
+                   id="downloadsZipInput"
+                   accept=".zip,application/zip,application/x-zip-compressed"
+                   hidden>
+
+            <div class="downloads-field">
+                <label for="downloadTitleInput">Download Title</label>
+                <input type="text" id="downloadTitleInput" placeholder="Enter download title">
+            </div>
+
+            <div class="downloads-field">
+                <label for="downloadVersionInput">Download Version</label>
+                <input type="text" id="downloadVersionInput" placeholder="Example: 1.0.0">
+            </div>
+
+            <div class="downloads-field">
+                <label for="downloadDescriptionInput">Download Description</label>
+                <textarea id="downloadDescriptionInput" rows="4" placeholder="Describe this download..."></textarea>
+            </div>
+
+            <button type="button" id="addProjectDownloadButton" class="downloads-add-button">
+                Add Download
+            </button>
+
+            <div class="downloads-edit-actions" id="downloadsEditActions" hidden>
+                <button type="button" id="saveProjectDownloadEditButton" class="downloads-save-button">
+                    Save Changes
+                </button>
+
+                <button type="button" id="cancelProjectDownloadEditButton" class="downloads-cancel-button">
+                    Cancel Edit
+                </button>
+            </div>
+
+            <div id="downloadsMessage" class="downloads-message" aria-live="polite"></div>
+
+        </div>
+
+        <hr>
+
+        <div class="downloads-group">
+
+            <h3>Added Project Downloads</h3>
+
+            <div id="publishedDownloadsCount">0 downloads added</div>
+
+            <div id="publishedDownloadsList">
+                <div class="downloads-empty">No downloads have been added yet.</div>
+            </div>
+
+        </div>
+
+    </div>
+</section>
+
+
+<style>
+
+/* =====================================================
+   PROJECT DOWNLOADS CSS
+===================================================== */
+
+#projectDownloadsSection {
+    width: 100%;
+}
+
+#projectDownloadsSection * {
+    box-sizing: border-box;
+}
+
+#projectDownloadsSection .downloads-content {
+    padding: 20px;
+}
+
+#projectDownloadsSection .downloads-group {
+    margin-bottom: 25px;
+}
+
+#projectDownloadsSection h3 {
+    margin: 0 0 18px;
+}
+
+#projectDownloadsSection button {
+    cursor: pointer;
+    font: inherit;
+}
+
+/* DROP AREA */
+
+#projectDownloadsSection .downloads-drop-area {
+    border: 2px dashed #777;
+    border-radius: 10px;
+    padding: 35px 20px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+#projectDownloadsSection .downloads-drop-area:hover,
+#projectDownloadsSection .downloads-drop-area.drag-over {
+    border-color: #4b9cff;
+    background: rgba(75,156,255,0.10);
+}
+
+#projectDownloadsSection .downloads-drop-icon {
+    font-size: 35px;
+}
+
+#projectDownloadsSection #selectedZipName {
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+    font-weight: bold;
+}
+
+/* INPUTS */
+
+#projectDownloadsSection .downloads-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 17px;
+}
+
+#projectDownloadsSection .downloads-field input,
+#projectDownloadsSection .downloads-field textarea {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #777;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+#projectDownloadsSection .downloads-field textarea {
+    resize: vertical;
+}
+
+/* ADD BUTTON */
+
+#projectDownloadsSection .downloads-add-button {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 7px;
+    background: #287bd1;
+    color: white;
+    font-weight: bold;
+}
+
+#projectDownloadsSection .downloads-add-button:hover {
+    background: #1766b7;
+}
+
+/* EDIT NOTICE */
+
+#projectDownloadsSection .downloads-edit-notice {
+    padding: 12px;
+    margin-bottom: 15px;
+    border: 1px solid #d49b35;
+    border-radius: 6px;
+    background: rgba(212,155,53,0.12);
+}
+
+/* EDIT ACTIONS */
+
+#projectDownloadsSection .downloads-edit-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+#projectDownloadsSection .downloads-save-button,
+#projectDownloadsSection .downloads-cancel-button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 7px;
+    color: white;
+    font-weight: bold;
+}
+
+#projectDownloadsSection .downloads-save-button {
+    background: #238b55;
+}
+
+#projectDownloadsSection .downloads-save-button:hover {
+    background: #176d40;
+}
+
+#projectDownloadsSection .downloads-cancel-button {
+    background: #777;
+}
+
+#projectDownloadsSection .downloads-cancel-button:hover {
+    background: #555;
+}
+
+/* MESSAGE */
+
+#projectDownloadsSection .downloads-message {
+    margin-top: 12px;
+}
+
+/* DOWNLOAD CARDS */
+
+#projectDownloadsSection .download-published-item {
+    border: 1px solid #777;
+    border-radius: 9px;
+    padding: 18px;
+    margin-top: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+
+#projectDownloadsSection .download-card-title {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#projectDownloadsSection .download-card-description {
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+
+#projectDownloadsSection .download-card-file {
+    padding: 10px;
+    border-radius: 6px;
+    background: rgba(128,128,128,0.12);
+    overflow-wrap: anywhere;
+}
+
+/* EDIT BUTTON */
+
+#projectDownloadsSection .download-edit {
+    width: fit-content;
+    padding: 9px 15px;
+    border: none;
+    border-radius: 6px;
+    background: #287bd1;
+    color: white;
+}
+
+#projectDownloadsSection .download-edit:hover {
+    background: #1766b7;
+}
+
+/* EMPTY MESSAGE */
+
+#projectDownloadsSection .downloads-empty {
+    padding: 20px;
+    text-align: center;
+    opacity: 0.7;
+}
+
+#projectDownloadsSection .download-card-version {
+    font-weight: bold;
+}
+
+/* REMOVE DOWNLOAD */
+
+#projectDownloadsSection .download-remove {
+    width: fit-content;
+    padding: 9px 15px;
+    border: none;
+    border-radius: 6px;
+    background: #b83232;
+    color: white;
+}
+
+#projectDownloadsSection .download-remove:hover {
+    background: #922323;
+}
+
+#projectDownloadsSection button[hidden] {
+    display: none;
+}
+
+</style>
+
+
+<script>
+"use strict";
+
+(() => {
+
+    const section = document.getElementById("projectDownloadsSection");
+
+    if (!section || section.dataset.initialized) return;
+
+    section.dataset.initialized = "true";
+
+    /* =================================================
+       PROJECT STATE
+    ================================================= */
+
+    const state = window.ProjectState = window.ProjectState || {};
+
+    state.projectDownloads = Array.isArray(state.projectDownloads)
+        ? state.projectDownloads
+        : Array.isArray(state.downloadData)
+            ? state.downloadData
+            : [];
+
+    const $ = id => section.querySelector("#" + id);
+
+    const ui = {
+        header: section.querySelector(".downloads-header"),
+        dropdown: $("projectDownloadsDropdown"),
+        dropArea: $("downloadsDropArea"),
+        file: $("downloadsZipInput"),
+        filename: $("selectedZipName"),
+        title: $("downloadTitleInput"),
+        version: $("downloadVersionInput"),
+        description: $("downloadDescriptionInput"),
+        add: $("addProjectDownloadButton"),
+        save: $("saveProjectDownloadEditButton"),
+        cancel: $("cancelProjectDownloadEditButton"),
+        actions: $("downloadsEditActions"),
+        notice: $("downloadsEditNotice"),
+        heading: $("downloadFormHeading"),
+        message: $("downloadsMessage"),
+        list: $("publishedDownloadsList"),
+        count: $("publishedDownloadsCount")
+    };
+
+    let selectedFile = null;
+    let editingId = null;
+
+    /* =================================================
+       HELPERS
+    ================================================= */
+
+    const makeId = () =>
+        "download_" + Date.now() + "_" +
+        Math.random().toString(36).slice(2, 8);
+
+    const currentDownload = () =>
+        state.projectDownloads.find(
+            item => String(item.id) === String(editingId)
+        );
+
+    const titleOf = item => item.title || item.name || "Project Download";
+
+    const versionOf = item => item.version || item.mainVersion || "";
+
+    const hasZip = item => {
+        const file = item.mainDownload || {};
+        return Boolean(
+            item.fileName ||
+            item.fileData ||
+            file.name ||
+            file.fileData ||
+            file.path ||
+            file.url
+        );
+    };
+
+    const formatSize = bytes => {
+        const size = Number(bytes) || 0;
+
+        if (size < 1024) return size + " Bytes";
+        if (size < 1048576) return (size / 1024).toFixed(2) + " KB";
+        if (size < 1073741824) return (size / 1048576).toFixed(2) + " MB";
+
+        return (size / 1073741824).toFixed(2) + " GB";
+    };
+
+    const createElement = (tag, className, text) => {
+        const node = document.createElement(tag);
+
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+
+        return node;
+    };
+
+    const createButton = (text, className, callback) => {
+        const node = createElement("button", className, text);
+        node.type = "button";
+        node.addEventListener("click", callback);
+        return node;
+    };
+
+    function showMessage(text, error = false) {
+        ui.message.textContent = text;
+        ui.message.style.color = error ? "#e05252" : "#45ad72";
+    }
+
+    function sync() {
+        state.downloadData = state.projectDownloads;
+
+        document.dispatchEvent(new CustomEvent("projectDownloadsUpdated", {
+            detail: { downloads: state.projectDownloads }
+        }));
+
+        console.log("[PROJECT DOWNLOADS]", state.projectDownloads);
+    }
+
+    function openDropdown() {
+        ui.header.setAttribute("aria-expanded", "true");
+        ui.dropdown.hidden = false;
+    }
+
+    /* =================================================
+       DROPDOWN
+    ================================================= */
+
+    ui.header.addEventListener("click", () => {
+        const open = ui.header.getAttribute("aria-expanded") === "true";
+
+        ui.header.setAttribute("aria-expanded", String(!open));
+        ui.dropdown.hidden = open;
+    });
+
+    /* =================================================
+       ZIP FILE SELECTION
+    ================================================= */
+
+    function updateFileDisplay() {
+        if (selectedFile) {
+            ui.filename.textContent =
+                selectedFile.name + " (" + formatSize(selectedFile.size) + ")";
+            return;
+        }
+
+        const item = currentDownload();
+
+        if (item && hasZip(item)) {
+            const file = item.mainDownload || {};
+            const name = item.fileName || file.name || "Current ZIP";
+            const size = item.fileSize ?? file.size;
+
+            ui.filename.textContent =
+                "Current ZIP: " + name +
+                (size !== undefined ? " (" + formatSize(size) + ")" : "") +
+                " — Select another ZIP to replace it.";
+
+            return;
+        }
+
+        ui.filename.textContent = "No ZIP file selected";
+    }
+
+    function selectFile(file) {
+        if (!file) return;
+
+        if (!file.name.toLowerCase().endsWith(".zip")) {
+            selectedFile = null;
+            ui.file.value = "";
+            updateFileDisplay();
+            showMessage("Only ZIP files are supported.", true);
+            return;
+        }
+
+        selectedFile = file;
+        updateFileDisplay();
+
+        if (!ui.title.value.trim() && !editingId) {
+            ui.title.value = file.name.replace(/\.zip$/i, "");
+        }
+
+        showMessage("ZIP file selected.");
+    }
+
+    ui.dropArea.addEventListener("click", () => ui.file.click());
+
+    ui.dropArea.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            ui.file.click();
+        }
+    });
+
+    ui.file.addEventListener("change", () => selectFile(ui.file.files[0]));
+
+    ["dragenter", "dragover"].forEach(type => {
+        ui.dropArea.addEventListener(type, event => {
+            event.preventDefault();
+            ui.dropArea.classList.add("drag-over");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(type => {
+        ui.dropArea.addEventListener(type, event => {
+            event.preventDefault();
+            ui.dropArea.classList.remove("drag-over");
+        });
+    });
+
+    ui.dropArea.addEventListener("drop", event => {
+        selectFile(event.dataTransfer.files[0]);
+    });
+
+    /* =================================================
+       FORM RESET AND VALIDATION
+    ================================================= */
+
+    function resetForm() {
+        editingId = null;
+        selectedFile = null;
+
+        ui.file.value = "";
+        ui.title.value = "";
+        ui.version.value = "";
+        ui.description.value = "";
+
+        ui.heading.textContent = "Add Project Download";
+        ui.add.hidden = false;
+        ui.actions.hidden = true;
+        ui.notice.hidden = true;
+
+        updateFileDisplay();
+    }
+
+    function getFormValues() {
+        return {
+            title: ui.title.value.trim(),
+            version: ui.version.value.trim(),
+            description: ui.description.value.trim()
+        };
+    }
+
+    function validate(values) {
+        if (!values.title) {
+            showMessage("Please enter a download title.", true);
+            ui.title.focus();
+            return false;
+        }
+
+        if (!values.version) {
+            showMessage("Please enter a download version.", true);
+            ui.version.focus();
+            return false;
+        }
+
+        return true;
+    }
+
+    /* =================================================
+       ZIP DATA
+    ================================================= */
+
+    function applyZip(item, file) {
+        item.fileName = file.name;
+        item.fileSize = file.size;
+        item.fileType = file.type;
+        item.fileData = file;
+
+        item.mainDownload = {
+            ...(item.mainDownload || {}),
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            fileData: file
+        };
+    }
+
+    /* =================================================
+       ADD DOWNLOAD
+    ================================================= */
+
+    ui.add.addEventListener("click", () => {
+        const values = getFormValues();
+
+        if (!validate(values)) return;
+
+        const item = {
+            id: makeId(),
+            title: values.title,
+            name: values.title,
+            version: values.version,
+            mainVersion: values.version,
+            description: values.description,
+            platform: "Other",
+            fileName: "",
+            fileSize: 0,
+            fileType: "",
+            fileData: null,
+            mainDownload: null,
+            versions: []
+        };
+
+        if (selectedFile) applyZip(item, selectedFile);
+
+        state.projectDownloads.push(item);
+
+        sync();
+        render();
+        resetForm();
+
+        showMessage("Download added successfully.");
+    });
+
+    /* =================================================
+       EDIT DOWNLOAD
+    ================================================= */
+
+    function editDownload(downloadId) {
+        const item = state.projectDownloads.find(
+            download => String(download.id) === String(downloadId)
+        );
+
+        if (!item) {
+            showMessage("Download could not be found.", true);
+            return;
+        }
+
+        editingId = item.id;
+        selectedFile = null;
+
+        ui.file.value = "";
+        ui.title.value = titleOf(item);
+        ui.version.value = versionOf(item);
+        ui.description.value = item.description || "";
+
+        ui.heading.textContent = "Edit Project Download";
+        ui.add.hidden = true;
+        ui.actions.hidden = false;
+        ui.notice.hidden = false;
+
+        updateFileDisplay();
+        openDropdown();
+
+        ui.heading.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+
+        ui.title.focus();
+
+        showMessage("Editing: " + titleOf(item));
+    }
+
+    /* =================================================
+       SAVE EDIT
+    ================================================= */
+
+    ui.save.addEventListener("click", () => {
+        const item = currentDownload();
+
+        if (!item) {
+            showMessage("Download could not be found.", true);
+            resetForm();
+            return;
+        }
+
+        const values = getFormValues();
+
+        if (!validate(values)) return;
+
+        item.title = values.title;
+        item.name = values.title;
+        item.version = values.version;
+        item.mainVersion = values.version;
+        item.description = values.description;
+
+        if (selectedFile) {
+            applyZip(item, selectedFile);
+        }
+
+        sync();
+        render();
+        resetForm();
+
+        showMessage("Download updated successfully.");
+    });
+
+    /* =================================================
+       CANCEL EDIT
+    ================================================= */
+
+    ui.cancel.addEventListener("click", () => {
+        resetForm();
+        showMessage("Editing cancelled.");
+    });
+
+    /* =================================================
+       REMOVE ENTIRE DOWNLOAD
+    ================================================= */
+
+    function removeDownload(downloadId) {
+        const index = state.projectDownloads.findIndex(
+            item => String(item.id) === String(downloadId)
+        );
+
+        if (index === -1) return;
+
+        state.projectDownloads.splice(index, 1);
+
+        if (String(editingId) === String(downloadId)) {
+            resetForm();
+        }
+
+        sync();
+        render();
+
+        showMessage("Download removed.");
+    }
+
+    /* =================================================
+       CREATE DOWNLOAD CARD
+    ================================================= */
+
+    function createCard(item, index) {
+        const card = createElement("article", "download-published-item");
+
+        card.dataset.downloadId = item.id || "";
+
+        card.append(
+            createElement("span", "download-card-number", "Download " + (index + 1)),
+            createElement("strong", "download-card-title", titleOf(item)),
+            createElement(
+                "span",
+                "download-card-version",
+                "Version: " + (versionOf(item) || "Not specified")
+            )
+        );
+
+        if (item.description) {
+            card.append(
+                createElement("p", "download-card-description", item.description)
+            );
+        }
+
+        const file = item.mainDownload || {};
+
+        card.append(
+            createElement(
+                "div",
+                "download-card-file",
+                hasZip(item)
+                    ? "ZIP File: " + (item.fileName || file.name || "Unknown filename") +
+                      " | " + formatSize(item.fileSize ?? file.size ?? 0)
+                    : "No ZIP file attached."
+            )
+        );
+
+        card.append(
+            createButton("Edit ZIP", "download-edit", () => editDownload(item.id))
+        );
+
+        card.append(
+            createButton("Remove Download", "download-remove", () => {
+                if (window.confirm("Are you sure you want to remove this entire download?")) {
+                    removeDownload(item.id);
+                }
+            })
+        );
+
+        return card;
+    }
+
+    /* =================================================
+       RENDER DOWNLOADS
+    ================================================= */
+
+    function render() {
+        ui.list.replaceChildren();
+
+        const downloads = state.projectDownloads;
+
+        ui.count.textContent =
+            downloads.length +
+            (downloads.length === 1 ? " download added" : " downloads added");
+
+        if (!downloads.length) {
+            ui.list.append(
+                createElement("div", "downloads-empty", "No downloads have been added yet.")
+            );
+            return;
+        }
+
+        downloads.forEach((item, index) => {
+            if (item && typeof item === "object") {
+                ui.list.append(createCard(item, index));
+            }
+        });
+    }
+
+    /* =================================================
+       EXTERNAL IMPORTER UPDATES
+    ================================================= */
+
+    document.addEventListener("projectDownloadsUpdated", event => {
+        const incoming = event.detail?.downloads;
+
+        if (Array.isArray(incoming) && incoming !== state.projectDownloads) {
+            state.projectDownloads = incoming;
+            state.downloadData = incoming;
+        }
+
+        render();
+    });
+
+    /* =================================================
+       PUBLIC API
+    ================================================= */
+
+    window.ProjectDownloads = {
+        render,
+        refresh: render,
+        getAll: () => state.projectDownloads,
+        edit: editDownload,
+        remove: removeDownload,
+
+        add: item => {
+            if (!item || typeof item !== "object") return false;
+
+            if (!item.id) item.id = makeId();
+
+            state.projectDownloads.push(item);
+
+            sync();
+            render();
+
+            return item;
+        }
+    };
+
+    window.ProjectDownloadsDisplay = window.ProjectDownloads;
+
+    /* =================================================
+       INITIALIZE
+    ================================================= */
+
+    state.downloadData = state.projectDownloads;
+
+    render();
+
+    console.log("[PROJECT DOWNLOADS] Initialized.");
+
+})();
+</script>

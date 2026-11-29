@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     */
 
     const templateURL = new URL(
-        "../../advertisements/advertisement-template.html",
+        "/01-Html's/Htmls/advertisements/advertisement-template.html",
         advertisementScriptURL
     );
 

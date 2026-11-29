@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const STORAGE_KEY = "selectedProjectInformation";
 
     const GITHUB_OWNER = "bricemcrae2211";
-    const GITHUB_REPOSITORY = "bricemcraeMyPortfolioSite.github.io";
+    const GITHUB_REPOSITORY = "BriceMcRae-Development-Portfolio.io";
     const GITHUB_BRANCH = "main";
 
     const PROJECTS_FOLDER = "projects";
@@ -57,6 +57,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         coverContainer.appendChild(status);
     }
 
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
     status.textContent = "UNAVAILABLE";
     status.className = "cover-image-status unavailable";
     status.hidden = true;
@@ -113,7 +115,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             !jsonFilePath.trim()
         ) {
             throw new Error(
-                "Project JSON file path was not provided."
+                "The selected project does not include its JSON file path."
             );
         }
 
@@ -147,7 +149,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!response.ok) {
             throw new Error(
-                `GitHub request failed: ${response.status}`
+                `GitHub could not load "${path}" (HTTP ${response.status}).`
             );
         }
 
@@ -166,7 +168,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (!file || file.type !== "file") {
             throw new Error(
-                "Project JSON file could not be found."
+                `Project JSON file was not found at "${jsonFilePath}".`
             );
         }
 
@@ -180,7 +182,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             if (!response.ok) {
                 throw new Error(
-                    "Unable to download project JSON."
+                    `Project JSON download failed (HTTP ${response.status}).`
                 );
             }
 
@@ -219,45 +221,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     function getCoverImagePath(project) {
 
         const coverPath =
-            project.projectImages?.cover;
+            project.projectImages?.cover ||
+            project.projectImages?.coverImage ||
+            project.coverImage ||
+            project.imageURL ||
+            project.image;
 
         if (
             typeof coverPath !== "string" ||
             !coverPath.trim()
         ) {
             throw new Error(
-                "Project cover image path is unavailable."
+                "The project JSON does not contain a cover-image path."
             );
         }
 
-        return coverPath
-            .trim()
-            .replace(/\\/g, "/")
-            .replace(/^\/+/, "");
-    }
+        const normalizedPath =
+            coverPath.trim().replace(/\\/g, "/");
 
-
-    /* =====================================================
-       GET PROJECT FOLDER
-    ===================================================== */
-
-    function getProjectFolder(project) {
-
-        const exportFolder =
-            project.exportFolder;
-
-        if (
-            typeof exportFolder !== "string" ||
-            !exportFolder.trim()
-        ) {
-            throw new Error(
-                "Project export folder is unavailable."
-            );
-        }
-
-        return `${PROJECTS_FOLDER}/${exportFolder
-            .trim()
-            .replace(/^\/+|\/+$/g, "")}`;
+        return /^https?:\/\//i.test(normalizedPath)
+            ? normalizedPath
+            : normalizedPath.replace(/^\/+/, "");
     }
 
 
@@ -265,29 +249,98 @@ document.addEventListener("DOMContentLoaded", async () => {
        BUILD COVER IMAGE URL
     ===================================================== */
 
-    function getCoverImageUrl(projectFolder, coverPath) {
+    function getCoverImageUrl(jsonFilePath, project, coverPath) {
 
-        let relativeImagePath = coverPath;
-
-        const folderName =
-            projectFolder.split("/").pop();
-
-        // Remove duplicate project folder name.
-        if (
-            relativeImagePath.startsWith(
-                folderName + "/"
-            )
-        ) {
-            relativeImagePath =
-                relativeImagePath.substring(
-                    folderName.length + 1
-                );
+        if (/^https?:\/\//i.test(coverPath)) {
+            return coverPath;
         }
 
-        const fullImagePath =
-            `${projectFolder}/${relativeImagePath}`;
+        const normalizedCoverPath =
+            coverPath.replace(/^\/+/, "");
 
-        const encodedPath = fullImagePath
+        let repositoryPath;
+
+        if (
+            normalizedCoverPath.startsWith(
+                `${PROJECTS_FOLDER}/`
+            )
+        ) {
+            repositoryPath = normalizedCoverPath;
+
+        } else {
+
+            const normalizedJsonPath =
+                jsonFilePath.replace(/\\/g, "/");
+
+            const jsonPathSeparatorIndex =
+                normalizedJsonPath.lastIndexOf("/");
+
+            const jsonDirectory =
+                jsonPathSeparatorIndex === -1
+                    ? ""
+                    : normalizedJsonPath.slice(
+                        0,
+                        jsonPathSeparatorIndex
+                    );
+
+            const jsonProjectFolder =
+                jsonDirectory.startsWith(
+                    `${PROJECTS_FOLDER}/`
+                )
+                    ? jsonDirectory.slice(
+                        PROJECTS_FOLDER.length + 1
+                    )
+                    : "";
+
+            const exportFolder =
+                typeof project.exportFolder === "string"
+                    ? project.exportFolder
+                        .trim()
+                        .replace(/\\/g, "/")
+                        .replace(/^\/+|\/+$/g, "")
+                        .replace(/^projects\//, "")
+                    : "";
+
+            const coverAlreadyIncludesProjectFolder =
+                [jsonProjectFolder, exportFolder]
+                    .filter(Boolean)
+                    .some(folder =>
+                        normalizedCoverPath.startsWith(
+                            folder + "/"
+                        )
+                    );
+
+            if (coverAlreadyIncludesProjectFolder) {
+                repositoryPath =
+                    `${PROJECTS_FOLDER}/${normalizedCoverPath}`;
+
+            } else if (
+                normalizedCoverPath.startsWith("images/") ||
+                normalizedCoverPath.startsWith("image/")
+            ) {
+
+                const projectFolder =
+                    jsonProjectFolder || exportFolder;
+
+                if (!projectFolder) {
+                    throw new Error(
+                        `Relative cover path "${coverPath}" cannot be resolved: project JSON "${jsonFilePath}" does not identify its project folder.`
+                    );
+                }
+
+                repositoryPath =
+                    `${PROJECTS_FOLDER}/${projectFolder}/${normalizedCoverPath}`;
+
+            } else {
+
+                repositoryPath =
+                    `${PROJECTS_FOLDER}/${normalizedCoverPath}`;
+
+            }
+
+        }
+
+        const encodedPath = repositoryPath
             .split("/")
             .map(encodeURIComponent)
             .join("/");
@@ -306,7 +359,7 @@ document.addEventListener("DOMContentLoaded", async () => {
        LOAD COVER IMAGE
     ===================================================== */
 
-    function loadCoverImage(imageUrl) {
+    function loadCoverImage(imageUrl, coverPath) {
 
         return new Promise((resolve, reject) => {
 
@@ -327,7 +380,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 reject(
                     new Error(
-                        "Project cover image could not be loaded."
+                        `Image request failed for JSON cover path "${coverPath}" (resolved URL: ${imageUrl}). Check that the image exists at that location and is publicly accessible.`
                     )
                 );
             };
@@ -358,26 +411,21 @@ document.addEventListener("DOMContentLoaded", async () => {
             await readProjectJson(jsonFilePath);
 
 
-        // Get project folder from exportFolder.
-        const projectFolder =
-            getProjectFolder(project);
-
-
-        // Read projectImages.cover.
+        // Read the cover image location directly from the project JSON.
         const coverPath =
             getCoverImagePath(project);
 
-
-        // Build GitHub image URL.
+        // Resolve the JSON location inside the repository's projects folder.
         const coverImageUrl =
             getCoverImageUrl(
-                projectFolder,
+                jsonFilePath,
+                project,
                 coverPath
             );
 
 
         // Load and display image.
-        await loadCoverImage(coverImageUrl);
+        await loadCoverImage(coverImageUrl, coverPath);
 
 
         // Successful image display:
@@ -400,7 +448,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Display only UNAVAILABLE.
         status.hidden = false;
 
-        status.textContent = "UNAVAILABLE";
+        const reason =
+            error instanceof Error
+                ? error.message
+                : String(error);
+
+        status.textContent =
+            `UNAVAILABLE: ${reason}`;
+        status.title = reason;
+        status.setAttribute(
+            "aria-label",
+            `Cover image unavailable: ${reason}`
+        );
 
         status.className =
             "cover-image-status unavailable";

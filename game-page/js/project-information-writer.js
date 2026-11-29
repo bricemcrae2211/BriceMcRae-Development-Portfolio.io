@@ -536,6 +536,7 @@
 
             }
 
+
             paragraph.textContent =
                 getProjectValue(
                     project,
@@ -563,6 +564,119 @@
                     project,
                     "longDescription"
                 ) || "No information provided.";
+
+        }
+
+    }
+
+
+    /* =====================================================
+       WRITE GAME BANNER
+    ===================================================== */
+
+    function writeGameBanner(project) {
+
+        const title =
+            getProjectValue(project, "projectTitle");
+
+        const description =
+            getProjectValue(project, "shortDescription");
+
+        const titleElement =
+            document.getElementById("gameTitle");
+
+        const descriptionElement =
+            document.getElementById("gameDescription");
+
+        const tagsElement =
+            document.getElementById("gameTags");
+
+        if (titleElement) {
+
+            titleElement.textContent =
+                title || "No information provided.";
+
+        }
+
+        if (descriptionElement) {
+
+            descriptionElement.textContent =
+                description || "No information provided.";
+
+        }
+
+        if (tagsElement) {
+
+            tagsElement.replaceChildren();
+
+            let tags =
+                project.gameTags;
+
+            if (Array.isArray(tags)) {
+
+                tags = tags
+                    .map(tag => formatProjectValue(tag))
+                    .filter(tag => tag !== "");
+
+            } else if (
+                typeof tags === "string"
+            ) {
+
+                tags = tags
+                    .split(/[\n,;]+/)
+                    .map(tag => tag.trim())
+                    .filter(tag => tag !== "");
+
+            } else {
+
+                tags = [];
+
+            }
+
+            if (tags.length === 0) {
+
+                const tag =
+                    document.createElement("span");
+
+                tag.className = "game-tag";
+                tag.textContent = "NA";
+                tagsElement.appendChild(tag);
+
+            } else {
+
+                tags.forEach(tagText => {
+
+                    const tag =
+                        document.createElement("span");
+
+                    tag.className = "game-tag";
+                    tag.textContent = tagText;
+                    tagsElement.appendChild(tag);
+
+                });
+
+            }
+
+        }
+
+        if (title) {
+
+            document.title =
+                title + " | Brice McRae";
+
+            const metaDescription =
+                document.querySelector(
+                    'meta[name="description"]'
+                );
+
+            if (metaDescription) {
+
+                metaDescription.setAttribute(
+                    "content",
+                    description || "Game details and development information - Brice McRae"
+                );
+
+            }
 
         }
 
@@ -665,6 +779,8 @@
             return false;
 
         }
+
+        writeGameBanner(project);
 
         let completedSections = 0;
 

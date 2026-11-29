@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Account Overlay</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+        }
+
+        #accountOverlay {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.65);
+            z-index: 1;
+        }
+
+        #accountFrame {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: transparent;
+        }
+
+        #closeAccountOverlay {
+            position: fixed;
+            top: 15px;
+            right: 20px;
+            z-index: 10;
+
+            width: 42px;
+            height: 42px;
+
+            border: none;
+            border-radius: 50%;
+
+            background: #222;
+            color: white;
+
+            font-size: 30px;
+            cursor: pointer;
+        }
+
+        #closeAccountOverlay:hover {
+            background: #555;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="accountOverlay">
+
+        <iframe
+            id="accountFrame"
+            src="/01-Html's/Htmls/account/account.html"
+            title="Account Page">
+        </iframe>
+
+    </div>
+
+    <button
+        type="button"
+        id="closeAccountOverlay"
+        aria-label="Close account overlay">
+
+        &times;
+
+    </button>
+
+    <script>
+        const accountFrame =
+            document.getElementById("accountFrame");
+
+        window.addEventListener(
+            "message",
+            function (event) {
+
+                if (
+                    event.origin !== window.location.origin ||
+                    event.source !== accountFrame.contentWindow
+                ) {
+                    return;
+                }
+
+                const message = event.data;
+
+                if (
+                    !message ||
+                    message.type !== "accountSignedIn" ||
+                    !message.account ||
+                    typeof message.account.username !== "string" ||
+                    !message.account.username.trim()
+                ) {
+                    return;
+                }
+
+                if (
+                    typeof window.parent.closeAccountOverlay !==
+                    "function"
+                ) {
+                    console.error(
+                        "[ACCOUNT OVERLAY] Parent cannot close the overlay."
+                    );
+                    return;
+                }
+
+                window.parent.closeAccountOverlay();
+
+            }
+        );
+
+        document
+            .getElementById("closeAccountOverlay")
+            .addEventListener("click", function () {
+
+                window.parent.closeAccountOverlay();
+
+            });
+    </script>
+
+</body>
+</html>
