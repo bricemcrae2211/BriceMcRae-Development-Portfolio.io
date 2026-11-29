@@ -75,6 +75,18 @@
             "isAdmin": false,
             "isSignedIn": false,
             "createdAt": "2026-11-29T23:56:57.748Z"
+        },
+        {
+            "accountId": "account_e628c885-fc4c-4a45-b6f8-897f5ca4d5a2",
+            "username": "asdasdasfas",
+            "email": "brice.m1@gmail.com",
+            "passwordHash": "50d6d279bc6d4378e0f0fd01c24208fc107c8114b49ba3658801d719f0ce2dde",
+            "passwordSalt": "2025773ad2817d9a965d264671d32a42",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-29T23:59:58.223Z"
         }
     ]
 }
