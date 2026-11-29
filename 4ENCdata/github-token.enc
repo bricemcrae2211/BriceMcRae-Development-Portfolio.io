@@ -1,20 +1,22 @@
 {
-    "version": 1,
-    "algorithm": "AES-256-GCM",
-    "kdf": "PBKDF2-SHA256",
-    "iterations": 310000,
+    "version": 2,
+    "createdAt": "2026-11-29T20:33:43.005Z",
+    "passwordEnvelope": {
+        "algorithm": "AES-256-GCM",
+        "iv": "fidBB9lotMOZfojR",
+        "ciphertext": "GZu2N0PZKwn5X5l/C9JGyAI+fFhTHsrzaMA+8lKqqiyX8o/hTunSyhQvlrx1qmrGItUBzt6Q1dSSMuGIOeUyIaFBo6XiZ37NwaoFMxVau9U="
+    },
     "encryptedKey": {
         "algorithm": "AES-256-GCM",
-        "kdf": "PBKDF2-SHA256",
+        "derivation": "PBKDF2-SHA256",
         "iterations": 310000,
-        "salt": "6XikwdwzzDLOfqfYE4J8vg==",
-        "iv": "7yAeYAuK6w+ytfAv",
-        "ciphertext": "p+W+SEeeyw5s9ZzsRLtINYsfl0Bc00Z5kgUNsTwLEYmWSLLUyM6onqzGMfqd3ZIW"
+        "salt": "LS3wZRjM4ElqEHQWFYx7uw==",
+        "iv": "dZ2MOJHcqS5QVxnk",
+        "ciphertext": "bbRcJOqLksMfZSIhe2XODaLsG+fCxyGS7pgUJXV3194MMt+LxXfRRJ2w+fUQwmal"
     },
     "encryptedToken": {
         "algorithm": "AES-256-GCM",
-        "iv": "A1sVWHQXIEnVFQKN",
-        "ciphertext": "BHn5oBqwwREAbFv3exZ2OrVk+pLf5pc7Xy4n4cWTobGS8sTHsVr4a45MpXRR7Iz95KExhVp3mjJ0i7N0hrv8JbVmUGosX+8BNNzXtCEPU4BvC527Nz3bduVfwbbLFt81uBuWeNLONXZKSLN+dQ=="
-    },
-    "createdAt": "2026-11-29T20:05:28.074Z"
+        "iv": "+Ycyuy3dPf1VaSvA",
+        "ciphertext": "BQTT0bdVD/tMYWK8LKDQ2aM97ceX1z+sNGwAnPlLdryTgrPZ3zJwllbxrBHNm0m0YGNe87pd70dt7/E2eMu+KvK5PhRYPpCTOyqb3lCUkqR3PxJJqw4UWio09RobGR3QEHCdp5qYcAe6xPYMYQ=="
+    }
 }
