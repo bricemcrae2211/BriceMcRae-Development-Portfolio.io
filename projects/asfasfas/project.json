@@ -71,6 +71,7 @@
     "unnamedField_108": "qable-sample-720p-10s.webm",
     "unnamedField_109": "gameplayVideos",
     "unnamedField_113": "gameplayVideos",
+    "projectId": "project_1795501471259_mzhp7k8",
     "formFields": {
         "projectTitle": "asfasfas",
         "shortDescription": "Echoes of the Fallen is a third-person fantasy action RPG where players explore a forgotten kingdom, battle dangerous creatures, and uncover the secrets of an ancient civilization.",
@@ -259,10 +260,10 @@
         "total": 4
     },
     "exportFormat": "GitHub Project Folder",
-    "exportedAt": "2026-11-28T19:45:36.959Z",
+    "exportedAt": "2026-11-29T21:03:22.222Z",
     "saveReport": {
         "status": "IN PROGRESS",
-        "startedAt": "2026-11-28T19:45:12.879Z",
+        "startedAt": "2026-11-29T21:03:09.212Z",
         "completedAt": null,
         "project": "asfasfas",
         "projectJSON": {
