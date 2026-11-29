@@ -39,6 +39,18 @@
             "password": "Kitten0908",
             "isAdmin": false,
             "createdAt": "2026-11-19T22:29:16.992Z"
+        },
+        {
+            "accountId": "account_f567f436-4707-4672-83cf-5b5439c2d01d",
+            "username": "Bricemcraes1gmailcom",
+            "email": "brice.mcraes1@gmail.com",
+            "passwordHash": "26514e4af42092e9bf2e122b6a2a8e98830173f9909795ed5067f81e4988dc17",
+            "passwordSalt": "8cad3625ae768123ca04dde3774ab209",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-29T23:35:16.801Z"
         }
     ]
 }
