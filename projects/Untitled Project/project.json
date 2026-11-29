@@ -1,32 +1,114 @@
 {
-    "projectId": "project_1795985410079_76t01nf",
+    "projectId": "project_1795985442341_wudds4g",
     "formFields": {},
     "projectImages": {
-        "cover": "",
-        "coverURL": "",
-        "screenshots": [],
-        "allImages": [],
-        "total": 0,
-        "totalScreenshots": 0
+        "cover": "images/cover images/cover_1.png",
+        "coverURL": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/cover%20images/cover_1.png",
+        "screenshots": [
+            {
+                "name": "Screenshot 2026-09-04 012646.png",
+                "path": "images/screenshots/screenshot_01.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/screenshots/screenshot_01.png",
+                "size": 55576,
+                "type": "image/png"
+            }
+        ],
+        "allImages": [
+            {
+                "index": 1,
+                "name": "Screenshot 2026-08-19 184544.png",
+                "path": "images/cover images/cover_1.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/cover%20images/cover_1.png",
+                "size": 508953,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            },
+            {
+                "index": 2,
+                "name": "Screenshot 2026-09-04 012646.png",
+                "path": "images/screenshots/screenshot_01.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/screenshots/screenshot_01.png",
+                "size": 55576,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "total": 2,
+        "totalScreenshots": 1
     },
-    "projectDownloads": [],
+    "projectDownloads": [
+        {
+            "name": "Screenshot 2026-08-19 184544.png",
+            "path": "downloads/Screenshot 2026-08-19 184544.png",
+            "size": 508953,
+            "type": "image/png"
+        }
+    ],
     "projectDownloadLinks": [],
     "exportedFiles": {
-        "images": [],
-        "videos": [],
-        "downloads": []
+        "images": [
+            {
+                "index": 1,
+                "name": "Screenshot 2026-08-19 184544.png",
+                "path": "images/cover images/cover_1.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/cover%20images/cover_1.png",
+                "size": 508953,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            },
+            {
+                "index": 2,
+                "name": "Screenshot 2026-09-04 012646.png",
+                "path": "images/screenshots/screenshot_01.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/screenshots/screenshot_01.png",
+                "size": 55576,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "videos": [
+            {
+                "index": 1,
+                "name": "Screen Recording 2026-09-18 191715.mp4",
+                "path": "videos/mainVideo/Screen-Recording-2026-09-18-191715.mp4",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/videos/mainVideo/Screen-Recording-2026-09-18-191715.mp4",
+                "size": 26738128,
+                "type": "video/mp4",
+                "videoTag": "",
+                "videoCategory": "mainVideo",
+                "sourceKey": "",
+                "isMainVideo": true,
+                "isAdditional": false,
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "downloads": [
+            {
+                "index": 1,
+                "name": "Screenshot 2026-08-19 184544.png",
+                "path": "downloads/Screenshot 2026-08-19 184544.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/downloads/Screenshot%202026-08-19%20184544.png",
+                "size": 508953,
+                "type": "image/png",
+                "uploadStatus": "UPLOADED"
+            }
+        ]
     },
     "exportTotals": {
-        "images": 0,
-        "videos": 0,
-        "downloads": 0,
-        "total": 0
+        "images": 2,
+        "videos": 1,
+        "downloads": 1,
+        "total": 4
     },
     "exportFormat": "GitHub Project Folder",
-    "exportedAt": "2026-11-29T20:50:10.079Z",
+    "exportedAt": "2026-11-29T20:51:58.778Z",
     "saveReport": {
         "status": "IN PROGRESS",
-        "startedAt": "2026-11-29T20:50:09.967Z",
+        "startedAt": "2026-11-29T20:51:44.431Z",
         "completedAt": null,
         "project": "Untitled Project",
         "projectJSON": {
@@ -36,20 +118,61 @@
             "error": ""
         },
         "totals": {
-            "imagesFound": 0,
-            "imagesUploaded": 0,
-            "videosFound": 0,
-            "videosUploaded": 0,
-            "downloadsFound": 0,
-            "downloadsUploaded": 0,
+            "imagesFound": 2,
+            "imagesUploaded": 2,
+            "videosFound": 1,
+            "videosUploaded": 1,
+            "downloadsFound": 1,
+            "downloadsUploaded": 1,
             "skipped": 0,
             "failed": 0,
-            "imagesCollected": 0,
+            "imagesCollected": 2,
             "missingImages": 0,
             "imagesSaved": 0,
             "imagePlaceholders": 0
         },
-        "uploaded": [],
+        "uploaded": [
+            {
+                "type": "IMAGE",
+                "name": "Screenshot 2026-08-19 184544.png",
+                "path": "images/cover images/cover_1.png",
+                "fullPath": "projects/Untitled Project/images/cover images/cover_1.png",
+                "size": 508953,
+                "sizeMB": 0.49,
+                "mimeType": "image/png",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/cover%20images/cover_1.png"
+            },
+            {
+                "type": "IMAGE",
+                "name": "Screenshot 2026-09-04 012646.png",
+                "path": "images/screenshots/screenshot_01.png",
+                "fullPath": "projects/Untitled Project/images/screenshots/screenshot_01.png",
+                "size": 55576,
+                "sizeMB": 0.05,
+                "mimeType": "image/png",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/images/screenshots/screenshot_01.png"
+            },
+            {
+                "type": "VIDEO",
+                "name": "Screen Recording 2026-09-18 191715.mp4",
+                "path": "videos/mainVideo/Screen-Recording-2026-09-18-191715.mp4",
+                "fullPath": "projects/Untitled Project/videos/mainVideo/Screen-Recording-2026-09-18-191715.mp4",
+                "size": 26738128,
+                "sizeMB": 25.5,
+                "mimeType": "video/mp4",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/videos/mainVideo/Screen-Recording-2026-09-18-191715.mp4"
+            },
+            {
+                "type": "DOWNLOAD / ARCHIVE",
+                "name": "Screenshot 2026-08-19 184544.png",
+                "path": "downloads/Screenshot 2026-08-19 184544.png",
+                "fullPath": "projects/Untitled Project/downloads/Screenshot 2026-08-19 184544.png",
+                "size": 508953,
+                "sizeMB": 0.49,
+                "mimeType": "image/png",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Untitled%20Project/downloads/Screenshot%202026-08-19%20184544.png"
+            }
+        ],
         "skipped": [],
         "failed": [],
         "warnings": [
