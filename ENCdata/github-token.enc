@@ -1,10 +1,1 @@
-{
-    "version": 1,
-    "algorithm": "AES-256-GCM",
-    "kdf": "PBKDF2-SHA256",
-    "iterations": 310000,
-    "salt": "fCNPZr+wAYH867N7Ale7zQ==",
-    "iv": "UoodmPAlo3sX85y9",
-    "ciphertext": "F/OlOz7gWyoezgA6Ttjz/V4bs3wqQUokfHsm5rI8biIVt1mgo6gj2tDwiOGMlL4D3+Dw9zwkn8Gc1NWwQM8mmdbkTD0TnWJjVbymOtbqb0Ff/PIF8FzCG5tbkVAOTLNTeQdL6Csdp9xXYfndxw==",
-    "createdAt": "2026-11-29T18:19:32.371Z"
-}
+
