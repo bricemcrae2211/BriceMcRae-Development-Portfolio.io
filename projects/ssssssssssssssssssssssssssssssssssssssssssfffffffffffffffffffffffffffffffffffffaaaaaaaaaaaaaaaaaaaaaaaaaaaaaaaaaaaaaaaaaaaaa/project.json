@@ -1,0 +1,60 @@
+{
+    "projectTitle": "ssssssssssssssssssssssssssssssssssssssssssfffffffffffffffffffffffffffffffffffffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "projectId": "project_1795945797921_ongjnkr",
+    "formFields": {
+        "projectTitle": "ssssssssssssssssssssssssssssssssssssssssssfffffffffffffffffffffffffffffffffffffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "projectImages": {
+        "cover": "",
+        "coverURL": "",
+        "screenshots": [],
+        "allImages": [],
+        "total": 0,
+        "totalScreenshots": 0
+    },
+    "projectDownloads": [],
+    "projectDownloadLinks": [],
+    "exportedFiles": {
+        "images": [],
+        "videos": [],
+        "downloads": []
+    },
+    "exportTotals": {
+        "images": 0,
+        "videos": 0,
+        "downloads": 0,
+        "total": 0
+    },
+    "exportFormat": "GitHub Project Folder",
+    "exportedAt": "2026-11-29T09:49:57.922Z",
+    "saveReport": {
+        "status": "IN PROGRESS",
+        "startedAt": "2026-11-29T09:49:53.695Z",
+        "completedAt": null,
+        "project": "ssssssssssssssssssssssssssssssssssssssssssfffffffffffffffffffffffffffffffffffffaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "projectJSON": {
+            "attempted": false,
+            "saved": false,
+            "path": "",
+            "error": ""
+        },
+        "totals": {
+            "imagesFound": 0,
+            "imagesUploaded": 0,
+            "videosFound": 0,
+            "videosUploaded": 0,
+            "downloadsFound": 0,
+            "downloadsUploaded": 0,
+            "skipped": 0,
+            "failed": 0,
+            "imagesCollected": 0,
+            "missingImages": 0,
+            "imagesSaved": 0,
+            "imagePlaceholders": 0
+        },
+        "uploaded": [],
+        "skipped": [],
+        "failed": [],
+        "warnings": []
+    }
+}
