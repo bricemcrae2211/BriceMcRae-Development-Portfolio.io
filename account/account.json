@@ -111,6 +111,18 @@
             "isAdmin": true,
             "isSignedIn": false,
             "createdAt": "2026-11-30T01:51:58.475Z"
+        },
+        {
+            "accountId": "account_999401c8-80b0-4ceb-a680-9c9e1272d62d",
+            "username": "safasfa",
+            "email": "bre.mcr1@gmail.com",
+            "passwordHash": "9c4c3c0a9b4f95c0e12e3851dc2a9b28810c00b0036493a5e5678c33459d1b22",
+            "passwordSalt": "50aa5e54ba8c4284894be8bdba2966e6",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T02:43:19.667Z"
         }
     ]
 }
