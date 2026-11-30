@@ -1,0 +1,16 @@
+{
+    "accounts": [
+        {
+            "accountId": "account_ed3d22da-ed8b-4fa0-bc23-ea6408e3d5fd",
+            "username": "asfasdas",
+            "email": "bce.m1@gmail.com",
+            "passwordHash": "825557d9d2ca72785bb0677022783bc3656a0e581fb52d0f4bc0712a23f7f87f",
+            "passwordSalt": "c0b9e9e2741b0144699fa7eb6d5db779",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": true,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T04:42:02.562Z"
+        }
+    ]
+}
