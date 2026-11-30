@@ -99,6 +99,18 @@
             "isAdmin": false,
             "isSignedIn": false,
             "createdAt": "2026-11-30T00:13:21.351Z"
+        },
+        {
+            "accountId": "account_c9d14cae-21d4-4ff5-adb7-c356590c166e",
+            "username": "Bricmcragmaom",
+            "email": "bric@gmail.com",
+            "passwordHash": "6a3e2ae41bb0d9c5c630718163d6a785dbbbf346895a01c82746e25401bf0c86",
+            "passwordSalt": "2cfb95c27991cec66de735e84f38531e",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": true,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T01:51:58.475Z"
         }
     ]
 }
