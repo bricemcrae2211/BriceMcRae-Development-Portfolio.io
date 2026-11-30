@@ -109,6 +109,20 @@
                 "salt": "k0lN92eLDQOrC+2+Dwg5Rg==",
                 "hash": "8AfKpYJUCaKTg3Jrv3KlOjrygOZYgwkHjV5tNsi5ziI="
             }
+        },
+        {
+            "accountId": "account_5fabdbbe-0963-47d4-b490-04dacbc1d80b",
+            "username": "aasfasdasdasfd",
+            "email": "brice.ae1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T21:21:07.929Z",
+            "password": {
+                "algorithm": "PBKDF2-SHA256",
+                "iterations": 310000,
+                "salt": "JAP51XV5oUqMK1m9/NyO1w==",
+                "hash": "VBAqM1odokB59cK7wUDCJjBwRTKv3i4H7oHwYPW7GUc="
+            }
         }
     ]
 }
