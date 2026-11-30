@@ -18,6 +18,15 @@
             "isSignedIn": false,
             "createdAt": "2026-11-30T20:56:29.144Z",
             "password": "asfasdsafasgasfas"
+        },
+        {
+            "accountId": "account_ec8234e2-790a-498e-881a-58f91325c8e4",
+            "username": "dasdasf",
+            "email": "bric1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T21:05:05.993Z",
+            "password": "safassafsadfas"
         }
     ]
 }
