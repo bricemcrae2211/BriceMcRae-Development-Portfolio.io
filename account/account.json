@@ -11,6 +11,18 @@
             "isAdmin": true,
             "isSignedIn": false,
             "createdAt": "2026-11-30T03:31:59.481Z"
+        },
+        {
+            "accountId": "account_a2c8bb51-644f-4304-95ac-317222fab84d",
+            "username": "safas",
+            "email": "brice.mcsadasrae1@gmail.com",
+            "passwordHash": "4e1ceaf85d328048f711b1cd2a3380fc258866aff4cd74813053fbbdc33eb844",
+            "passwordSalt": "24159701a6805a9ae3929458994a7626",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T03:38:51.622Z"
         }
     ]
 }
