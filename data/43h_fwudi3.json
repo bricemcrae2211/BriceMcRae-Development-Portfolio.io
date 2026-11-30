@@ -9,6 +9,15 @@
             "isSignedIn": false,
             "createdAt": "2026-11-30T20:52:51.868Z",
             "password": "ssfasfasgsagsagsgasgas"
+        },
+        {
+            "accountId": "account_f6a1e81a-bf6d-4d3b-84c4-03378d249e3f",
+            "username": "asgasfas",
+            "email": "brice.mc1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T20:56:29.144Z",
+            "password": "asfasdsafasgasfas"
         }
     ]
 }
