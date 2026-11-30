@@ -1,44 +1,40 @@
 {
     "accounts": [
         {
-            "accountId": "fba0e951-d096-4578-8c03-5409a4601b3d",
-            "username": "admin",
+            "accountId": "account_5dfd0a75-52f1-40e3-a4df-8167c047f138",
+            "username": "dafafasfasfa",
             "email": "brice.mcrae1@gmail.com",
-            "password": "123456",
+            "passwordHash": "4259e389b2dee49133283bb42df778afc67ede520dd60c736cf2003cb00746c7",
+            "passwordSalt": "90427bb3d99dc835ff372ffa44f967de",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
             "isAdmin": true,
-            "createdAt": "2026-11-19T07:58:06.763Z"
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T03:31:59.481Z"
         },
         {
-            "accountId": "478a95cd-86ec-4686-88f4-8809d2d8db33",
-            "username": "Brice.ddd",
-            "email": "brice.mcra@gmail.com",
-            "password": "Kitten0908",
+            "accountId": "account_a2c8bb51-644f-4304-95ac-317222fab84d",
+            "username": "safas",
+            "email": "brice.mcsadasrae1@gmail.com",
+            "passwordHash": "4e1ceaf85d328048f711b1cd2a3380fc258866aff4cd74813053fbbdc33eb844",
+            "passwordSalt": "24159701a6805a9ae3929458994a7626",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
             "isAdmin": false,
-            "createdAt": "2026-11-19T18:56:56.573Z"
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T03:38:51.622Z"
         },
         {
-            "accountId": "6a1b1534-ec40-4eaa-ad63-8156636e814d",
-            "username": "Brice.",
-            "email": "brice.rae1@gmail.com",
-            "password": "Kitten0908",
+            "accountId": "account_54993bde-b224-4651-b903-6c8d975b32cf",
+            "username": "sagsagdsagadsfa",
+            "email": "brice.mc1@gmail.com",
+            "passwordHash": "aed57ba0afdf41a62aaa9e13c41aac44ef209968f5196be8f6eb53e1cbdee920",
+            "passwordSalt": "ed9f31c2ad45017cbc44cdc16b759eec",
+            "passwordAlgorithm": "PBKDF2-SHA256",
+            "passwordIterations": 310000,
             "isAdmin": false,
-            "createdAt": "2026-11-19T19:02:53.980Z"
-        },
-        {
-            "accountId": "cd966087-ec4f-45aa-adaa-e1a2f943aea4",
-            "username": "Brice.mcrae1@gma",
-            "email": "brice.ae1@gmail.com",
-            "password": "gggggggggg",
-            "isAdmin": false,
-            "createdAt": "2026-11-19T19:32:42.317Z"
-        },
-        {
-            "accountId": "94d665d5-13d5-4f04-a8d0-8cde0f104224",
-            "username": "Brice",
-            "email": "brice@gmail.com",
-            "password": "Kitten0908",
-            "isAdmin": false,
-            "createdAt": "2026-11-19T22:29:16.992Z"
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T04:03:17.147Z"
         }
     ]
 }
