@@ -1,4 +1,14 @@
 {
     "version": 1,
-    "records": []
+    "records": [
+        {
+            "accountId": "account_8d747304-ef2c-4b21-aa3d-975cc3baa0f3",
+            "username": "asfasdas",
+            "email": "brice.mcrae1@gmail.com",
+            "isAdmin": true,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T20:52:51.868Z",
+            "password": "ssfasfasgsagsagsgasgas"
+        }
+    ]
 }
