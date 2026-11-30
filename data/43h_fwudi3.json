@@ -35,6 +35,15 @@
             "isAdmin": false,
             "isSignedIn": false,
             "createdAt": "2026-11-30T21:13:22.172Z"
+        },
+        {
+            "accountId": "account_b6fbd012-c157-4c7d-94a4-340921f50af6",
+            "username": "safasdasdf",
+            "email": "bre.mc1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T21:15:16.475Z",
+            "password": "safasdasdfsafasdasdf"
         }
     ]
 }
