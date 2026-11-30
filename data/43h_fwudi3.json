@@ -27,6 +27,14 @@
             "isSignedIn": false,
             "createdAt": "2026-11-30T21:05:05.993Z",
             "password": "safassafsadfas"
+        },
+        {
+            "accountId": "account_e5a64e6f-926f-4f52-a6e2-47505c8ad2b5",
+            "username": "fsadasfas",
+            "email": "br1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-11-30T21:13:22.172Z"
         }
     ]
 }
