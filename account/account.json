@@ -1,5 +1,6 @@
 {
-    "accounts": [
+    "version": 1,
+    "records": [
         {
             "accountId": "account_ed3d22da-ed8b-4fa0-bc23-ea6408e3d5fd",
             "username": "asfasdas",
