@@ -34,6 +34,13 @@
             "email": "Brice.mcrSDAGFASDAae1@gmail.com",
             "password": "v1$YWpxq0O3nsl5L+E/4C3muw==$ibP1973oYaug+jEe$oIcm/595AIFQCXpjjSCxIGHGNzh7L8H0vunPCtvX",
             "isAdmin": false
+        },
+        {
+            "accountId": "8dd04c4f-fb4d-43ee-a68d-2f07a426c2da",
+            "username": "FFASNBVC",
+            "email": "BriSDGFACce.mcrae1@gmail.com",
+            "password": "v1$PmfWlEDrRdaIoAtoDYrqHg==$k/OAHLhZDGIdkRvZ$CvFatoqihFC2q3nUT7Cy1QkqmP6E3rpHqUMM9Huw",
+            "isAdmin": true
         }
     ]
 }
