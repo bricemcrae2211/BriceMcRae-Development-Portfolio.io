@@ -27,6 +27,13 @@
             "email": "Brice.mASDGSFcrae1@gmail.com",
             "password": "v1$OaPGsGXghPtQh1f4TGta8A==$VX/rcT6VLEs8Rrub$v6gfDyVTlYpfq/yZ2vo4XXO5dKxeUXFaSF2Otuz/MYJ0q3n3M1rJ",
             "isAdmin": false
+        },
+        {
+            "accountId": "741c5048-7754-4db7-9edf-ecc61fec1f1e",
+            "username": "AGAEFS",
+            "email": "Brice.mcrSDAGFASDAae1@gmail.com",
+            "password": "v1$YWpxq0O3nsl5L+E/4C3muw==$ibP1973oYaug+jEe$oIcm/595AIFQCXpjjSCxIGHGNzh7L8H0vunPCtvX",
+            "isAdmin": false
         }
     ]
 }
