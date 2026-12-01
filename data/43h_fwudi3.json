@@ -41,6 +41,13 @@
             "email": "Brice.mcrsdae1@gmail.com",
             "password": "v1$TEHMrFKb5vJOKbWX63Z7iw==$/o2ECDfCqre399Ae$afoqU+AJpyHLFvQew1pnxIh7oYKT4z36pKM=",
             "isAdmin": false
+        },
+        {
+            "accountId": "a1c98e80-e14f-48c7-b110-ec004d5b8ed1",
+            "username": "12345678900908",
+            "email": "12345678900908@gmail.com",
+            "password": "v1$AWB7YngF4vDnoRlUnAvR3w==$H2q44hwQyeieVtIp$CHEABFGnaW/cTim+QLbimppPusCvwZ6RRgJP3TJa",
+            "isAdmin": true
         }
     ]
 }
