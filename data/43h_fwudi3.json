@@ -1,0 +1,53 @@
+{
+    "accounts": [
+        {
+            "accountId": "86f7738f-6503-4ee2-b91b-110ba8eb9ac6",
+            "username": "Brice.mcrae1@gmail.com",
+            "email": "Brice.mcrae1@gmail.com",
+            "password": "v1$2hpWnqjeYuXKcDXFjE9oZA==$Wv2lZGwZh5ZU/brh$4pGpmCZBAfKVhlfWkA/6t5VkdRGJ+kdnyXw=",
+            "isAdmin": false
+        },
+        {
+            "accountId": "8f7eb211-16c1-4db3-be13-47863c560bfe",
+            "username": "afgdfasdsdg",
+            "email": "Brice.mcsdfagfadrae1@gmail.com",
+            "password": "v1$hEvL0rLRwBrAlWtILVGLVw==$NACphoPC0dGXM+P+$tOdTOiAndH7AxrmKznYvEDxiNIv1LLXq4STj08lYOt8=",
+            "isAdmin": false
+        },
+        {
+            "accountId": "47c67d11-02d7-46af-bb30-4f533829855e",
+            "username": "fasdaf",
+            "email": "Brice.mcradafsagadse1@gmail.com",
+            "password": "v1$cF+zZ1mgVzP5W0SER7lLUw==$GBPcIfS2rZ6O6gAm$RlUba9lDHIZ0kavtzSN3lqP+bDqDDK+hHNgu6yca",
+            "isAdmin": false
+        },
+        {
+            "accountId": "31669e92-7d86-44f5-b02a-50b9f0f92b4d",
+            "username": "sdagafs",
+            "email": "Brice.mdafscrae1@gmail.com",
+            "password": "v1$wLIAfPdXR+kAOMsJHHZACw==$/4Bkhrvb2GWfufx3$/dciDJAmuLwH5Kkko3KGebRuKRlrbQaWfSik",
+            "isAdmin": false
+        },
+        {
+            "accountId": "a907cdad-2197-47a4-95f0-6727f692875b",
+            "username": "asfasdasfas",
+            "email": "Brice.mcragasdfdfgse1@gmail.com",
+            "password": "v1$suRQTAcH7yxQ4eBUC3hfhw==$BKB45k9etc3yLgwj$R2bA95glyHFjXk8FsmibJD8Xy7Mgoz5OHVlWYsX10Ung",
+            "isAdmin": false
+        },
+        {
+            "accountId": "6378a0de-964d-44a2-aced-0ad96f39c4fe",
+            "username": "1234567890",
+            "email": "Brice.mcrsdae1@gmail.com",
+            "password": "v1$TEHMrFKb5vJOKbWX63Z7iw==$/o2ECDfCqre399Ae$afoqU+AJpyHLFvQew1pnxIh7oYKT4z36pKM=",
+            "isAdmin": false
+        },
+        {
+            "accountId": "a1c98e80-e14f-48c7-b110-ec004d5b8ed1",
+            "username": "12345678900908",
+            "email": "12345678900908@gmail.com",
+            "password": "v1$AWB7YngF4vDnoRlUnAvR3w==$H2q44hwQyeieVtIp$CHEABFGnaW/cTim+QLbimppPusCvwZ6RRgJP3TJa",
+            "isAdmin": true
+        }
+    ]
+}

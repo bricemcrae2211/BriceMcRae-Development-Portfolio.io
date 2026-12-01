@@ -1,171 +1,439 @@
 
 "use strict";
 
-(function () {
+document.addEventListener("DOMContentLoaded", () => {
 
-    let initialized = false;
+    /* =====================================================
+       SETTINGS
+    ===================================================== */
 
-    /* =========================================
-       GET IMAGE PATH
-    ========================================= */
+    const INFORMATION_FIELDS = {
 
-    function getImagePath(slot) {
+        /* =============================================
+           GAME INFORMATION
+        ============================================= */
 
-        return (
-            slot.dataset.imageUrl ||
-            slot.dataset.normalizedPath ||
-            slot.dataset.imagePath ||
-            slot.dataset.imageSource ||
-            ""
-        ).trim();
-    }
+        sidebarDeveloper: [
+            "developer",
+            "developers",
+            "developerName",
+            "studio",
+            "studioName",
+            "company",
+            "companyName",
+            "createdBy"
+        ],
 
-    /* =========================================
-       LOAD IMAGE INTO CARD
-    ========================================= */
+        sidebarEngine: [
+            "engine",
+            "gameEngine",
+            "engineName",
+            "developmentEngine"
+        ],
 
-    function loadImage(slot) {
+        sidebarLanguage: [
+            "languages",
+            "language",
+            "programmingLanguage",
+            "programmingLanguages",
+            "codingLanguage",
+            "developmentLanguage"
+        ],
 
-        const card =
-            slot.querySelector(".screenshot-card");
+        sidebarPlatform: [
+            "platforms",
+            "platform",
+            "targetPlatform",
+            "targetPlatforms",
+            "supportedPlatforms"
+        ],
 
-        if (!card) {
-            return false;
-        }
+        sidebarReleaseDate: [
+            "completionDate",
+            "releaseDate",
+            "release",
+            "launchDate",
+            "publishedDate",
+            "expectedReleaseDate"
+        ],
 
-        const image =
-            card.querySelector(
-                ".screenshot-card-image"
-            );
+        sidebarStatus: [
+            "projectStatus",
+            "status",
+            "developmentStatus",
+            "releaseStatus"
+        ],
 
-        const missing =
-            card.querySelector(
-                ".screenshot-card-image-missing"
-            );
+        sidebarGenre: [
+            "gameGenre",
+            "genre",
+            "genres",
+            "gameGenres"
+        ],
 
-        if (!image) {
-            return false;
-        }
+        sidebarGameMode: [
+            "gameMode",
+            "gameModes",
+            "mode"
+        ],
 
-        const imagePath = getImagePath(slot);
+        sidebarPerspective: [
+            "gamePerspective",
+            "perspective",
+            "cameraPerspective",
+            "viewPerspective"
+        ],
 
-        image.onload = function () {
+        sidebarAgeRating: [
+            "ageRating",
+            "gameRating",
+            "rating",
+            "contentRating"
+        ],
 
-            image.style.display = "block";
 
-            if (missing) {
-                missing.style.display = "none";
-            }
+        /* =============================================
+           DEVELOPMENT DETAILS
+        ============================================= */
 
-            slot.dataset.imageLoaded = "true";
+        sidebarProjectType: [
+            "projectType",
+            "type",
+            "developmentType"
+        ],
 
-        };
+        sidebarDevelopmentRole: [
+            "role",
+            "developerRole",
+            "developmentRole",
+            "teamRole",
+            "position"
+        ],
 
-        image.onerror = function () {
+        sidebarTeamSize: [
+            "teamSize",
+            "numberOfDevelopers",
+            "teamMembers",
+            "developmentTeamSize"
+        ],
 
-            image.style.display = "none";
+        sidebarBuild: [
+            "build",
+            "buildVersion",
+            "version",
+            "gameBuild",
+            "currentBuild"
+        ],
 
-            if (missing) {
-                missing.style.display = "flex";
-            }
-
-            slot.dataset.imageLoaded = "false";
-
-            console.warn(
-                "[CardImageLoader] Image unavailable:",
-                imagePath
-            );
-
-        };
-
-        if (!imagePath) {
-
-            image.style.display = "none";
-
-            if (missing) {
-                missing.style.display = "flex";
-            }
-
-            slot.dataset.imageLoaded = "false";
-
-            return false;
-        }
-
-        image.alt =
-            slot.dataset.imageName ||
-            "Game screenshot";
-
-        image.src = imagePath;
-
-        return true;
-    }
-
-    /* =========================================
-       LOAD ALL CARD IMAGES
-    ========================================= */
-
-    function start() {
-
-        const slots =
-            document.querySelectorAll(
-                ".game-image-slot"
-            );
-
-        let loaded = 0;
-
-        slots.forEach(function (slot) {
-
-            if (loadImage(slot)) {
-                loaded++;
-            }
-
-        });
-
-        initialized = true;
-
-        console.log(
-            "[CardImageLoader] Images started:",
-            loaded
-        );
-
-        window.dispatchEvent(
-            new CustomEvent(
-                "game-image-card-images-ready",
-                {
-                    detail: {
-                        total: slots.length,
-                        started: loaded
-                    }
-                }
-            )
-        );
-
-        return loaded;
-    }
-
-    /* =========================================
-       PUBLIC API
-    ========================================= */
-
-    window.GameImageCardImageLoader = {
-
-        start: start,
-
-        loadImage: loadImage,
-
-        isInitialized: function () {
-            return initialized;
-        }
+        sidebarLastUpdated: [
+            "lastUpdated",
+            "updatedAt",
+            "lastModified",
+            "modifiedDate",
+            "lastUpdate",
+            "dateUpdated"
+        ]
 
     };
 
-    /* =========================================
-       WAIT FOR CARDS
-    ========================================= */
 
-    window.addEventListener(
-        "game-image-cards-ready",
-        start
+    /* =====================================================
+       NORMALIZE FIELD NAMES
+    ===================================================== */
+
+    function normalizeKey(value) {
+
+        return String(value)
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, "");
+
+    }
+
+
+    /* =====================================================
+       FORMAT VALUES
+    ===================================================== */
+
+    function formatValue(value) {
+
+        if (
+            value === undefined ||
+            value === null ||
+            value === ""
+        ) {
+            return null;
+        }
+
+        if (Array.isArray(value)) {
+
+            const values = value
+                .map(formatValue)
+                .filter(Boolean);
+
+            return values.length
+                ? values.join(", ")
+                : null;
+
+        }
+
+        if (typeof value === "object") {
+
+            const possibleValues = [
+                "name",
+                "title",
+                "label",
+                "value",
+                "version",
+                "platform",
+                "language",
+                "rating"
+            ];
+
+            for (const key of possibleValues) {
+
+                if (
+                    value[key] !== undefined &&
+                    value[key] !== null &&
+                    value[key] !== ""
+                ) {
+
+                    return formatValue(value[key]);
+
+                }
+
+            }
+
+            return null;
+
+        }
+
+        return String(value);
+
+    }
+
+
+    /* =====================================================
+       FIND INFORMATION INSIDE PROJECT JSON
+    ===================================================== */
+
+    function findProjectValue(project, possibleKeys) {
+
+        if (
+            !project ||
+            typeof project !== "object"
+        ) {
+            return null;
+        }
+
+        const acceptedKeys =
+            possibleKeys.map(normalizeKey);
+
+        function searchObject(object) {
+
+            if (
+                !object ||
+                typeof object !== "object"
+            ) {
+                return null;
+            }
+
+            if (Array.isArray(object)) {
+
+                for (const item of object) {
+
+                    const result =
+                        searchObject(item);
+
+                    if (result !== null) {
+                        return result;
+                    }
+
+                }
+
+                return null;
+
+            }
+
+
+            /* =====================================
+               CHECK CURRENT OBJECT
+            ===================================== */
+
+            for (const [key, value] of Object.entries(object)) {
+
+                if (
+                    acceptedKeys.includes(
+                        normalizeKey(key)
+                    )
+                ) {
+
+                    const formatted =
+                        formatValue(value);
+
+                    if (formatted !== null) {
+                        return formatted;
+                    }
+
+                }
+
+            }
+
+
+            /* =====================================
+               SEARCH NESTED OBJECTS
+            ===================================== */
+
+            for (const value of Object.values(object)) {
+
+                if (
+                    value &&
+                    typeof value === "object"
+                ) {
+
+                    const result =
+                        searchObject(value);
+
+                    if (result !== null) {
+                        return result;
+
+                    }
+
+                }
+
+            }
+
+            return null;
+
+        }
+
+        return searchObject(project);
+
+    }
+
+
+    /* =====================================================
+       GET PROJECT JSON
+    ===================================================== */
+
+    function getProjectJSON() {
+
+        const information =
+            window.ProjectInformationLoader?.get() ||
+            window.SelectedProjectInformation;
+
+        if (
+            !information ||
+            information.success !== true
+        ) {
+            return null;
+        }
+
+        const project =
+            information.projectJSON;
+
+        if (
+            !project ||
+            typeof project !== "object" ||
+            Array.isArray(project)
+        ) {
+            return null;
+        }
+
+        return project;
+
+    }
+
+
+    /* =====================================================
+       DISPLAY ALL SIDEBAR INFORMATION
+    ===================================================== */
+
+    function displayGameInformation() {
+
+        const project =
+            getProjectJSON();
+
+        if (!project) {
+
+            console.warn(
+                "Game sidebar: Project JSON was not available."
+            );
+
+            return false;
+
+        }
+
+        let fieldsUpdated = 0;
+
+        for (
+            const [elementID, possibleKeys]
+            of Object.entries(INFORMATION_FIELDS)
+        ) {
+
+            const element =
+                document.getElementById(elementID);
+
+            if (!element) {
+                continue;
+            }
+
+            const value =
+                findProjectValue(
+                    project,
+                    possibleKeys
+                );
+
+            element.textContent =
+                value || "NA";
+
+            fieldsUpdated++;
+
+        }
+
+
+        /* =====================================
+           LOAD COMPLETE
+        ===================================== */
+
+        console.log(
+            "Game sidebar information loaded successfully.",
+            {
+                fieldsUpdated: fieldsUpdated
+            }
+        );
+
+        return true;
+
+    }
+
+
+    /* =====================================================
+       INITIAL DISPLAY
+    ===================================================== */
+
+    displayGameInformation();
+
+
+    /* =====================================================
+       SUPPORT DYNAMICALLY LOADED SIDEBAR HTML
+    ===================================================== */
+
+    document.addEventListener(
+        "gameSidebarLoaded",
+        displayGameInformation
     );
 
-})();
+
+    /* =====================================================
+       PUBLIC DISPLAY ACCESS
+    ===================================================== */
+
+    window.GameSidebarInformation = Object.freeze({
+
+        display: displayGameInformation,
+
+        refresh: displayGameInformation
+
+    });
+
+});

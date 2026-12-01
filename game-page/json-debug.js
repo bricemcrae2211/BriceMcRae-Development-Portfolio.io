@@ -34,6 +34,43 @@ document.addEventListener("DOMContentLoaded", () => {
 
     }
 
+    function hasAdminMode() {
+
+        const accountStatus =
+            window.AccountStatus;
+
+        return (
+            accountStatus?.isSignedIn === true &&
+            accountStatus.isanadmin === true &&
+            accountStatus.isadmin === true
+        );
+
+    }
+
+
+    function updateDebugAccess() {
+
+        const canViewDebug =
+            hasAdminMode();
+
+        debugButton.hidden = !canViewDebug;
+
+        if (!canViewDebug) {
+
+            debugPanel.hidden = true;
+
+            debugButton.textContent =
+                "SHOW JSON DEBUG";
+
+            debugButton.setAttribute(
+                "aria-expanded",
+                "false"
+            );
+
+        }
+
+    }
+
 
     /* =====================================================
        DISPLAY INFORMATION
@@ -201,6 +238,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     debugButton.addEventListener("click", () => {
 
+        if (!hasAdminMode()) {
+            updateDebugAccess();
+            return;
+        }
+
         const isOpen = !debugPanel.hidden;
 
         debugPanel.hidden = isOpen;
@@ -227,6 +269,17 @@ document.addEventListener("DOMContentLoaded", () => {
        INITIAL DISPLAY
     ===================================================== */
 
+    window.addEventListener(
+        "accountStatusChanged",
+        updateDebugAccess
+    );
+
+    window.addEventListener(
+        "adminModeChanged",
+        updateDebugAccess
+    );
+
+    updateDebugAccess();
     displaySelectedProject();
 
 

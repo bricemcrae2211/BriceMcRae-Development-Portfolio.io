@@ -101,6 +101,7 @@
     text-align: center;
 
     text-transform: uppercase;
+    overflow-wrap: anywhere;
 
     border-radius: inherit;
 }

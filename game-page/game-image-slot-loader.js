@@ -3,671 +3,409 @@
 
 (function () {
 
-    /* =========================================================
-       SETTINGS
-    ========================================================= */
-
-    const SLOT_MIN_WIDTH = 180;
-    const SLOT_HEIGHT = 100;
-    const GRID_GAP = 12;
-
-    const CATEGORY_CONTAINERS = {
-        gameplay: "gameScreenshots",
-        environment: "gameEnvironmentImages",
-        character: "gameCharacterImages",
-        ui: "gameUIImages",
-        technical: "gameTechnicalImages",
-        other: "gameOtherImages"
+    const SETTINGS = {
+        SLOT_HEIGHT: 400,
+        GRID_COLUMNS: 3,
+        GRID_GAP: 12,
+        CHECK_INTERVAL: 100,
+        MAX_ATTEMPTS: 600,
+        GALLERY_SELECTOR: '[data-game-section="gallery"]',
+        IMAGE_EXTENSIONS: /\.(png|jpe?g|gif|webp|bmp|svg|avif|tiff?)(?:[?#].*)?$/i
     };
 
-    const CATEGORY_NAMES = {
-        gameplay: "Gameplay Screenshots",
-        environment: "Environment Images",
-        character: "Character Images",
-        ui: "User Interface Images",
-        technical: "Technical Images",
-        other: "Other Images"
-    };
+    let attempts = 0;
+    let slotsCreated = false;
+    let currentProject = null;
+    let currentGallery = null;
+    let imagePaths = [];
 
-    /* =========================================================
-       STATE
-    ========================================================= */
+    /* =========================================
+       CSS
+    ========================================= */
 
-    let slots = [];
-    let initialized = false;
-    let initializing = false;
-    let initializationPromise = null;
+    function injectStyles() {
 
-    const slotMap = new Map();
+        if (document.getElementById("static-image-slot-styles")) return;
 
-    const categoryCounts = {
-        gameplay: 0,
-        environment: 0,
-        character: 0,
-        ui: 0,
-        technical: 0,
-        other: 0,
-        total: 0
-    };
+        const style = document.createElement("style");
+        style.id = "static-image-slot-styles";
 
-    /* =========================================================
-       CATEGORY DETECTION
-    ========================================================= */
+        style.textContent = `
+            .project-image-slots-grid {
+                display: grid !important;
+                grid-template-columns: repeat(${SETTINGS.GRID_COLUMNS}, minmax(0, 1fr));
+                gap: ${SETTINGS.GRID_GAP}px;
+                width: 100%;
+                min-width: 0;
+                align-items: start;
+                box-sizing: border-box;
+            }
 
-    function getCategory(entry) {
+            .project-image-slot {
+                display: block;
+                position: relative;
+                width: 100%;
+                height: ${SETTINGS.SLOT_HEIGHT}px;
+                min-width: 0;
+                box-sizing: border-box;
+                overflow: hidden;
+                margin: 0;
+                padding: 0;
+            }
 
-        const category = String(
-            entry.category || ""
-        ).toLowerCase();
+            @media (max-width: 900px) {
+                .project-image-slots-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+
+            @media (max-width: 550px) {
+                .project-image-slots-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        `;
+
+        document.head.appendChild(style);
+    }
+
+    /* =========================================
+       GET PROJECT JSON
+    ========================================= */
+
+    function getProjectInformation() {
+
+        let information = null;
 
         if (
-            category.includes("gameplay") ||
-            category.includes("screenshot")
+            window.ProjectInformationLoader &&
+            typeof window.ProjectInformationLoader.get === "function"
         ) {
-            return "gameplay";
+            information = window.ProjectInformationLoader.get();
         }
 
-        if (category.includes("environment")) {
-            return "environment";
+        if (!information) {
+            information =
+                window.SelectedProjectInformation ||
+                window.selectedProjectInformation ||
+                window.projectInformation ||
+                window.ProjectInformation ||
+                null;
         }
 
-        if (category.includes("character")) {
-            return "character";
+        if (!information) return null;
+
+        let project =
+            information.projectJSON ||
+            information.project ||
+            information.completeSavedRecord?.project ||
+            information.completeSavedRecord?.projectJSON ||
+            information;
+
+        if (typeof project === "string") {
+            try {
+                project = JSON.parse(project);
+            } catch (error) {
+                console.error("[Image Slots] Invalid project JSON:", error);
+                return null;
+            }
         }
 
         if (
-            category === "ui" ||
-            category.includes("interface")
+            !project ||
+            typeof project !== "object" ||
+            Array.isArray(project)
         ) {
-            return "ui";
-        }
-
-        if (category.includes("technical")) {
-            return "technical";
-        }
-
-        const arrayName = String(
-            entry.arrayName || ""
-        ).toLowerCase();
-
-        const arrayCategories = {
-            screenshots: "gameplay",
-            gameplayimages: "gameplay",
-            environmentimages: "environment",
-            characterimages: "character",
-            uiimages: "ui",
-            technicalimages: "technical",
-            others: "other"
-        };
-
-        return arrayCategories[arrayName] || "other";
-    }
-
-    /* =========================================================
-       GET GALLERY CONTAINER
-    ========================================================= */
-
-    function getContainer(category) {
-
-        const containerId =
-            CATEGORY_CONTAINERS[category] ||
-            CATEGORY_CONTAINERS.other;
-
-        return document.getElementById(containerId);
-    }
-
-    /* =========================================================
-       PREPARE GRID
-    ========================================================= */
-
-    function prepareGrid(container) {
-
-        if (!container) {
-            return;
-        }
-
-        container.style.display = "grid";
-
-        container.style.gridTemplateColumns =
-            `repeat(auto-fit, minmax(${SLOT_MIN_WIDTH}px, 1fr))`;
-
-        container.style.gap = `${GRID_GAP}px`;
-
-        container.style.width = "100%";
-
-        container.style.alignItems = "stretch";
-
-        container.style.boxSizing = "border-box";
-
-        container.dataset.slotLoader = "ready";
-    }
-
-    /* =========================================================
-       RESET COUNTS
-    ========================================================= */
-
-    function resetCounts() {
-
-        Object.keys(categoryCounts).forEach(function (key) {
-            categoryCounts[key] = 0;
-        });
-
-    }
-
-    /* =========================================================
-       CREATE SLOT
-    ========================================================= */
-
-    function createSlot(entry, index) {
-
-        const category = getCategory(entry);
-
-        const container = getContainer(category);
-
-        if (!container) {
-
-            console.warn(
-                "[GameImageSlotLoader] Gallery container missing:",
-                CATEGORY_CONTAINERS[category],
-                "Category:",
-                category
-            );
-
             return null;
         }
 
-        prepareGrid(container);
+        if (
+            project.project &&
+            typeof project.project === "object" &&
+            !Array.isArray(project.project)
+        ) {
+            project = project.project;
+        }
 
-        const categoryName =
-            CATEGORY_NAMES[category];
+        return project;
+    }
 
-        const slotId =
-            `game-image-slot-${index}`;
+    /* =========================================
+       NORMALIZE PATH FOR DUPLICATE CHECKING
+    ========================================= */
+
+    function normalizeImagePath(path) {
+
+        return path
+            .trim()
+            .replace(/\\/g, "/")
+            .replace(/\/+/g, "/")
+            .toLowerCase();
+    }
+
+    /* =========================================
+       FIND ALL UNIQUE SCREENSHOT PATHS
+
+       ONLY READS:
+       projectImages.screenshots[].path
+    ========================================= */
+
+    function findAllImagePaths(project) {
+
+        const uniquePaths = new Map();
+
+        const screenshots = project?.projectImages?.screenshots;
+
+        if (!Array.isArray(screenshots)) {
+            console.warn("[Image Slots] No screenshots array found.");
+            return [];
+        }
+
+        screenshots.forEach(function (screenshot, index) {
+
+            if (!screenshot || typeof screenshot !== "object") return;
+
+            if (typeof screenshot.path !== "string") return;
+
+            const path = screenshot.path.trim();
+
+            if (!path) return;
+
+            if (!SETTINGS.IMAGE_EXTENSIONS.test(path)) {
+                console.warn("[Image Slots] Invalid image path:", path);
+                return;
+            }
+
+            const key = normalizeImagePath(path);
+
+            if (uniquePaths.has(key)) {
+                console.log("[Image Slots] Duplicate ignored:", path);
+                return;
+            }
+
+            uniquePaths.set(key, {
+                path: path,
+                location: "projectImages.screenshots[" + index + "].path",
+                originalEntry: screenshot
+            });
+
+        });
+
+        return Array.from(uniquePaths.values());
+    }
+
+    /* =========================================
+       FIND GALLERY
+    ========================================= */
+
+    function findGallery() {
+
+        const section = document.querySelector(
+            SETTINGS.GALLERY_SELECTOR
+        );
+
+        if (!section) return null;
+
+        let gallery =
+            section.querySelector("#gameImageGrid") ||
+            section.querySelector(".game-image-grid") ||
+            section.querySelector(".image-grid") ||
+            section.querySelector("[data-image-grid]") ||
+            section.querySelector(".gallery-grid");
+
+        if (!gallery) {
+            gallery = document.createElement("div");
+            gallery.id = "gameImageGrid";
+            section.appendChild(gallery);
+        }
+
+        return gallery;
+    }
+
+    /* =========================================
+       CREATE ONE EMPTY SLOT
+    ========================================= */
+
+    function createImageSlot(information, index) {
 
         const slot = document.createElement("div");
 
-        slot.id = slotId;
+        slot.className = "project-image-slot";
 
-        slot.className = "game-image-slot";
-
-        /* =====================================================
-           SLOT INFORMATION
-        ===================================================== */
-
-        slot.dataset.slotId = slotId;
-
-        slot.dataset.imageIndex = String(index);
-
-        slot.dataset.category = category;
-
-        slot.dataset.categoryName = categoryName;
-
-        slot.dataset.arrayName =
-            entry.arrayName || "";
-
-        slot.dataset.imageId =
-            String(entry.id || "");
-
-        slot.dataset.imageName =
-            entry.name ||
-            entry.title ||
-            `${categoryName} ${index + 1}`;
-
-        slot.dataset.imageDescription =
-            entry.description || "";
-
-        slot.dataset.imagePath =
-            entry.path || "";
-
-        slot.dataset.normalizedPath =
-            entry.normalizedPath || "";
-
-        slot.dataset.imageUrl =
-            entry.url || "";
-
-        slot.dataset.imageSource =
-            entry.url ||
-            entry.normalizedPath ||
-            entry.path ||
-            "";
-
-        slot.dataset.imageLoaded = "false";
-
+        slot.dataset.imageSlot = "true";
+        slot.dataset.imageType = "screenshot";
+        slot.dataset.imageIndex = String(index + 1);
+        slot.dataset.imagePath = information.path;
+        slot.dataset.imageLocation = information.location;
         slot.dataset.cardLoaded = "false";
 
-        /* =====================================================
-           SLOT SIZE
-        ===================================================== */
+        slot._projectImageInformation = {
+            path: information.path,
+            index: index + 1,
+            type: "screenshot",
+            location: information.location,
+            originalEntry: information.originalEntry
+        };
 
-        slot.style.width = "100%";
-
-        slot.style.minWidth = "0";
-
-        slot.style.minHeight =
-            `${SLOT_HEIGHT}px`;
-
-        slot.style.boxSizing = "border-box";
-
-        /* =====================================================
-           EMPTY SLOT PLACEHOLDER
-        ===================================================== */
-
-        const placeholder =
-            document.createElement("div");
-
-        placeholder.className =
-            "game-image-slot-placeholder";
-
-        placeholder.textContent =
-            "No card loaded";
-
-        placeholder.style.width = "100%";
-
-        placeholder.style.minHeight =
-            `${SLOT_HEIGHT}px`;
-
-        placeholder.style.display = "flex";
-
-        placeholder.style.alignItems = "center";
-
-        placeholder.style.justifyContent = "center";
-
-        placeholder.style.textAlign = "center";
-
-        slot.appendChild(placeholder);
-
-        /* =====================================================
-           ADD SLOT TO CATEGORY GALLERY
-        ===================================================== */
-
-        container.appendChild(slot);
-
-        slots.push(slot);
-
-        slotMap.set(slotId, {
-            element: slot,
-            entry: entry,
-            category: category,
-            index: index
-        });
-
-        categoryCounts[category]++;
-
-        categoryCounts.total++;
+        slot._projectImageData = information.originalEntry;
 
         return slot;
     }
 
-    /* =========================================================
-       CLEAR GALLERY SLOTS
-    ========================================================= */
+    /* =========================================
+       CREATE ALL SLOTS
+    ========================================= */
 
-    function clearSlots() {
+    function createSlots(project, gallery) {
 
-        Object.values(CATEGORY_CONTAINERS).forEach(
-            function (containerId) {
+        injectStyles();
 
-                const container =
-                    document.getElementById(containerId);
+        currentProject = project;
+        currentGallery = gallery;
 
-                if (!container) {
-                    return;
-                }
+        imagePaths = findAllImagePaths(project);
 
-                container
-                    .querySelectorAll(".game-image-slot")
-                    .forEach(function (slot) {
-                        slot.remove();
-                    });
-
-                container.dataset.requiredSlots = "0";
-
-                container.dataset.loadedSlots = "0";
-            }
-        );
-
-        slots = [];
-
-        slotMap.clear();
-
-        resetCounts();
-
-        initialized = false;
-    }
-
-    /* =========================================================
-       UPDATE GALLERY COUNTS
-    ========================================================= */
-
-    function updateGalleryCounts() {
-
-        Object.entries(CATEGORY_CONTAINERS).forEach(
-            function ([category, containerId]) {
-
-                const container =
-                    document.getElementById(containerId);
-
-                if (!container) {
-                    return;
-                }
-
-                const count =
-                    categoryCounts[category] || 0;
-
-                container.dataset.requiredSlots =
-                    String(count);
-
-                container.dataset.loadedSlots =
-                    String(
-                        container.querySelectorAll(
-                            ".game-image-slot"
-                        ).length
-                    );
-
-                container.dataset.category = category;
-
-                container.dataset.categoryName =
-                    CATEGORY_NAMES[category];
-            }
-        );
-
-    }
-
-    /* =========================================================
-       LOAD ALL GALLERY SLOTS
-
-       IMPORTANT:
-       Wait for the JSON loader before reading entries.
-    ========================================================= */
-
-    async function loadSlots() {
-
-        if (initializing) {
-            return initializationPromise;
+        if (imagePaths.length === 0) {
+            console.warn("[Image Slots] No screenshot paths found.");
+            return false;
         }
 
-        if (initialized) {
-            return slots;
-        }
+        gallery.classList.add("project-image-slots-grid");
+        gallery.dataset.imageSlotGrid = "true";
 
-        if (!window.GameProjectData) {
+        gallery.replaceChildren();
 
-            console.warn(
-                "[GameImageSlotLoader] GameProjectData is not available."
+        imagePaths.forEach(function (information, index) {
+            gallery.appendChild(
+                createImageSlot(information, index)
             );
+        });
 
-            return [];
+        const slots = Array.from(
+            gallery.querySelectorAll(":scope > .project-image-slot")
+        );
+
+        slotsCreated = true;
+
+        window.ProjectImageSlotCreator = {
+
+            create: function () {
+                slotsCreated = false;
+                attempts = 0;
+                checkForProjectAndGallery();
+            },
+
+            getSlots: function () {
+                return currentGallery
+                    ? Array.from(
+                        currentGallery.querySelectorAll(
+                            ":scope > .project-image-slot"
+                        )
+                    )
+                    : [];
+            },
+
+            getImagePaths: function () {
+                return imagePaths;
+            },
+
+            getTotal: function () {
+                return imagePaths.length;
+            },
+
+            getProject: function () {
+                return currentProject;
+            },
+
+            refresh: function () {
+                slotsCreated = false;
+                attempts = 0;
+                currentGallery = null;
+                currentProject = null;
+                imagePaths = [];
+                checkForProjectAndGallery();
+            }
+        };
+
+        console.log("[Image Slots] Screenshot paths:", imagePaths.length);
+        console.log("[Image Slots] Empty slots created:", slots.length);
+
+        document.dispatchEvent(
+            new CustomEvent("projectImageSlotsCreated", {
+                detail: {
+                    total: slots.length,
+                    paths: imagePaths,
+                    gallery: gallery
+                }
+            })
+        );
+
+        return true;
+    }
+
+    /* =========================================
+       WAIT FOR PROJECT AND GALLERY
+    ========================================= */
+
+    function checkForProjectAndGallery() {
+
+        if (slotsCreated) return;
+
+        const project = getProjectInformation();
+        const gallery = findGallery();
+
+        if (project && gallery) {
+            if (createSlots(project, gallery)) return;
         }
 
-        initializing = true;
+        attempts++;
 
-        initializationPromise = (async function () {
+        if (attempts >= SETTINGS.MAX_ATTEMPTS) {
+            console.error("[Image Slots] Could not create slots.", {
+                projectFound: Boolean(project),
+                galleryFound: Boolean(gallery)
+            });
+            return;
+        }
 
-            try {
+        setTimeout(checkForProjectAndGallery, SETTINGS.CHECK_INTERVAL);
+    }
 
-                const dataLoader =
-                    window.GameProjectData;
+    /* =========================================
+       START
+    ========================================= */
 
-                /* =============================================
-                   WAIT FOR PROJECT JSON
-                ============================================= */
+    function start() {
 
-                if (!dataLoader.isInitialized()) {
+        injectStyles();
 
-                    await dataLoader.initialize();
+        const observer = new MutationObserver(function () {
 
-                }
-
-                /* =============================================
-                   READ ALL IMAGE ENTRIES
-                ============================================= */
-
-                const entries =
-                    dataLoader.getImageEntries();
-
-                if (!Array.isArray(entries)) {
-
-                    throw new Error(
-                        "Project image data did not return an image array."
-                    );
-
-                }
-
-                /* =============================================
-                   CLEAR PREVIOUS SLOTS
-                ============================================= */
-
-                clearSlots();
-
-                /* =============================================
-                   CREATE A SLOT FOR EVERY IMAGE
-                ============================================= */
-
-                entries.forEach(function (entry, index) {
-
-                    if (
-                        !entry ||
-                        typeof entry !== "object"
-                    ) {
-                        return;
-                    }
-
-                    createSlot(entry, index);
-
-                });
-
-                /* =============================================
-                   UPDATE CATEGORY COUNTS
-                ============================================= */
-
-                updateGalleryCounts();
-
-                /* =============================================
-                   MARK READY
-                ============================================= */
-
-                initialized = true;
-
-                console.log(
-                    "[GameImageSlotLoader] Gallery ready."
-                );
-
-                console.table(categoryCounts);
-
-                /* =============================================
-                   DISPATCH READY EVENT
-                ============================================= */
-
-                window.dispatchEvent(
-                    new CustomEvent(
-                        "game-image-slots-ready",
-                        {
-                            detail: {
-                                slots: slots.slice(),
-                                total: slots.length,
-                                counts: {
-                                    ...categoryCounts
-                                }
-                            }
-                        }
-                    )
-                );
-
-                return slots;
-
-            } catch (error) {
-
-                console.error(
-                    "[GameImageSlotLoader] Failed to create gallery slots:",
-                    error
-                );
-
-                return [];
-
-            } finally {
-
-                initializing = false;
-
-                initializationPromise = null;
-
+            if (!slotsCreated) {
+                checkForProjectAndGallery();
             }
 
-        })();
+        });
 
-        return initializationPromise;
+        observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true
+        });
+
+        checkForProjectAndGallery();
     }
-
-    /* =========================================================
-       SLOT ACCESS
-    ========================================================= */
-
-    function getSlots() {
-        return slots.slice();
-    }
-
-    function getSlot(slotId) {
-
-        const result = slotMap.get(slotId);
-
-        return result ? result.element : null;
-    }
-
-    function getSlotData(slotId) {
-
-        return slotMap.get(slotId) || null;
-    }
-
-    function getCount() {
-        return slots.length;
-    }
-
-    function getCounts() {
-        return { ...categoryCounts };
-    }
-
-    /* =========================================================
-       CARD LOADER SUPPORT
-    ========================================================= */
-
-    function setCardLoaded(slotId, loaded) {
-
-        const slot = getSlot(slotId);
-
-        if (!slot) {
-            return false;
-        }
-
-        slot.dataset.cardLoaded =
-            loaded ? "true" : "false";
-
-        return true;
-    }
-
-    function resetSlot(slotId) {
-
-        const slot = getSlot(slotId);
-
-        if (!slot) {
-            return false;
-        }
-
-        slot.replaceChildren();
-
-        const placeholder =
-            document.createElement("div");
-
-        placeholder.className =
-            "game-image-slot-placeholder";
-
-        placeholder.textContent =
-            "No card loaded";
-
-        placeholder.style.width = "100%";
-
-        placeholder.style.minHeight =
-            `${SLOT_HEIGHT}px`;
-
-        placeholder.style.display = "flex";
-
-        placeholder.style.alignItems = "center";
-
-        placeholder.style.justifyContent = "center";
-
-        slot.appendChild(placeholder);
-
-        slot.dataset.cardLoaded = "false";
-
-        slot.dataset.imageLoaded = "false";
-
-        return true;
-    }
-
-    /* =========================================================
-       RELOAD
-    ========================================================= */
-
-    async function reload() {
-
-        clearSlots();
-
-        return loadSlots();
-    }
-
-    /* =========================================================
-       PUBLIC API
-    ========================================================= */
-
-    window.GameImageSlotLoader = {
-
-        start: loadSlots,
-
-        reload: reload,
-
-        getSlots: getSlots,
-
-        getSlot: getSlot,
-
-        getSlotData: getSlotData,
-
-        getCount: getCount,
-
-        getCounts: getCounts,
-
-        setCardLoaded: setCardLoaded,
-
-        resetSlot: resetSlot,
-
-        isInitialized: function () {
-            return initialized;
-        }
-
-    };
-
-    /* =========================================================
-       WAIT FOR PROJECT DATA
-    ========================================================= */
-
-    window.addEventListener(
-        "game-project-data-ready",
-        loadSlots
-    );
-
-    /* =========================================================
-       START
-    ========================================================= */
 
     if (document.readyState === "loading") {
 
         document.addEventListener(
             "DOMContentLoaded",
-            loadSlots,
+            start,
             { once: true }
         );
 
     } else {
 
-        loadSlots();
-
+        start();
     }
 
 })();

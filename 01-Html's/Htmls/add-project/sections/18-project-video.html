@@ -1,0 +1,1214 @@
+
+<!-- =====================================================
+     SECTION 04: PROJECT VIDEOS
+     COMPLETE HTML + CSS + JAVASCRIPT
+
+     FEATURES:
+     01. Main project video.
+     02. Main video title, tags and description.
+     03. Multiple additional videos.
+     04. Individual video titles.
+     05. Individual video categories.
+     06. Individual video tags.
+     07. Individual video descriptions.
+     08. Video playback previews.
+     09. Drag and drop.
+     10. Individual remove buttons.
+     11. Remove all additional videos.
+     12. ProjectState integration.
+     13. Video Importer integration.
+     14. Imported video paths without File objects.
+     15. Dark theme matching other project sections.
+     16. Responsive video players.
+===================================================== -->
+
+<section class="project-section dropdown-section"
+         id="projectVideosSection">
+
+    <link rel="stylesheet" href="/01-Html's/add-project/sections/css/15-external-links-downloads.css">
+
+    <!-- DROPDOWN HEADER -->
+
+    <button type="button"
+            class="dropdown-header"
+            aria-expanded="false"
+            aria-controls="projectVideosDropdown">
+
+        <span>4. Project Videos</span>
+        <span class="dropdown-arrow">▼</span>
+
+    </button>
+
+    <!-- DROPDOWN CONTENT -->
+
+    <div class="dropdown-content"
+         id="projectVideosDropdown">
+
+        <!-- MAIN PROJECT VIDEO -->
+
+        <div class="form-group">
+
+            <h3 class="video-section-heading">
+                Main Project Video
+            </h3>
+
+            <p class="video-section-description">
+                Upload the main video representing your project.
+                This video can be a gameplay showcase, trailer or project demonstration.
+            </p>
+
+            <input type="file"
+                   id="mainProjectVideo"
+                   class="video-upload-input"
+                   accept="video/*">
+
+            <div class="video-upload-area"
+                 id="mainVideoUploadArea"
+                 role="button"
+                 tabindex="0">
+
+                <strong id="mainVideoUploadText">
+                    Click or drag your main video here
+                </strong>
+
+                <span>
+                    Select one video file
+                </span>
+
+            </div>
+
+            <video id="mainVideoPreview"
+                   class="video-preview"
+                   controls
+                   playsinline
+                   preload="metadata"
+                   style="display:none;">
+            </video>
+
+            <div class="main-video-information">
+
+                <div class="form-group">
+
+                    <label for="mainVideoTitle">
+                        Main Video Title
+                    </label>
+
+                    <input type="text"
+                           id="mainVideoTitle"
+                           placeholder="Enter main video title...">
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="mainVideoTags">
+                        Main Video Tags
+                    </label>
+
+                    <input type="text"
+                           id="mainVideoTags"
+                           placeholder="Example: Gameplay, Trailer, Showcase...">
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="mainVideoDescription">
+                        Main Video Description
+                    </label>
+
+                    <textarea id="mainVideoDescription"
+                              placeholder="Describe the main project video..."></textarea>
+
+                </div>
+
+            </div>
+
+            <div class="video-buttons">
+
+                <button type="button"
+                        id="uploadMainVideoButton">
+                    Upload Main Video
+                </button>
+
+                <button type="button"
+                        id="removeMainVideoButton">
+                    Remove Main Video
+                </button>
+
+            </div>
+
+        </div>
+
+        <hr>
+
+        <!-- ADDITIONAL PROJECT VIDEOS -->
+
+        <div class="form-group">
+
+            <h3 class="video-section-heading">
+                Additional Project Videos
+            </h3>
+
+            <p class="video-section-description">
+                Upload additional project videos. Each video can have its own title,
+                category, tags and description.
+            </p>
+
+            <input type="file"
+                   id="additionalProjectVideos"
+                   class="video-upload-input"
+                   accept="video/*"
+                   multiple>
+
+            <div class="video-upload-area"
+                 id="additionalVideoDropArea"
+                 role="button"
+                 tabindex="0">
+
+                <strong>
+                    Click or drag additional videos here
+                </strong>
+
+                <span>
+                    You can upload multiple videos at once
+                </span>
+
+            </div>
+
+            <div class="video-buttons">
+
+                <button type="button"
+                        id="uploadAdditionalVideosButton">
+                    Upload Videos
+                </button>
+
+                <button type="button"
+                        id="removeAllVideosButton">
+                    Remove All Videos
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- ADDITIONAL VIDEO CARDS -->
+
+        <div id="additionalVideoPreviews"
+             class="video-preview-grid">
+
+            <div class="empty-videos">
+                No additional videos uploaded yet.
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- SECTION JAVASCRIPT -->
+
+    <script>
+    (function () {
+
+        "use strict";
+
+        const section = document.getElementById("projectVideosSection");
+
+        if (!section || section.dataset.initialized === "true") {
+            return;
+        }
+
+        section.dataset.initialized = "true";
+
+        /* =========================================
+           ELEMENT HELPER
+        ========================================= */
+
+        const get = id => section.querySelector("#" + id);
+
+        /* =========================================
+           VIDEO COLLECTIONS
+        ========================================= */
+
+        const VIDEO_COLLECTIONS = [
+            "gameplayVideos",
+            "developmentVideos",
+            "technicalDemonstrations",
+            "trailers",
+            "others"
+        ];
+
+        let mainVideo = null;
+        let additionalVideos = [];
+        let videoCounter = 0;
+
+        /* =========================================
+           VIDEO NORMALIZATION
+        ========================================= */
+
+        function getVideoPath(video) {
+
+            if (!video) return "";
+
+            if (typeof video === "string") {
+                return video;
+            }
+
+            if (typeof video.path === "string") return video.path;
+            if (typeof video.url === "string") return video.url;
+            if (typeof video.src === "string") return video.src;
+            if (typeof video.filePath === "string") return video.filePath;
+            if (typeof video.downloadUrl === "string") return video.downloadUrl;
+            if (typeof video.href === "string") return video.href;
+
+            if (typeof video.file === "string") {
+                return video.file;
+            }
+
+            if (video.file && typeof video.file === "object") {
+                return video.file.path ||
+                       video.file.url ||
+                       video.file.name ||
+                       "";
+            }
+
+            return "";
+        }
+
+        function normalizeVideo(video, category) {
+
+            if (!video) return null;
+
+            if (typeof video === "string") {
+                video = {
+                    path: video
+                };
+            }
+
+            const path = getVideoPath(video);
+
+            let file = null;
+
+            if (
+                typeof File !== "undefined" &&
+                video.file instanceof File
+            ) {
+                file = video.file;
+            }
+
+            return {
+
+                id: video.id || ++videoCounter,
+
+                file: file,
+
+                path: path,
+
+                title:
+                    video.title ||
+                    video.name ||
+                    "",
+
+                category:
+                    VIDEO_COLLECTIONS.includes(video.category)
+                        ? video.category
+                        : category || "gameplayVideos",
+
+                tags: video.tags || "",
+
+                description: video.description || ""
+
+            };
+        }
+
+        function normalizeImportedVideos(data) {
+
+            if (!data || typeof data !== "object") {
+                data = {};
+            }
+
+            const result = {
+                mainVideo: null
+            };
+
+            const importedMain =
+                data.mainVideo ||
+                data.mainProjectVideo ||
+                data.projectVideo ||
+                data.main ||
+                null;
+
+            result.mainVideo = normalizeVideo(
+                importedMain,
+                "gameplayVideos"
+            );
+
+            VIDEO_COLLECTIONS.forEach(category => {
+
+                result[category] = [];
+
+                const collection = Array.isArray(data[category])
+                    ? data[category]
+                    : [];
+
+                collection.forEach(video => {
+
+                    const normalized = normalizeVideo(video, category);
+
+                    if (normalized) {
+                        result[category].push(normalized);
+                    }
+
+                });
+
+            });
+
+            const additional =
+                data.additionalVideos ||
+                data.additionalProjectVideos ||
+                [];
+
+            if (Array.isArray(additional)) {
+
+                additional.forEach(video => {
+
+                    const normalized = normalizeVideo(
+                        video,
+                        video.category || "gameplayVideos"
+                    );
+
+                    if (!normalized) return;
+
+                    if (!result[normalized.category]) {
+                        result[normalized.category] = [];
+                    }
+
+                    result[normalized.category].push(normalized);
+
+                });
+
+            }
+
+            return result;
+        }
+
+        /* =========================================
+           DROPDOWN
+        ========================================= */
+
+        const dropdownHeader =
+            section.querySelector(".dropdown-header");
+
+        const dropdownContent =
+            section.querySelector(".dropdown-content");
+
+        dropdownHeader.addEventListener("click", function () {
+
+            const isOpen =
+                dropdownHeader.getAttribute("aria-expanded") === "true";
+
+            dropdownHeader.setAttribute(
+                "aria-expanded",
+                String(!isOpen)
+            );
+
+            dropdownContent.classList.toggle("open", !isOpen);
+
+        });
+
+        /* =========================================
+           MAIN VIDEO ELEMENTS
+        ========================================= */
+
+        const mainVideoInput = get("mainProjectVideo");
+        const mainVideoArea = get("mainVideoUploadArea");
+        const mainVideoPreview = get("mainVideoPreview");
+        const mainVideoUploadText = get("mainVideoUploadText");
+
+        const mainVideoTitle = get("mainVideoTitle");
+        const mainVideoTags = get("mainVideoTags");
+        const mainVideoDescription = get("mainVideoDescription");
+
+        const additionalVideosInput = get("additionalProjectVideos");
+        const additionalVideoDropArea = get("additionalVideoDropArea");
+        const additionalVideoPreviews = get("additionalVideoPreviews");
+
+        /* =========================================
+           VIDEO STATE
+        ========================================= */
+
+        function updateProjectState() {
+
+            const videos = {
+                mainVideo: mainVideo ? {
+                    id: mainVideo.id || "mainVideo",
+                    name: mainVideo.title || mainVideo.file?.name || "",
+                    title: mainVideo.title || "",
+                    path: mainVideo.path || "",
+                    file: mainVideo.file || mainVideo.path || "",
+                    tags: mainVideo.tags || "",
+                    description: mainVideo.description || ""
+                } : null
+            };
+
+            VIDEO_COLLECTIONS.forEach(category => {
+                videos[category] = [];
+            });
+
+            additionalVideos.forEach(video => {
+
+                const category = VIDEO_COLLECTIONS.includes(video.category)
+                    ? video.category
+                    : "gameplayVideos";
+
+                videos[category].push({
+
+                    id: video.id,
+
+                    name: video.title || video.file?.name || "",
+
+                    title: video.title || "",
+
+                    path: video.path || "",
+
+                    file: video.file || video.path || "",
+
+                    tags: video.tags || "",
+
+                    description: video.description || ""
+
+                });
+
+            });
+
+            window.ProjectState = window.ProjectState || {};
+
+            window.ProjectState.projectVideos = videos;
+            window.ProjectState.videoData = videos;
+            window.ProjectState.mainVideo = videos.mainVideo;
+
+            document.dispatchEvent(
+                new CustomEvent("projectVideosUpdated", {
+                    detail: {
+                        videos: videos,
+                        mainVideo: videos.mainVideo,
+                        additionalVideos: additionalVideos
+                    }
+                })
+            );
+
+            return videos;
+        }
+
+        /* =========================================
+           MAIN VIDEO DISPLAY
+        ========================================= */
+
+        function displayMainVideo() {
+
+            if (!mainVideo) {
+
+                mainVideoPreview.pause();
+                mainVideoPreview.removeAttribute("src");
+                mainVideoPreview.load();
+                mainVideoPreview.style.display = "none";
+
+                mainVideoUploadText.textContent =
+                    "Click or drag your main video here";
+
+                mainVideoTitle.value = "";
+                mainVideoTags.value = "";
+                mainVideoDescription.value = "";
+
+                return;
+            }
+
+            mainVideoTitle.value = mainVideo.title || "";
+            mainVideoTags.value = mainVideo.tags || "";
+            mainVideoDescription.value = mainVideo.description || "";
+
+            mainVideoUploadText.textContent =
+                mainVideo.file?.name ||
+                mainVideo.title ||
+                "Imported main video";
+
+            if (mainVideo.path) {
+
+                mainVideoPreview.src = mainVideo.path;
+                mainVideoPreview.style.display = "block";
+                mainVideoPreview.load();
+
+            } else {
+
+                mainVideoPreview.removeAttribute("src");
+                mainVideoPreview.style.display = "none";
+
+            }
+        }
+
+        /* =========================================
+           MAIN VIDEO UPLOAD
+        ========================================= */
+
+        function uploadMainVideo(file) {
+
+            if (!file || !file.type.startsWith("video/")) {
+                alert("Please select a valid video file.");
+                return;
+            }
+
+            if (
+                mainVideo &&
+                mainVideo.path &&
+                mainVideo.path.startsWith("blob:")
+            ) {
+                URL.revokeObjectURL(mainVideo.path);
+            }
+
+            mainVideo = {
+
+                id: "mainVideo",
+
+                file: file,
+
+                path: URL.createObjectURL(file),
+
+                title: mainVideoTitle.value,
+
+                tags: mainVideoTags.value,
+
+                description: mainVideoDescription.value
+
+            };
+
+            displayMainVideo();
+            updateProjectState();
+
+            console.log(
+                "[PROJECT VIDEOS] Main video uploaded:",
+                file.name
+            );
+        }
+
+        get("uploadMainVideoButton").addEventListener("click", function () {
+            mainVideoInput.click();
+        });
+
+        mainVideoArea.addEventListener("click", function () {
+            mainVideoInput.click();
+        });
+
+        mainVideoArea.addEventListener("keydown", function (event) {
+
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                mainVideoInput.click();
+            }
+
+        });
+
+        mainVideoInput.addEventListener("change", function () {
+
+            const file = mainVideoInput.files[0];
+
+            if (file) {
+                uploadMainVideo(file);
+            }
+
+            mainVideoInput.value = "";
+
+        });
+
+        ["dragenter", "dragover"].forEach(eventName => {
+
+            mainVideoArea.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                mainVideoArea.classList.add("drag-over");
+
+            });
+
+        });
+
+        ["dragleave", "drop"].forEach(eventName => {
+
+            mainVideoArea.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                mainVideoArea.classList.remove("drag-over");
+
+            });
+
+        });
+
+        mainVideoArea.addEventListener("drop", function (event) {
+
+            const file = Array.from(event.dataTransfer.files)
+                .find(file => file.type.startsWith("video/"));
+
+            if (file) {
+                uploadMainVideo(file);
+            } else {
+                alert("Please drop a valid video file.");
+            }
+
+        });
+
+        /* =========================================
+           MAIN VIDEO INFORMATION
+        ========================================= */
+
+        function updateMainVideoInformation() {
+
+            if (!mainVideo) return;
+
+            mainVideo.title = mainVideoTitle.value;
+            mainVideo.tags = mainVideoTags.value;
+            mainVideo.description = mainVideoDescription.value;
+
+            updateProjectState();
+        }
+
+        [
+            mainVideoTitle,
+            mainVideoTags,
+            mainVideoDescription
+        ].forEach(field => {
+
+            field.addEventListener(
+                "input",
+                updateMainVideoInformation
+            );
+
+        });
+
+        /* =========================================
+           REMOVE MAIN VIDEO
+        ========================================= */
+
+        get("removeMainVideoButton").addEventListener("click", function () {
+
+            if (
+                mainVideo &&
+                mainVideo.path &&
+                mainVideo.path.startsWith("blob:")
+            ) {
+                URL.revokeObjectURL(mainVideo.path);
+            }
+
+            mainVideo = null;
+
+            mainVideoInput.value = "";
+
+            displayMainVideo();
+            updateProjectState();
+
+            console.log("[PROJECT VIDEOS] Main video removed.");
+
+        });
+
+        /* =========================================
+           ADDITIONAL VIDEO UPLOAD
+        ========================================= */
+
+        function addVideos(files) {
+
+            const validFiles = Array.from(files)
+                .filter(file => file.type.startsWith("video/"));
+
+            if (!validFiles.length) {
+                alert("Please select at least one valid video file.");
+                return;
+            }
+
+            validFiles.forEach(file => {
+
+                videoCounter++;
+
+                additionalVideos.push({
+
+                    id: videoCounter,
+
+                    file: file,
+
+                    path: URL.createObjectURL(file),
+
+                    title: "",
+
+                    category: "gameplayVideos",
+
+                    tags: "",
+
+                    description: ""
+
+                });
+
+            });
+
+            renderVideos();
+            updateProjectState();
+
+            console.log(
+                "[PROJECT VIDEOS] Additional videos added:",
+                validFiles.length
+            );
+        }
+
+        get("uploadAdditionalVideosButton").addEventListener("click", function () {
+            additionalVideosInput.click();
+        });
+
+        additionalVideoDropArea.addEventListener("click", function () {
+            additionalVideosInput.click();
+        });
+
+        additionalVideoDropArea.addEventListener("keydown", function (event) {
+
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                additionalVideosInput.click();
+            }
+
+        });
+
+        additionalVideosInput.addEventListener("change", function () {
+
+            if (additionalVideosInput.files.length) {
+                addVideos(additionalVideosInput.files);
+            }
+
+            additionalVideosInput.value = "";
+
+        });
+
+        ["dragenter", "dragover"].forEach(eventName => {
+
+            additionalVideoDropArea.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                additionalVideoDropArea.classList.add("drag-over");
+
+            });
+
+        });
+
+        ["dragleave", "drop"].forEach(eventName => {
+
+            additionalVideoDropArea.addEventListener(eventName, function (event) {
+
+                event.preventDefault();
+                additionalVideoDropArea.classList.remove("drag-over");
+
+            });
+
+        });
+
+        additionalVideoDropArea.addEventListener("drop", function (event) {
+
+            addVideos(event.dataTransfer.files);
+
+        });
+
+        /* =========================================
+           RENDER ADDITIONAL VIDEO CARDS
+        ========================================= */
+
+        function renderVideos() {
+
+            additionalVideoPreviews.replaceChildren();
+
+            if (!additionalVideos.length) {
+
+                const empty = document.createElement("div");
+
+                empty.className = "empty-videos";
+                empty.textContent = "No additional videos uploaded yet.";
+
+                additionalVideoPreviews.appendChild(empty);
+
+                return;
+            }
+
+            additionalVideos.forEach(video => {
+
+                const card = document.createElement("div");
+
+                card.className = "video-card";
+                card.dataset.videoId = video.id;
+
+                /* VIDEO PLAYER */
+
+                if (video.path) {
+
+                    const player = document.createElement("video");
+
+                    player.src = video.path;
+                    player.controls = true;
+                    player.playsInline = true;
+                    player.preload = "metadata";
+
+                    card.appendChild(player);
+
+                } else {
+
+                    const unavailable = document.createElement("div");
+
+                    unavailable.className = "empty-videos";
+                    unavailable.textContent = "Video file path unavailable.";
+
+                    card.appendChild(unavailable);
+
+                }
+
+                /* TITLE */
+
+                const titleGroup = document.createElement("div");
+                titleGroup.className = "form-group";
+
+                const titleLabel = document.createElement("label");
+                titleLabel.textContent = "Video Title";
+
+                const titleInput = document.createElement("input");
+
+                titleInput.type = "text";
+                titleInput.placeholder = "Enter video title...";
+                titleInput.value = video.title;
+
+                titleInput.addEventListener("input", function () {
+
+                    video.title = titleInput.value;
+                    updateProjectState();
+
+                });
+
+                titleGroup.append(titleLabel, titleInput);
+                card.appendChild(titleGroup);
+
+                /* CATEGORY */
+
+                const categoryGroup = document.createElement("div");
+                categoryGroup.className = "form-group";
+
+                const categoryLabel = document.createElement("label");
+                categoryLabel.textContent = "Video Category";
+
+                const categorySelect = document.createElement("select");
+
+                const categories = [
+                    ["gameplayVideos", "Gameplay Videos"],
+                    ["developmentVideos", "Development Videos"],
+                    ["technicalDemonstrations", "Technical Demonstrations"],
+                    ["trailers", "Trailers"],
+                    ["others", "Other Videos"]
+                ];
+
+                categories.forEach(([value, label]) => {
+
+                    const option = document.createElement("option");
+
+                    option.value = value;
+                    option.textContent = label;
+
+                    categorySelect.appendChild(option);
+
+                });
+
+                categorySelect.value = video.category;
+
+                categorySelect.addEventListener("change", function () {
+
+                    video.category = categorySelect.value;
+                    updateProjectState();
+
+                });
+
+                categoryGroup.append(categoryLabel, categorySelect);
+                card.appendChild(categoryGroup);
+
+                /* TAGS */
+
+                const tagsGroup = document.createElement("div");
+                tagsGroup.className = "form-group";
+
+                const tagsLabel = document.createElement("label");
+                tagsLabel.textContent = "Video Tags";
+
+                const tagsInput = document.createElement("input");
+
+                tagsInput.type = "text";
+                tagsInput.placeholder =
+                    "Example: Gameplay, Combat, Development...";
+
+                tagsInput.value = video.tags;
+
+                tagsInput.addEventListener("input", function () {
+
+                    video.tags = tagsInput.value;
+                    updateProjectState();
+
+                });
+
+                tagsGroup.append(tagsLabel, tagsInput);
+                card.appendChild(tagsGroup);
+
+                /* DESCRIPTION */
+
+                const descriptionGroup = document.createElement("div");
+                descriptionGroup.className = "form-group";
+
+                const descriptionLabel = document.createElement("label");
+                descriptionLabel.textContent = "Video Description";
+
+                const descriptionInput = document.createElement("textarea");
+
+                descriptionInput.placeholder =
+                    "Describe what this video shows...";
+
+                descriptionInput.value = video.description;
+
+                descriptionInput.addEventListener("input", function () {
+
+                    video.description = descriptionInput.value;
+                    updateProjectState();
+
+                });
+
+                descriptionGroup.append(
+                    descriptionLabel,
+                    descriptionInput
+                );
+
+                card.appendChild(descriptionGroup);
+
+                /* REMOVE BUTTON */
+
+                const removeButton = document.createElement("button");
+
+                removeButton.type = "button";
+                removeButton.className = "remove-video-button";
+                removeButton.textContent = "Remove Video";
+
+                removeButton.addEventListener("click", function () {
+
+                    removeVideo(video.id);
+
+                });
+
+                card.appendChild(removeButton);
+
+                additionalVideoPreviews.appendChild(card);
+
+            });
+        }
+
+        /* =========================================
+           REMOVE ONE VIDEO
+        ========================================= */
+
+        function removeVideo(id) {
+
+            const video = additionalVideos.find(item => item.id === id);
+
+            if (!video) return;
+
+            if (
+                video.path &&
+                video.path.startsWith("blob:")
+            ) {
+                URL.revokeObjectURL(video.path);
+            }
+
+            additionalVideos = additionalVideos.filter(
+                item => item.id !== id
+            );
+
+            renderVideos();
+            updateProjectState();
+
+            console.log("[PROJECT VIDEOS] Video removed:", id);
+        }
+
+        /* =========================================
+           REMOVE ALL ADDITIONAL VIDEOS
+        ========================================= */
+
+        get("removeAllVideosButton").addEventListener("click", function () {
+
+            additionalVideos.forEach(video => {
+
+                if (
+                    video.path &&
+                    video.path.startsWith("blob:")
+                ) {
+                    URL.revokeObjectURL(video.path);
+                }
+
+            });
+
+            additionalVideos = [];
+
+            additionalVideosInput.value = "";
+
+            renderVideos();
+            updateProjectState();
+
+            console.log("[PROJECT VIDEOS] All additional videos removed.");
+
+        });
+
+        /* =========================================
+           IMPORT VIDEOS
+           CALLED BY PROJECT VIDEO IMPORTER
+        ========================================= */
+
+        function importVideos(importedData) {
+
+            const normalized = normalizeImportedVideos(importedData);
+
+            /* RELEASE PREVIOUS LOCAL VIDEO URLS */
+
+            if (
+                mainVideo &&
+                mainVideo.path &&
+                mainVideo.path.startsWith("blob:")
+            ) {
+                URL.revokeObjectURL(mainVideo.path);
+            }
+
+            additionalVideos.forEach(video => {
+
+                if (
+                    video.path &&
+                    video.path.startsWith("blob:")
+                ) {
+                    URL.revokeObjectURL(video.path);
+                }
+
+            });
+
+            /* REPLACE MAIN VIDEO */
+
+            mainVideo = normalized.mainVideo;
+
+            /* REPLACE ADDITIONAL VIDEOS */
+
+            additionalVideos = [];
+
+            VIDEO_COLLECTIONS.forEach(category => {
+
+                (normalized[category] || []).forEach(video => {
+
+                    videoCounter++;
+
+                    video.id = video.id || videoCounter;
+
+                    additionalVideos.push(video);
+
+                });
+
+            });
+
+            /* UPDATE PAGE */
+
+            displayMainVideo();
+            renderVideos();
+            updateProjectState();
+
+            console.log(
+                "[PROJECT VIDEOS] Import completed.",
+                {
+                    mainVideo: mainVideo,
+                    additionalVideos: additionalVideos.length
+                }
+            );
+
+            return {
+                success: true,
+                mainVideo: mainVideo,
+                additionalVideos: additionalVideos.length
+            };
+        }
+
+        /* =========================================
+           PUBLIC SECTION API
+        ========================================= */
+
+        window.ProjectVideosSection = Object.freeze({
+
+            importVideos: importVideos,
+
+            getVideos: function () {
+                return updateProjectState();
+            },
+
+            getMainVideo: function () {
+                return mainVideo;
+            },
+
+            getAdditionalVideos: function () {
+                return additionalVideos;
+            }
+
+        });
+
+        /* =========================================
+           IMPORTER EVENT CONNECTION
+        ========================================= */
+
+        document.addEventListener(
+            "projectVideosImported",
+            function (event) {
+
+                const importedData =
+                    event.detail?.videos ||
+                    event.detail;
+
+                if (!importedData) {
+                    console.warn(
+                        "[PROJECT VIDEOS] Import event contained no video data."
+                    );
+                    return;
+                }
+
+                importVideos(importedData);
+
+            }
+        );
+
+        /* =========================================
+           INITIALIZE FROM EXISTING PROJECT STATE
+           DO NOT OVERWRITE IT WITH EMPTY ARRAYS
+        ========================================= */
+
+        function initializeExistingVideos() {
+
+            const existingVideos =
+                window.ProjectState?.projectVideos ||
+                window.ProjectState?.videoData ||
+                window.ProjectVideoImporter?.getVideos?.();
+
+            if (
+                existingVideos &&
+                typeof existingVideos === "object"
+            ) {
+
+                importVideos(existingVideos);
+
+            } else {
+
+                renderVideos();
+                displayMainVideo();
+
+            }
+        }
+
+        initializeExistingVideos();
+
+        console.log(
+            "[PROJECT VIDEOS] Video section initialized."
+        );
+
+    })();
+    </script>
+
+</section>

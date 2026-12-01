@@ -8,7 +8,7 @@
     ========================================================= */
 
     const GITHUB_OWNER = "bricemcrae2211";
-    const GITHUB_REPOSITORY = "bricemcraeMyPortfolioSite.github.io";
+    const GITHUB_REPOSITORY = "BriceMcRae-Development-Portfolio.io";
     const GITHUB_BRANCH = "main";
 
     const PROJECT_ID = "project_1795071175192_tdp2p37";

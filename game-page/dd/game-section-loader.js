@@ -10,7 +10,7 @@
   <script src="game-information-loader/game-information-loader.js" defer></script>
 </head>
 <body>
-  <header class="site-header"><a href="index.html">Home</a><span id="adminToolbar"></span></header>
+  <header class="site-header"><a href="../index.html">Home</a><span id="adminToolbar"></span></header>
   <div class="page-banner">
     <h1 id="gameTitle">NA</h1>
     <p id="gameDescription">NA</p>

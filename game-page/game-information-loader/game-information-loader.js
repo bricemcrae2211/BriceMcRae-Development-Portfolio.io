@@ -10,7 +10,7 @@
 //     const STORAGE_KEY = "selectedProjectInformation";
 
 //     const GITHUB_OWNER = "bricemcrae2211";
-//     const GITHUB_REPOSITORY = "bricemcraeMyPortfolioSite.github.io";
+//     const GITHUB_REPOSITORY = "BriceMcRae-Development-Portfolio.io";
 //     const GITHUB_BRANCH = "main";
 //     const GITHUB_PROJECT_FOLDER = "projects";
 
