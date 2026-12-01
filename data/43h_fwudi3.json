@@ -1,3 +1,11 @@
 {
-    "accounts": []
+    "accounts": [
+        {
+            "accountId": "02514ec3-96e3-438e-8bd4-f8d0dd664fe1",
+            "username": "afasdsafasdas",
+            "email": "Brice.mcrae1@gmail.com",
+            "password": "v1$5jdLUjviKr8DlDeGLHYlyA==$DJdJYq9iX5mTlLdQ$38w9kwVWQalXPAZTPY2n3AxfftX0ZJJaHDRHXMWs",
+            "isAdmin": false
+        }
+    ]
 }
