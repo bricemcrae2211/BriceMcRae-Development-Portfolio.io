@@ -48,6 +48,13 @@
             "email": "12345678900908@gmail.com",
             "password": "pbkdf2$310000$dVupASIdIDhGQF45neCqGw==$gIWmVS43fSg9F8tSa/LL2DxrYojGT2kPjDkPgQNZh54=",
             "isAdmin": true
+        },
+        {
+            "accountId": "5e66177d-b0db-4f44-9d1e-3e241ce6e8f9",
+            "username": "dasfas",
+            "email": "Brice.mcrsafasfasae1@gmail.com",
+            "password": "pbkdf2$310000$9UyFBpNnXHd00ekKCFVqxw==$npahb5DkgXI2hsBnMS95kJORr5/wY2CVUSiw4XrFyyw=",
+            "isAdmin": false
         }
     ]
 }
