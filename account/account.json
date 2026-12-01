@@ -20,6 +20,13 @@
             "email": "gdsdagsaae1@gmail.com",
             "password": "v1$qdxH25x54r29QoUIrVMgfA==$CITElRuoo16GubGe$4abUf+71u+0ZI0m4pV/b817OvYmuPvqB",
             "isAdmin": false
+        },
+        {
+            "accountId": "057544ba-e99f-4c4e-b12c-fbf2c711c588",
+            "username": "Brice'sPortfolio",
+            "email": "Brice'sPortfolio@gmail.com",
+            "password": "v1$9ilPmJgArdL3PKSPeuH4bQ==$pAUyuWSRf3yB8DuC$Zdtwp8HqCyjlRRDMVZURCYxqipEKpQzBNvM9LT/4GAc=",
+            "isAdmin": true
         }
     ]
 }
