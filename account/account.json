@@ -34,6 +34,13 @@
             "email": "Brice.mcragasdfdfgse1@gmail.com",
             "password": "pbkdf2$310000$wXiYGROJtPc2N+M1Wz9QyA==$7Pp+Cck9m5ICZvcVXPxWlTvu64ANfFwIqpl/ikF9qv8=",
             "isAdmin": false
+        },
+        {
+            "accountId": "6378a0de-964d-44a2-aced-0ad96f39c4fe",
+            "username": "1234567890",
+            "email": "Brice.mcrsdae1@gmail.com",
+            "password": "pbkdf2$310000$mLmNfPbH7OuNbZUrirr69A==$+xVhIaKSR3GVT8GGpnP+9k4ewJZMUXqjsugeZsfB+G4=",
+            "isAdmin": false
         }
     ]
 }
