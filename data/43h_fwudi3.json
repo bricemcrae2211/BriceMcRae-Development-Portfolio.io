@@ -53,6 +53,15 @@
             "isSignedIn": false,
             "createdAt": "2026-11-30T21:21:07.929Z",
             "password": "asfasdasdasfd"
+        },
+        {
+            "accountId": "account_fede1447-c9bc-4e8f-93f7-e3bda39b90cd",
+            "username": "asfsdas",
+            "email": "bricae1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-12-01T00:04:02.060Z",
+            "password": "fsgsafasgadsfa"
         }
     ]
 }
