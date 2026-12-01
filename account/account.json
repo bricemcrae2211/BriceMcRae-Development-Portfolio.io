@@ -6,6 +6,13 @@
             "email": "Brice.mcrae1@gmail.com",
             "password": "pbkdf2$310000$oRxDnR3hLnQosZHzMLdsHQ==$Tr6vqZFhLVi8wZciy0Pldarl61ZH+ypbRzrgSAkfIVw=",
             "isAdmin": false
+        },
+        {
+            "accountId": "8f7eb211-16c1-4db3-be13-47863c560bfe",
+            "username": "afgdfasdsdg",
+            "email": "Brice.mcsdfagfadrae1@gmail.com",
+            "password": "pbkdf2$310000$+2SwBZi667k79TqSA1SKgA==$X8egjPmycjzKLPsN21QGKojryeXY3L21yZlzTA7Lcd8=",
+            "isAdmin": false
         }
     ]
 }
