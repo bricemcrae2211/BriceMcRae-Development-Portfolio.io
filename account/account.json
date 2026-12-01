@@ -123,6 +123,20 @@
                 "salt": "JAP51XV5oUqMK1m9/NyO1w==",
                 "hash": "VBAqM1odokB59cK7wUDCJjBwRTKv3i4H7oHwYPW7GUc="
             }
+        },
+        {
+            "accountId": "account_fede1447-c9bc-4e8f-93f7-e3bda39b90cd",
+            "username": "asfsdas",
+            "email": "bricae1@gmail.com",
+            "isAdmin": false,
+            "isSignedIn": false,
+            "createdAt": "2026-12-01T00:04:02.060Z",
+            "password": {
+                "algorithm": "PBKDF2-SHA256",
+                "iterations": 310000,
+                "salt": "lVP4cOsfBXlTrFHFQipL+w==",
+                "hash": "uZJ652j2r3N0If/RZTVujvFTDE/BL1rQI2XEt3MTFK0="
+            }
         }
     ]
 }
