@@ -1,6 +1,16 @@
 {
-    "accountId": "4a960951-ecc6-4a2a-913a-21e33e4e5eb7",
-    "username": "afasfsadsadsagdsa",
-    "email": "Brifsafscgsde1@gmail.com",
-    "password": "afasfsadsaafasfsadsa"
+    "accounts": [
+        {
+            "accountId": "4a960951-ecc6-4a2a-913a-21e33e4e5eb7",
+            "username": "afasfsadsadsagdsa",
+            "email": "Brifsafscgsde1@gmail.com",
+            "password": "afasfsadsaafasfsadsa"
+        },
+        {
+            "accountId": "358214dc-37f4-4734-85f7-506af0760b1b",
+            "username": "safsafas",
+            "email": "Brice.mcrae1@gmail.com",
+            "password": "agadsffagdasfgads"
+        }
+    ]
 }
