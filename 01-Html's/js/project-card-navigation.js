@@ -8,7 +8,7 @@
     ========================================================= */
 
     const GAME_PAGE_URL =
-        "/01-Html's/Htmls/game-page/game-page.html";
+        "../game-page/game-page.html";
 
     const STORAGE_KEY =
         "selectedProjectInformation";

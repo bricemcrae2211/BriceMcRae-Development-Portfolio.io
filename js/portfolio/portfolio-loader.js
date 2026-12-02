@@ -56,7 +56,7 @@
     const FILE_PATHS = {
 
         projects:
-            "../project/projects.html",
+            "../projects.html",
 
         addProject:
             "../add-project/add-project.html",
