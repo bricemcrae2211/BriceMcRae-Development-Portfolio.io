@@ -56,19 +56,19 @@
     const FILE_PATHS = {
 
         projects:
-            "/01-Html's/Htmls/account/projects.html",
+            "projects.html",
 
         addProject:
-            "/01-Html's/Htmls/add-project/add-project.html",
+            "../add-project/add-project.html",
 
         demoReel:
-            "/01-Html's/Htmls/demo/demo-reel.html",
+            "../demo/demo-reel.html",
 
         demoReelUpload:
-            "/01-Html's/Htmls/demo/demo-reel-upload.html",
+            "../demo/demo-reel-upload.html",
 
         futureGameDevelopment:
-            "/01-Html's/Htmls/future-game-development/future-game-development.html"
+            "../future-game-development/future-game-development.html"
 
     };
 
