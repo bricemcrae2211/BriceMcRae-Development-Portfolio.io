@@ -26,7 +26,7 @@
 
         overlayFrame.src =
             window.ACCOUNT_OVERLAY_URL ||
-            "/01-Html's/Htmls/account/account-overlay.html";
+            "account-overlay.html";
 
         overlayFrame.title = "Account Overlay";
 
