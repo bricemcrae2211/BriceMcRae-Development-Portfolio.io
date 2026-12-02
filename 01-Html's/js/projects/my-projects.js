@@ -6,7 +6,7 @@
 ========================================================= */
 
 const PROJECT_CARD_TEMPLATE =
-    "/01-Html's/Htmls/project-card/project-card.html";
+    "../Htmls/project-card/project-card.html";
 
 const MASONRY_GAP = 14;
 const SINGLE_COLUMN_WIDTH = 650;
