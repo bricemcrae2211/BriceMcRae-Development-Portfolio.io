@@ -1,484 +1,660 @@
 
 "use strict";
 
-document.addEventListener("DOMContentLoaded", () => {
+import {
+    OWNER,
+    REPOSITORY,
+    BRANCH,
+    ACCOUNT_PATH
+} from "./signup-config.js";
 
-    /* =====================================
-       GET HTML ELEMENTS
-    ===================================== */
+import {
+    requestGitHubToken
+} from "./signup-token-retriever.js";
 
-    const signInForm =
-        document.getElementById("signInForm");
-
-    const signInButton =
-        signInForm?.querySelector(".account-button");
-
-    const usernameInput =
-        document.getElementById("signInEmail");
-
-    const passwordInput =
-        document.getElementById("signInPassword");
+import {
+    decryptPassword,
+    isEncryptedPassword
+} from "./password-vault.js";
 
 
-    /* =====================================
-       CHECK ELEMENTS
-    ===================================== */
+/* =====================================================
+   01. DEBUG SETTINGS
+===================================================== */
 
-    if (
-        !signInForm ||
-        !signInButton ||
-        !usernameInput ||
-        !passwordInput
-    ) {
+const DEBUG_MESSAGES = true;
 
-        console.error(
-            "[SIGN IN] FAIL: Required elements not found."
+
+/* =====================================================
+   02. ACCOUNT FILE URL
+===================================================== */
+
+const ACCOUNT_FILE_URL =
+    `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${ACCOUNT_PATH
+        .replace(/^\/+/, "")
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`;
+
+
+/* =====================================================
+   03. DEBUG
+===================================================== */
+
+function log(...messages) {
+
+    if (DEBUG_MESSAGES) {
+        console.log("[SIGN IN]", ...messages);
+    }
+
+}
+
+
+/* =====================================================
+   04. LOAD ACCOUNT FILE
+===================================================== */
+
+async function loadAccounts() {
+
+    const requestURL =
+        `${ACCOUNT_FILE_URL}?t=${Date.now()}`;
+
+    log("Loading account file:", requestURL);
+
+    const response = await fetch(
+        requestURL,
+        {
+            method: "GET",
+
+            cache: "no-store",
+
+            headers: {
+                "Accept": "application/json"
+            }
+        }
+    );
+
+    if (!response.ok) {
+
+        throw new Error(
+            `Could not load account file. HTTP ${response.status}.`
         );
-
-        return;
 
     }
 
+    const data = await response.json();
 
-    /* =====================================
-       CONFIGURATION
-    ===================================== */
+    if (
+        !data ||
+        !Array.isArray(data.accounts)
+    ) {
 
-    const ACCOUNT_FILE = "/account/account.json";
+        throw new Error(
+            "Account JSON must contain an accounts array."
+        );
 
-    let signInInProgress = false;
+    }
+
+    log(
+        "Account file loaded successfully.",
+        "Number of accounts:",
+        data.accounts.length
+    );
+
+    return data.accounts;
+
+}
 
 
-    /* =====================================
-       CREATE MESSAGE
-    ===================================== */
+/* =====================================================
+   05. FIND ACCOUNT
+===================================================== */
 
-    const message = document.createElement("p");
+function findAccount(accounts, enteredIdentifier) {
 
-    message.id = "loginMessage";
+    const identifier =
+        enteredIdentifier.trim().toLowerCase();
 
-    Object.assign(message.style, {
+    return accounts.find(account => {
 
-        display: "none",
-        width: "100%",
-        margin: "0",
-        padding: "10px",
-        borderRadius: "6px",
-        textAlign: "center",
-        fontSize: "13px",
-        fontWeight: "bold",
-        lineHeight: "1.5",
-        boxSizing: "border-box"
+        if (
+            !account ||
+            typeof account !== "object"
+        ) {
+
+            return false;
+
+        }
+
+        const username =
+            typeof account.username === "string"
+                ? account.username.trim().toLowerCase()
+                : "";
+
+        const email =
+            typeof account.email === "string"
+                ? account.email.trim().toLowerCase()
+                : "";
+
+        return (
+            username === identifier ||
+            email === identifier
+        );
 
     });
 
-    passwordInput.insertAdjacentElement(
-        "afterend",
-        message
+}
+
+
+/* =====================================================
+   06. VERIFY ENCRYPTED ACCOUNT PASSWORD
+
+   This uses the same password-vault.js module
+   used during signup.
+
+   It:
+   1. Checks the encrypted password format.
+   2. Retrieves the GitHub token.
+   3. Decrypts the stored password.
+   4. Compares it with the entered password.
+
+   It does NOT calculate or compare password hashes.
+===================================================== */
+
+async function verifyAccountPassword(
+    enteredPassword,
+    storedPassword
+) {
+
+    if (
+        typeof enteredPassword !== "string" ||
+        typeof storedPassword !== "string" ||
+        storedPassword.length === 0
+    ) {
+
+        return false;
+
+    }
+
+
+    /* ---------------------------------------------
+       CHECK ENCRYPTED PASSWORD FORMAT
+    --------------------------------------------- */
+
+    if (!isEncryptedPassword(storedPassword)) {
+
+        log(
+            "Stored password is not in the expected encrypted format."
+        );
+
+        return false;
+
+    }
+
+
+    /* ---------------------------------------------
+       RETRIEVE GITHUB TOKEN
+    --------------------------------------------- */
+
+    log(
+        "Requesting GitHub token for password decryption."
     );
 
+    const githubToken =
+        await requestGitHubToken();
 
-    /* =====================================
-       DISPLAY MESSAGE
-    ===================================== */
+    if (
+        typeof githubToken !== "string" ||
+        githubToken.length === 0
+    ) {
 
-    function showMessage(text, success = false) {
-
-        message.textContent = text;
-
-        message.style.display = "block";
-
-        message.style.color =
-            success ? "#55e58a" : "#ff5555";
-
-        message.style.background =
-            success
-                ? "rgba(40, 180, 90, 0.12)"
-                : "rgba(220, 50, 50, 0.12)";
-
-        message.style.border =
-            success
-                ? "1px solid rgba(85, 229, 138, 0.35)"
-                : "1px solid rgba(255, 85, 85, 0.35)";
-
-        message.setAttribute(
-            "role",
-            success ? "status" : "alert"
+        throw new Error(
+            "Could not retrieve the GitHub token required for password verification."
         );
 
     }
 
 
-    /* =====================================
-       CLEAR MESSAGE
-    ===================================== */
+    /* ---------------------------------------------
+       DECRYPT STORED PASSWORD
+    --------------------------------------------- */
 
-    function clearMessage() {
+    let decryptedPassword;
 
-        message.textContent = "";
+    try {
 
-        message.style.display = "none";
+        decryptedPassword =
+            await decryptPassword(
+                storedPassword,
+                githubToken
+            );
+
+    } catch (error) {
+
+        console.error(
+            "[SIGN IN] Password decryption failed:",
+            error
+        );
+
+        throw new Error(
+            "Unable to decrypt the stored password. Check the encryption settings and GitHub token."
+        );
 
     }
 
 
-    /* =====================================
-       CHECK ACCOUNT
-    ===================================== */
+    /* ---------------------------------------------
+       COMPARE PASSWORDS
+    --------------------------------------------- */
 
-    async function checkAccount() {
+    if (typeof decryptedPassword !== "string") {
 
-        if (signInInProgress) {
-            return;
-        }
+        return false;
 
-        signInInProgress = true;
+    }
 
-        clearMessage();
-
-
-        /* =================================
-           GET INPUT VALUES
-        ================================= */
-
-        const username =
-            usernameInput.value.trim().toLowerCase();
-
-        const password =
-            passwordInput.value;
+    const passwordMatches =
+        decryptedPassword === enteredPassword;
 
 
-        /* =================================
-           CHECK USERNAME
-        ================================= */
+    /* ---------------------------------------------
+       DEBUG WITHOUT EXPOSING PASSWORDS
+    --------------------------------------------- */
 
-        if (!username) {
+    log(
+        "Encrypted password format:",
+        "Valid"
+    );
 
-            showMessage(
-                "Please enter your username or email."
-            );
+    log(
+        "Password decryption:",
+        "Successful"
+    );
 
-            signInInProgress = false;
-
-            return;
-
-        }
-
-
-        /* =================================
-           CHECK PASSWORD
-        ================================= */
-
-        if (!password) {
-
-            showMessage(
-                "Please enter your password."
-            );
-
-            signInInProgress = false;
-
-            return;
-
-        }
+    log(
+        "Password verification:",
+        passwordMatches
+    );
 
 
-        /* =================================
-           DISABLE BUTTON
-        ================================= */
+    return passwordMatches;
 
-        signInButton.disabled = true;
-
-        signInButton.textContent = "Checking...";
+}
 
 
-        try {
+/* =====================================================
+   07. DOCUMENT INITIALIZATION
+===================================================== */
 
-            /* =================================
-               LOAD ACCOUNT JSON
-            ================================= */
+document.addEventListener(
+    "DOMContentLoaded",
+    () => {
 
-            console.log(
-                "[SIGN IN] Loading account.json."
-            );
+        const signInForm =
+            document.getElementById("signInForm");
 
-            const response = await fetch(
-                ACCOUNT_FILE,
+        const signInButton =
+            document.querySelector(".account-button");
+
+        const emailInput =
+            document.getElementById("signInEmail");
+
+        const passwordInput =
+            document.getElementById("signInPassword");
+
+
+        /* ---------------------------------------------
+           CHECK REQUIRED ELEMENTS
+        --------------------------------------------- */
+
+        if (
+            !signInForm ||
+            !signInButton ||
+            !emailInput ||
+            !passwordInput
+        ) {
+
+            console.error(
+                "[SIGN IN] Required HTML elements were not found.",
                 {
-                    cache: "no-store"
+                    signInForm: !!signInForm,
+                    signInButton: !!signInButton,
+                    emailInput: !!emailInput,
+                    passwordInput: !!passwordInput
                 }
             );
 
-            if (!response.ok) {
+            return;
 
-                throw new Error(
-                    "Unable to load account.json. HTTP " +
-                    response.status
+        }
+
+
+        /* =====================================================
+           08. MESSAGE DISPLAY
+        ===================================================== */
+
+        function showMessage(
+            message,
+            isError = true
+        ) {
+
+            let messageElement =
+                document.getElementById("signInMessage");
+
+            if (!messageElement) {
+
+                messageElement =
+                    document.createElement("div");
+
+                messageElement.id = "signInMessage";
+
+                signInForm.appendChild(
+                    messageElement
                 );
 
             }
 
+            messageElement.textContent = message;
 
-            /* =================================
-               READ ACCOUNT DATA
-            ================================= */
+            messageElement.style.display = "block";
 
-            const data = await response.json();
+            messageElement.style.color =
+                isError
+                    ? "#ff5555"
+                    : "#55dd88";
 
-            if (!Array.isArray(data.accounts)) {
-
-                throw new Error(
-                    "Invalid account.json format."
-                );
-
-            }
-
-            console.log(
-                "[SIGN IN] Account file loaded."
-            );
+        }
 
 
-            /* =================================
-               FIND ACCOUNT
-            ================================= */
+        /* =====================================================
+           09. SIGN-IN PROCESS
+        ===================================================== */
 
-            const account = data.accounts.find(user => {
+        let signInInProgress = false;
 
-                const storedUsername =
-                    String(user.username || "")
-                        .trim()
-                        .toLowerCase();
+        async function signIn() {
 
-                const storedEmail =
-                    String(user.email || "")
-                        .trim()
-                        .toLowerCase();
-
-                return (
-                    storedUsername === username ||
-                    storedEmail === username
-                );
-
-            });
-
-
-            /* =================================
-               CHECK ACCOUNT EXISTS
-            ================================= */
-
-            if (!account) {
-
-                console.error(
-                    "[SIGN IN] Account not found."
-                );
-
-                showMessage(
-                    "Username or email not found."
-                );
-
+            if (signInInProgress) {
                 return;
-
             }
 
+            const enteredIdentifier =
+                emailInput.value.trim();
 
-            /* =================================
-               CHECK PASSWORD
+            /*
+             * IMPORTANT:
+             * Do not trim the password.
+             * Spaces can be legitimate password characters.
+             */
 
-               NO ACCOUNT STATUS CHANGES
-               BEFORE THIS CHECK SUCCEEDS.
-            ================================= */
-
-            if (account.password !== password) {
-
-                console.error(
-                    "[SIGN IN] Incorrect password."
-                );
-
-                showMessage(
-                    "Incorrect password."
-                );
-
-                return;
-
-            }
-
-            console.log(
-                "[SIGN IN] Password verified."
-            );
-
-
-            /* =================================
-               CHECK SET SIGN IN
-            ================================= */
+            const enteredPassword =
+                passwordInput.value;
 
             if (
-                !window.SetSignIn ||
-                typeof window.SetSignIn.setSignIn !==
-                "function"
+                !enteredIdentifier ||
+                !enteredPassword
             ) {
 
-                throw new Error(
-                    "SetSignIn is not loaded."
+                showMessage(
+                    "Please enter your username/email and password."
                 );
+
+                return;
 
             }
 
 
-            /* =================================
-               SET SIGNED-IN ACCOUNT
+            signInInProgress = true;
 
-               ONLY AFTER PASSWORD SUCCESS
-            ================================= */
+            const originalButtonText =
+                signInButton.textContent;
 
-            const signInSuccessful =
-                window.SetSignIn.setSignIn({
+            signInButton.disabled = true;
 
-                    username: account.username,
+            signInButton.textContent =
+                "Signing In...";
 
-                    isAdmin: account.isAdmin === true
 
-                });
+            try {
 
-            if (!signInSuccessful) {
+                /* -----------------------------------------
+                   LOAD ACCOUNTS
+                ----------------------------------------- */
 
-                throw new Error(
-                    "Unable to update account status."
+                const accounts =
+                    await loadAccounts();
+
+
+                /* -----------------------------------------
+                   FIND ACCOUNT
+                ----------------------------------------- */
+
+                const account =
+                    findAccount(
+                        accounts,
+                        enteredIdentifier
+                    );
+
+                if (!account) {
+
+                    log(
+                        "No matching username or email was found."
+                    );
+
+                    showMessage(
+                        "Incorrect username/email or password."
+                    );
+
+                    return;
+
+                }
+
+                log(
+                    "Matching account found:",
+                    account.username
                 );
 
-            }
+
+                /* -----------------------------------------
+                   CHECK STORED ENCRYPTED PASSWORD
+                ----------------------------------------- */
+
+                if (
+                    typeof account.password !== "string" ||
+                    account.password.length === 0
+                ) {
+
+                    showMessage(
+                        "This account does not contain a valid password record."
+                    );
+
+                    return;
+
+                }
 
 
-            /* =================================
-               CHECK ACCOUNT TYPE
-            ================================= */
+                /* -----------------------------------------
+                   VERIFY ENCRYPTED PASSWORD
+                ----------------------------------------- */
 
-            if (account.isAdmin === true) {
+                let passwordMatches = false;
 
-                console.log(
-                    "[SIGN IN] Administrator login successful."
+                try {
+
+                    passwordMatches =
+                        await verifyAccountPassword(
+                            enteredPassword,
+                            account.password
+                        );
+
+                } catch (error) {
+
+                    console.error(
+                        "[SIGN IN] Password verification failed:",
+                        error
+                    );
+
+                    showMessage(
+                        error.message ||
+                        "Password verification could not be completed."
+                    );
+
+                    return;
+
+                }
+
+
+                if (!passwordMatches) {
+
+                    log(
+                        "The entered password does not match the decrypted account password."
+                    );
+
+                    showMessage(
+                        "Incorrect username/email or password."
+                    );
+
+                    return;
+
+                }
+
+
+                /* -----------------------------------------
+                   CHECK SIGN-IN API
+
+                   The sign-in controller does not inspect
+                   or modify AccountStatus directly.
+
+                   SetSignIn handles that responsibility.
+                ----------------------------------------- */
+
+                if (
+                    !window.SetSignIn ||
+                    typeof window.SetSignIn.setSignIn !== "function"
+                ) {
+
+                    throw new Error(
+                        "The SetSignIn API is not loaded. Check that the account status script publishes window.SetSignIn before sign-in."
+                    );
+
+                }
+
+
+                /* -----------------------------------------
+                   SWITCH ACCOUNT TO SIGNED IN
+                ----------------------------------------- */
+
+                const signInSucceeded =
+                    window.SetSignIn.setSignIn({
+
+                        username: account.username,
+
+                        email: account.email,
+
+                        isAdmin: account.isAdmin === true
+
+                    });
+
+
+                if (signInSucceeded !== true) {
+
+                    throw new Error(
+                        "The password was verified, but the sign-in system could not complete the sign-in."
+                    );
+
+                }
+
+
+                /* -----------------------------------------
+                   SUCCESS
+                ----------------------------------------- */
+
+                log(
+                    "Successful sign-in:",
+                    account.username
                 );
 
                 showMessage(
-                    "Administrator login successful!",
-                    true
+                    account.isAdmin === true
+                        ? "Administrator sign-in successful."
+                        : "Sign-in successful.",
+                    false
                 );
 
-            } else {
+                passwordInput.value = "";
 
-                console.log(
-                    "[SIGN IN] Normal account login successful."
+
+            } catch (error) {
+
+                console.error(
+                    "[SIGN IN] Error:",
+                    error
                 );
 
                 showMessage(
-                    "Login successful! Welcome, " +
-                    account.username + ".",
-                    true
+                    error.message ||
+                    "An unexpected sign-in error occurred."
                 );
 
+            } finally {
+
+                signInInProgress = false;
+
+                signInButton.disabled = false;
+
+                signInButton.textContent =
+                    originalButtonText;
+
             }
-
-
-            /* =================================
-               CHECK COMPLETE
-            ================================= */
-
-            console.log(
-                "[SIGN IN] Account status successfully updated."
-            );
-
-            console.log(
-                "[SIGN IN] Username:",
-                account.username
-            );
-
-            console.log(
-                "[SIGN IN] Signed In: true"
-            );
-
-            console.log(
-                "[SIGN IN] Administrator:",
-                account.isAdmin === true
-            );
-
-
-        } catch (error) {
-
-            console.error(
-                "[SIGN IN] FAIL:",
-                error
-            );
-
-            showMessage(
-                "Sign-in failed: " + error.message
-            );
-
-        } finally {
-
-            signInInProgress = false;
-
-            signInButton.disabled = false;
-
-            signInButton.textContent = "Sign In";
 
         }
+
+
+        /* =====================================================
+           10. FORM SUBMISSION
+        ===================================================== */
+
+        signInForm.addEventListener(
+            "submit",
+            event => {
+
+                event.preventDefault();
+
+                signIn();
+
+            }
+        );
+
+
+        /* =====================================================
+           11. NON-SUBMIT BUTTON SUPPORT
+        ===================================================== */
+
+        if (
+            signInButton.type !== "submit"
+        ) {
+
+            signInButton.addEventListener(
+                "click",
+                event => {
+
+                    event.preventDefault();
+
+                    signIn();
+
+                }
+            );
+
+        }
+
+
+        /* =====================================================
+           12. INITIALIZED
+        ===================================================== */
+
+        log(
+            "Sign-in controller initialized."
+        );
 
     }
-
-
-    /* =====================================
-       CLEAR MESSAGE WHEN TYPING
-    ===================================== */
-
-    usernameInput.addEventListener(
-        "input",
-        clearMessage
-    );
-
-    passwordInput.addEventListener(
-        "input",
-        clearMessage
-    );
-
-
-    /* =====================================
-       SIGN IN BUTTON
-    ===================================== */
-
-    signInButton.addEventListener(
-        "click",
-        function (event) {
-
-            event.preventDefault();
-
-            checkAccount();
-
-        }
-    );
-
-
-    /* =====================================
-       PREVENT FORM SUBMISSION
-    ===================================== */
-
-    signInForm.addEventListener(
-        "submit",
-        function (event) {
-
-            event.preventDefault();
-
-            event.stopPropagation();
-
-            checkAccount();
-
-        }
-    );
-
-
-    /* =====================================
-       INITIALIZATION
-    ===================================== */
-
-    console.log(
-        "[SIGN IN] Sign-in controller initialized."
-    );
-
-});
+);

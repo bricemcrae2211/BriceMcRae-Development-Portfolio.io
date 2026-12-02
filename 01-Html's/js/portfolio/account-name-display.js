@@ -87,7 +87,7 @@ document.addEventListener("DOMContentLoaded", () => {
             String(account.username || "").trim();
 
         nameDisplay.textContent = username
-            ? "Signed In: " + username
+            ? username
             : "Signed In";
 
     }

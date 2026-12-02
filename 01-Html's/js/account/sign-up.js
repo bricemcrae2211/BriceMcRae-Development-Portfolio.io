@@ -1,328 +1,491 @@
-    "use strict";
 
-    /* =========================================
-    NORMAL ACCOUNT SIGN-UP
-    NON-ADMIN ACCOUNTS ONLY
-    ========================================= */
+"use strict";
 
-    document.addEventListener("DOMContentLoaded", function () {
+import {
+    validateAccount
+} from "./signup-validation.js";
+
+import {
+    SIGNUP_VALIDATION_MESSAGES as MESSAGES,
+    SIGNUP_VALIDATION_PREFIXES as PREFIXES
+} from "./signup-validation-messages.js";
+
+import {
+    saveAccountFiles
+} from "./signup-github.js";
+
+import {
+    switchSignupPage
+} from "./signup-page-switch.js";
+
+
+/* =====================================================
+   01. DEBUG SETTINGS
+===================================================== */
+
+const DEBUG_MESSAGES = false;
+
+
+/* =====================================================
+   02. DEBUG CONTROLS
+===================================================== */
+
+function logStep(message) {
+
+    if (DEBUG_MESSAGES) {
+        console.log("[SIGN UP] " + message);
+    }
+
+}
+
+function debugError(message, error) {
+
+    if (DEBUG_MESSAGES) {
+        console.error("[SIGN UP] " + message, error);
+    }
+
+}
+
+
+/* =====================================================
+   03. SIGNUP CONTROLLER
+===================================================== */
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        /* =============================================
+           03.1 HTML ELEMENTS
+        ============================================= */
 
         const signUpForm =
             document.getElementById("signUpForm");
 
-        const usernameInput =
+        const signUpUsername =
             document.getElementById("signUpUsername");
 
-        const emailInput =
+        const signUpEmail =
             document.getElementById("signUpEmail");
 
-        const passwordInput =
+        const signUpPassword =
             document.getElementById("signUpPassword");
 
-        const confirmPasswordInput =
+        const confirmPassword =
             document.getElementById("confirmPassword");
 
         if (
             !signUpForm ||
-            !usernameInput ||
-            !emailInput ||
-            !passwordInput ||
-            !confirmPasswordInput
+            !signUpUsername ||
+            !signUpEmail ||
+            !signUpPassword ||
+            !confirmPassword
         ) {
 
-            console.error(
-                "[SIGN-UP] Normal sign-up elements not found."
+            debugError(
+                "Required signup elements are missing.",
+                new Error("Signup HTML elements not found.")
             );
 
             return;
 
         }
 
-
-        /* =========================================
-        SIGN-UP MESSAGE
-        ========================================= */
-
-        let signUpMessage =
-            document.getElementById("signUpMessage");
-
-        if (!signUpMessage) {
-
-            signUpMessage = document.createElement("div");
-
-            signUpMessage.id = "signUpMessage";
-
-            signUpMessage.style.marginTop = "12px";
-            signUpMessage.style.textAlign = "center";
-            signUpMessage.style.fontSize = "14px";
-
-            signUpForm.appendChild(signUpMessage);
-
-        }
+        signUpForm.noValidate = true;
 
 
-        function showMessage(message, success) {
+        /* =============================================
+           03.2 INTERNAL STATE
+        ============================================= */
 
-            signUpMessage.textContent = message;
-
-            signUpMessage.style.color =
-                success ? "#4caf50" : "#ff5555";
-
-        }
+        let operationInProgress = false;
 
 
-        /* =========================================
-        NORMAL ACCOUNT SUBMISSION
-        ========================================= */
+        /* =============================================
+           03.3 INPUT COLLECTION
+        ============================================= */
 
-        signUpForm.addEventListener("submit", async function (event) {
+        const inputs = {
 
-            event.preventDefault();
+            username: signUpUsername,
 
-            const username =
-                usernameInput.value.trim();
+            email: signUpEmail,
 
-            const email =
-                emailInput.value.trim().toLowerCase();
+            password: signUpPassword,
 
-            const password =
-                passwordInput.value;
+            confirmation: confirmPassword
 
-            const confirmPassword =
-                confirmPasswordInput.value;
+        };
 
 
-            /* =========================================
-            VALIDATION
-            ========================================= */
+        /* =============================================
+           03.4 REGISTRATION MESSAGE
+        ============================================= */
 
-            if (
-                !username ||
-                !email ||
-                !password ||
-                !confirmPassword
-            ) {
+        const registrationMessage =
+            document.createElement("div");
 
-                showMessage(
-                    "Please fill in every field.",
-                    false
-                );
+        registrationMessage.id =
+            "signUpRegistrationMessage";
 
-                return;
+        registrationMessage.setAttribute(
+            "role",
+            "alert"
+        );
 
-            }
+        registrationMessage.setAttribute(
+            "aria-live",
+            "polite"
+        );
 
+        registrationMessage.style.display = "none";
+        registrationMessage.style.marginTop = "10px";
+        registrationMessage.style.marginBottom = "10px";
+        registrationMessage.style.fontSize = "13px";
+        registrationMessage.style.fontWeight = "600";
+        registrationMessage.style.lineHeight = "1.5";
+        registrationMessage.style.width = "100%";
+        registrationMessage.style.boxSizing = "border-box";
 
-            if (username.length < 3) {
-
-                showMessage(
-                    "Username must be at least 3 characters.",
-                    false
-                );
-
-                return;
-
-            }
-
-
-            if (
-                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-            ) {
-
-                showMessage(
-                    "Please enter a valid email address.",
-                    false
-                );
-
-                return;
-
-            }
+        confirmPassword.insertAdjacentElement(
+            "afterend",
+            registrationMessage
+        );
 
 
-            if (password.length < 6) {
+        /* =============================================
+           03.5 DISPLAY MESSAGE
+        ============================================= */
 
-                showMessage(
-                    "Password must be at least 6 characters.",
-                    false
-                );
+        function showMessage(
+            message,
+            successful = false
+        ) {
 
-                return;
+            registrationMessage.textContent = message;
 
-            }
+            registrationMessage.style.display = "block";
 
+            registrationMessage.style.color =
+                successful ? "#27ae60" : "#e74c3c";
 
-            if (password !== confirmPassword) {
-
-                showMessage(
-                    "Passwords do not match.",
-                    false
-                );
-
-                return;
-
-            }
-
-
-            /* =========================================
-            SUBMIT BUTTON
-            ========================================= */
-
-            const submitButton =
-                signUpForm.querySelector('button[type="submit"]');
-
-            const originalButtonText =
-                submitButton ? submitButton.textContent : "";
-
-            if (submitButton) {
-
-                submitButton.disabled = true;
-
-                submitButton.textContent =
-                    "Creating Account...";
-
-            }
-
-
-            showMessage(
-                "Creating your account...",
-                true
+            registrationMessage.setAttribute(
+                "data-status",
+                successful ? "success" : "error"
             );
 
-
-            /* =========================================
-            SEND NORMAL ACCOUNT TO SERVER
-            ========================================= */
-
-            try {
-
-                const response = await fetch("/api/signup", {
-
-                    method: "POST",
-
-                    headers: {
-
-                        "Content-Type": "application/json"
-
-                    },
-
-                    body: JSON.stringify({
-
-                        username: username,
-
-                        email: email,
-
-                        password: password,
-
-                        /* NEVER CREATE ADMIN THROUGH NORMAL SIGN-UP */
-
-                        isAdmin: false
-
-                    })
-
-                });
+        }
 
 
-                const data = await response.json();
+        /* =============================================
+           03.6 CLEAR MESSAGE
+        ============================================= */
+
+        function clearMessage() {
+
+            registrationMessage.textContent = "";
+
+            registrationMessage.style.display = "none";
+
+            registrationMessage.removeAttribute(
+                "data-status"
+            );
+
+            Object.values(inputs).forEach(input => {
+
+                input.removeAttribute("aria-invalid");
+
+            });
+
+        }
 
 
-                /* =========================================
-                SERVER RESPONSE
-                ========================================= */
+        /* =============================================
+           03.7 DISPLAY VALIDATION ERROR
+        ============================================= */
 
-                if (
-                    !response.ok ||
-                    data.success !== true
-                ) {
+        function displayValidationError(error) {
 
-                    showMessage(
+            const field = error.field || "general";
 
-                        data.message ||
-                        data.error ||
-                        "Account creation failed.",
+            const message =
+                error.message || MESSAGES.REQUIRED;
 
-                        false
+            const prefix =
+                PREFIXES[field] || PREFIXES.general;
 
-                    );
+            const input = inputs[field];
 
-                    return;
+            if (input) {
 
-                }
-
-
-                /* =========================================
-                SUCCESS
-                ========================================= */
-
-                showMessage(
-
-                    "Account created successfully! You can now sign in.",
-
-                    true
-
+                input.setAttribute(
+                    "aria-invalid",
+                    "true"
                 );
-
-
-                signUpForm.reset();
-
-
-                console.log(
-                    "[SIGN-UP] Normal account created.",
-                    data.account
-                );
-
-
-                /* =========================================
-                RETURN TO SIGN-IN
-                ========================================= */
-
-                const showSignInButton =
-                    document.getElementById("showSignIn");
-
-                if (showSignInButton) {
-
-                    setTimeout(function () {
-
-                        showSignInButton.click();
-
-                    }, 1200);
-
-                }
-
-
-            } catch (error) {
-
-                console.error(
-                    "[SIGN-UP] Server error:",
-                    error
-                );
-
-                showMessage(
-
-                    "Could not connect to the server.",
-
-                    false
-
-                );
-
-
-            } finally {
-
-                if (submitButton) {
-
-                    submitButton.disabled = false;
-
-                    submitButton.textContent =
-                        originalButtonText;
-
-                }
 
             }
+
+            showMessage(prefix + message);
+
+            if (input) {
+                input.focus();
+            }
+
+        }
+
+
+        /* =============================================
+           03.8 CLEAR ERRORS WHEN INPUT CHANGES
+        ============================================= */
+
+        Object.values(inputs).forEach(input => {
+
+            input.addEventListener(
+                "input",
+                clearMessage
+            );
 
         });
 
 
-        console.log(
-            "[SIGN-UP] Normal sign-up connected to /api/signup."
+        /* =============================================
+           03.9 VALIDATE FORM
+        ============================================= */
+
+        function validateRegistration() {
+
+            return validateAccount(
+                signUpUsername.value,
+                signUpEmail.value,
+                signUpPassword.value,
+                confirmPassword.value
+            );
+
+        }
+
+
+        /* =============================================
+           03.10 FORM SUBMISSION
+        ============================================= */
+
+        signUpForm.addEventListener(
+            "submit",
+            async function (event) {
+
+                event.preventDefault();
+
+                event.stopPropagation();
+
+                if (operationInProgress) {
+                    return;
+                }
+
+                operationInProgress = true;
+
+                clearMessage();
+
+                const button =
+                    signUpForm.querySelector(
+                        'button[type="submit"]'
+                    );
+
+                let registrationSucceeded = false;
+
+                try {
+
+                    /* =================================
+                       VALIDATION
+                    ================================= */
+
+                    if (button) {
+
+                        button.disabled = true;
+
+                        button.textContent = "Validating...";
+
+                    }
+
+                    validateRegistration();
+
+                    logStep(
+                        "Registration inputs passed validation."
+                    );
+
+
+                    /* =================================
+                       PREPARE NORMAL ACCOUNT
+                    ================================= */
+
+                    const account = {
+
+                        username:
+                            signUpUsername.value.trim(),
+
+                        email:
+                            signUpEmail.value.trim(),
+
+                        password:
+                            signUpPassword.value,
+
+                        isAdmin: false
+
+                    };
+
+
+                    /* =================================
+                       SAVE BOTH GITHUB JSON FILES
+
+                       NORMAL SIGNUP:
+                       isAdmin MUST be false.
+                    ================================= */
+
+                    if (button) {
+
+                        button.textContent = "Saving Account...";
+
+                    }
+
+                    showMessage(
+                        "Connecting to GitHub and saving account..."
+                    );
+
+                    const result =
+                        await saveAccountFiles(
+                            account,
+                            "normal"
+                        );
+
+
+                    /* =================================
+                       VERIFY SAVE RESULT
+                    ================================= */
+
+                    if (
+                        !result ||
+                        !result.success ||
+                        result.isAdmin !== false
+                    ) {
+
+                        throw new Error(
+                            "Normal account creation was not confirmed. " +
+                            "Expected isAdmin to be false."
+                        );
+
+                    }
+
+
+                    /* =================================
+                       SUCCESS
+                    ================================= */
+
+                    logStep(
+                        "Normal account saved and verified."
+                    );
+
+                    logStep(
+                        "Admin status: false"
+                    );
+
+                    logStep(
+                        "Account ID: " + result.accountId
+                    );
+
+                    showMessage(
+                        "SUCCESS! Your account was saved successfully. " +
+                        "Returning to sign in...",
+                        true
+                    );
+
+                    registrationSucceeded = true;
+
+
+                } catch (error) {
+
+                    debugError(
+                        "Account registration failed.",
+                        error
+                    );
+
+                    if (error.field) {
+
+                        displayValidationError(error);
+
+                    } else {
+
+                        showMessage(
+                            "ACCOUNT REGISTRATION ERROR: " +
+                            (error.message || "Unknown error.")
+                        );
+
+                    }
+
+                } finally {
+
+                    operationInProgress = false;
+
+                    if (button) {
+
+                        button.disabled = false;
+
+                        button.textContent = "Create Account";
+
+                    }
+
+                }
+
+
+                /* =====================================
+                   03.11 SWITCH AFTER SUCCESSFUL SIGNUP
+
+                   This only runs after:
+                   - Account save succeeded.
+                   - Verification succeeded.
+                   - Normal account isAdmin is false.
+
+                   Failed signup never switches pages.
+                ===================================== */
+
+                if (registrationSucceeded) {
+
+                    switchSignupPage();
+
+                }
+
+            }
         );
 
-    });
+
+        /* =============================================
+           03.12 DEBUG INFORMATION
+        ============================================= */
+
+        if (DEBUG_MESSAGES) {
+
+            console.log(
+                "[SIGN UP] Normal signup controller loaded."
+            );
+
+            console.log(
+                "[SIGN UP] Validation enabled."
+            );
+
+            console.log(
+                "[SIGN UP] GitHub account saving enabled."
+            );
+
+            console.log(
+                "[SIGN UP] Normal account admin status: false."
+            );
+
+            console.log(
+                "[SIGN UP] Two-file verification enabled."
+            );
+
+            console.log(
+                "[SIGN UP] Successful signup page switch imported."
+            );
+
+        }
+
+    }
+);

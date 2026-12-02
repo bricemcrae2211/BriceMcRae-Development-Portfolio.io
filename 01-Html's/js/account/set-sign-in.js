@@ -4,10 +4,6 @@
 /* =========================================
    ACCOUNT STATUS AND SIGN-IN
 
-   This file replaces:
-   - account-status.js
-   - save-account-status.js
-
    RESPONSIBILITIES:
    - Maintain account status.
    - Save account status in localStorage.
@@ -264,9 +260,11 @@
                 signedIn &&
                 !String(this.username || "").trim()
             ) {
+
                 throw new Error(
                     "A username is required before signing in."
                 );
+
             }
 
             this.isSignedIn = signedIn;
@@ -444,6 +442,23 @@
 
 
     /* =====================================
+       PUBLIC SIGN-IN API
+
+       The sign-in controller calls this
+       AFTER successfully verifying the
+       encrypted account password.
+
+       Do not execute setSignIn here.
+    ===================================== */
+
+    window.SetSignIn = {
+
+        setSignIn: setSignIn
+
+    };
+
+
+    /* =====================================
        PORTFOLIO MESSAGE RECEIVER
 
        Runs only on the main portfolio page.
@@ -533,17 +548,6 @@
 
 
     /* =====================================
-       PUBLIC SIGN-IN API
-    ===================================== */
-
-    window.SetSignIn = {
-
-        setSignIn: setSignIn
-
-    };
-
-
-    /* =====================================
        INITIALIZATION
     ===================================== */
 
@@ -564,6 +568,11 @@
     console.log(
         "[ACCOUNT STATUS] Administrator:",
         AccountStatus.isadmin
+    );
+
+    console.log(
+        "[ACCOUNT STATUS] SetSignIn API:",
+        typeof window.SetSignIn.setSignIn === "function"
     );
 
 })();

@@ -3,6 +3,7 @@
 <html lang="en">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -11,19 +12,59 @@
     <link rel="stylesheet" href="/01-Html's/account/project-card.css">
 
     <!-- PROJECT CARD SCRIPTS -->
- 
+
     <script src="/01-Html's/js/project-card-resizer.js" defer></script>
     <script src="/01-Html's/js/project-card-renderer.js" defer></script>
     <script src="/01-Html's/js/project-card.js" defer></script>
     <script src="/01-Html's/js/project-card-navigation.js" defer></script>
     <script src="/01-Html's/js/project-card-data.js" defer></script>
-<script src="/01-Html's/js/project-card-debug-status.js" defer></script>
-<script src="/01-Html's/js/project-debug-button.js" defer></script>
 
-    <!-- DEBUG DISPLAY -->
+    <!-- DEBUG SCRIPTS -->
+
+    <script src="/01-Html's/js/project-card-debug-status.js" defer></script>
+    <script src="/01-Html's/js/project-debug-button.js" defer></script>
     <script src="/01-Html's/js/project-card-debug.js" defer></script>
 
-</head>   
+    <!-- DELETE PROJECT SCRIPTS -->
+
+    <script
+        src="/01-Html's/Htmls/account/project-card-delete-visibility.js"
+        defer
+    ></script>
+
+    <script
+        src="/01-Html's/js/project-card-delete.js"
+        defer
+    ></script>
+
+    <!-- DELETE BUTTON VISIBILITY -->
+
+    <style>
+
+        [data-project-delete-controls] {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        [data-project-delete-controls][hidden] {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        [data-project-delete-controls]:not([hidden]) {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
+    </style>
+
+</head>
 
 <body>
 
@@ -38,7 +79,10 @@
 
         <!-- PROJECT IMAGE -->
 
-        <div class="project-thumbnail" data-project-image-container>
+        <div
+            class="project-thumbnail"
+            data-project-image-container
+        >
 
             <img
                 data-project-field="image"
@@ -47,10 +91,13 @@
             >
 
             <div class="thumbnail-placeholder">
+
                 <span class="thumbnail-placeholder-icon">▧</span>
+
                 <span class="thumbnail-placeholder-text">
                     No Project Image
                 </span>
+
             </div>
 
         </div>
@@ -77,9 +124,11 @@
                 data-project-field="tags"
             ></div>
 
-            <!-- VIEW GAME BUTTON -->
+            <!-- PROJECT BUTTONS -->
 
             <div class="project-card-button-container">
+
+                <!-- VIEW GAME BUTTON -->
 
                 <button
                     type="button"
@@ -93,8 +142,6 @@
                         View Game
                     </span>
 
-                    <!-- CARD NUMBER -->
-
                     <span
                         class="view-game-card-number"
                         data-project-card-number
@@ -103,8 +150,6 @@
                         #...
                     </span>
 
-                    <!-- GRID POSITION -->
-
                     <span
                         class="view-game-grid-position"
                         data-project-grid-position
@@ -112,8 +157,6 @@
                     >
                         Grid ...
                     </span>
-
-                    <!-- JSON FILENAME -->
 
                     <span
                         class="view-game-json-filename"
@@ -124,6 +167,28 @@
                     </span>
 
                 </button>
+
+                <!-- DELETE PROJECT BUTTON -->
+
+                <div
+                    class="project-delete-controls"
+                    data-project-delete-controls
+                    hidden
+                >
+
+                    <button
+                        type="button"
+                        class="delete-project-button"
+                        data-delete-project-button
+                    >
+
+                        <span class="delete-project-icon">✕</span>
+
+                        <span>Delete Project</span>
+
+                    </button>
+
+                </div>
 
             </div>
 
@@ -141,8 +206,11 @@
                 <summary class="more-information-summary">
 
                     <span class="dropdown-heading">
+
                         <span class="dropdown-icon">＋</span>
+
                         More Project Information
+
                     </span>
 
                     <span class="dropdown-arrow">⌄</span>
@@ -367,19 +435,61 @@
 
                         <div class="project-links">
 
-                            <a class="project-link" data-project-field="itchURL" target="_blank" rel="noopener noreferrer" hidden>itch.io</a>
+                            <a
+                                class="project-link"
+                                data-project-field="itchURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >itch.io</a>
 
-                            <a class="project-link" data-project-field="githubURL" target="_blank" rel="noopener noreferrer" hidden>GitHub</a>
+                            <a
+                                class="project-link"
+                                data-project-field="githubURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >GitHub</a>
 
-                            <a class="project-link" data-project-field="websiteURL" target="_blank" rel="noopener noreferrer" hidden>Website</a>
+                            <a
+                                class="project-link"
+                                data-project-field="websiteURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >Website</a>
 
-                            <a class="project-link" data-project-field="downloadURL" target="_blank" rel="noopener noreferrer" hidden>Download</a>
+                            <a
+                                class="project-link"
+                                data-project-field="downloadURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >Download</a>
 
-                            <a class="project-link" data-project-field="videoURL" target="_blank" rel="noopener noreferrer" hidden>Video</a>
+                            <a
+                                class="project-link"
+                                data-project-field="videoURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >Video</a>
 
-                            <a class="project-link" data-project-field="documentationURL" target="_blank" rel="noopener noreferrer" hidden>Documentation</a>
+                            <a
+                                class="project-link"
+                                data-project-field="documentationURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >Documentation</a>
 
-                            <a class="project-link" data-project-field="demoURL" target="_blank" rel="noopener noreferrer" hidden>Demo</a>
+                            <a
+                                class="project-link"
+                                data-project-field="demoURL"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                hidden
+                            >Demo</a>
 
                         </div>
 

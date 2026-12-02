@@ -2,113 +2,198 @@
 "use strict";
 
 /* =========================================
-   ACCOUNT STATUS
+   ACCOUNT STATUS AND SIGN-IN
 
    RESPONSIBILITIES:
-   - Store signed-in status.
-   - Store administrator status.
-   - Store account username.
-   - Save account status in localStorage.
-   - Restore account status after page reload.
-   - Synchronize account status between pages.
-   - Notify other scripts when status changes.
- 
-   Does not control buttons.
+   - Maintain signed-in status.
+   - Store username and email.
+   - Store administrator permissions.
+   - Save account information in localStorage.
+   - Restore account information after reload.
+   - Synchronize the account iframe and portfolio.
+   - Synchronize other browser tabs.
+   - Notify other scripts when account status changes.
+
+   Does not control account-page buttons.
 ========================================= */
 
 (function () {
 
-    if (window.AccountStatus) {
-        return;
-    }
-
     /* =====================================
-       CONFIGURATION
+       01. CONFIGURATION
     ===================================== */
 
     const STORAGE_KEY = "portfolioAccountStatus";
 
-    function normalizeAccountData(accountData) {
 
-        if (
-            !accountData ||
-            typeof accountData !== "object" ||
-            Array.isArray(accountData)
-        ) {
-            throw new Error("Invalid saved account data.");
-        }
+    /* =====================================
+       02. DEFAULT ACCOUNT
+    ===================================== */
 
-        const username =
-            accountData.isSignedIn === true
-                ? String(accountData.username || "").trim()
-                : "";
-
-        const isSignedIn =
-            username.length > 0;
-
-        const isanadmin =
-            isSignedIn &&
-            accountData.isanadmin === true;
+    function createDefaultStatus() {
 
         return {
-            isSignedIn,
-            isanadmin,
-            isadmin:
-                isanadmin &&
-                accountData.adminModeEnabled === true,
-            username: isSignedIn ? username : ""
+            isSignedIn: false,
+            isadmin: false,
+            isanadmin: false,
+            username: "",
+            email: ""
         };
 
     }
 
 
     /* =====================================
-       ACCOUNT STATUS
+       03. NORMALIZE ACCOUNT DATA
+    ===================================== */
+
+    function normalizeAccountData(account) {
+
+        if (
+            !account ||
+            typeof account !== "object" ||
+            Array.isArray(account)
+        ) {
+
+            throw new Error(
+                "Invalid account information."
+            );
+
+        }
+
+        const requestedSignedIn =
+            account.isSignedIn === true;
+
+        const username =
+            requestedSignedIn
+                ? String(account.username || "").trim()
+                : "";
+
+        const isSignedIn =
+            requestedSignedIn &&
+            username.length > 0;
+
+        const isanadmin =
+            isSignedIn &&
+            account.isanadmin === true;
+
+        const email =
+            isSignedIn
+                ? String(account.email || "").trim()
+                : "";
+
+        return {
+
+            isSignedIn,
+
+            isadmin:
+                isanadmin &&
+                account.adminModeEnabled === true,
+
+            isanadmin,
+
+            username:
+                isSignedIn ? username : "",
+
+            email
+
+        };
+
+    }
+
+
+    /* =====================================
+       04. LOAD SAVED ACCOUNT
+    ===================================== */
+
+    function loadAccountStatus() {
+
+        try {
+
+            const saved =
+                localStorage.getItem(STORAGE_KEY);
+
+            if (!saved) {
+                return createDefaultStatus();
+            }
+
+            return normalizeAccountData(
+                JSON.parse(saved)
+            );
+
+        } catch (error) {
+
+            console.error(
+                "[ACCOUNT STATUS] Loading failed:",
+                error
+            );
+
+            return createDefaultStatus();
+
+        }
+
+    }
+
+
+    /* =====================================
+       05. RESTORE ACCOUNT
+    ===================================== */
+
+    const savedStatus = loadAccountStatus();
+
+
+    /* =====================================
+       06. ACCOUNT STATUS OBJECT
     ===================================== */
 
     const AccountStatus = {
 
-        /* =====================================
-           ACCOUNT INFORMATION
-        ===================================== */
+        isSignedIn: savedStatus.isSignedIn,
 
-        isSignedIn: false,
+        isadmin: savedStatus.isadmin,
 
-        isadmin: false,
+        isanadmin: savedStatus.isanadmin,
 
-        isanadmin: false,
+        username: savedStatus.username,
 
-        username: "",
+        email: savedStatus.email,
 
 
-        /* =====================================
+        /* =================================
            SAVE ACCOUNT STATUS
-        ===================================== */
+        ================================= */
 
-        saveStatus() {
+        save: function () {
 
             try {
 
-                const normalizedStatus =
+                const normalized =
                     normalizeAccountData({
+
                         isSignedIn: this.isSignedIn,
+
                         isanadmin: this.isanadmin,
+
                         adminModeEnabled: this.isadmin,
-                        username: this.username
+
+                        username: this.username,
+
+                        email: this.email
+
                     });
 
-                Object.assign(this, normalizedStatus);
+                Object.assign(this, normalized);
 
                 localStorage.setItem(
                     STORAGE_KEY,
                     JSON.stringify({
-                        ...normalizedStatus,
-                        adminModeEnabled: normalizedStatus.isadmin
-                    })
-                );
 
-                console.log(
-                    "[ACCOUNT STATUS] Status saved."
+                        ...normalized,
+
+                        adminModeEnabled:
+                            normalized.isadmin
+
+                    })
                 );
 
                 return true;
@@ -116,7 +201,7 @@
             } catch (error) {
 
                 console.error(
-                    "[ACCOUNT STATUS] Failed to save status.",
+                    "[ACCOUNT STATUS] Save failed:",
                     error
                 );
 
@@ -127,187 +212,65 @@
         },
 
 
-        /* =====================================
-           LOAD ACCOUNT STATUS
-        ===================================== */
+        /* =================================
+           BACKWARD-COMPATIBLE SAVE
+        ================================= */
 
-        loadStatus() {
+        saveStatus: function () {
 
-            try {
-
-                const storedData =
-                    localStorage.getItem(STORAGE_KEY);
-
-                if (!storedData) {
-
-                    console.log(
-                        "[ACCOUNT STATUS] No saved account found."
-                    );
-
-                    return;
-
-                }
-
-                const accountData = normalizeAccountData(
-                    JSON.parse(storedData)
-                );
-
-                Object.assign(this, accountData);
-
-                console.log(
-                    "[ACCOUNT STATUS] Saved status restored."
-                );
-
-                console.log(
-                    "[ACCOUNT STATUS] Signed in:",
-                    this.isSignedIn
-                );
-
-                console.log(
-                    "[ACCOUNT STATUS] Username:",
-                    this.username
-                );
-
-                console.log(
-                    "[ACCOUNT STATUS] Administrator:",
-                    this.isadmin
-                );
-
-            } catch (error) {
-
-                console.error(
-                    "[ACCOUNT STATUS] Failed to load saved status.",
-                    error
-                );
-
-                this.isSignedIn = false;
-
-                this.isadmin = false;
-
-                this.isanadmin = false;
-
-                this.username = "";
-
-                try {
-
-                    localStorage.removeItem(STORAGE_KEY);
-
-                } catch (storageError) {
-
-                    console.error(storageError);
-
-                }
-
-            }
+            return this.save();
 
         },
 
 
-        /* =====================================
-           SET SIGNED-IN STATUS
-        ===================================== */
+        /* =================================
+           NOTIFY OTHER SCRIPTS
+        ================================= */
 
-        setSignedIn(value) {
+        notifyChange: function () {
 
-            const signedIn = value === true;
+            this.save();
 
-            if (
-                signedIn &&
-                !String(this.username || "").trim()
-            ) {
-                throw new Error(
-                    "A username is required before signing in."
-                );
-            }
-
-            this.isSignedIn = signedIn;
-
-            if (!this.isSignedIn) {
-
-                this.isadmin = false;
-
-                this.isanadmin = false;
-
-                this.username = "";
-
-            }
-
-            this.notifyChange();
+            window.dispatchEvent(
+                new Event("accountStatusChanged")
+            );
 
         },
 
 
-        /* =====================================
-           SET ADMIN STATUS
-        ===================================== */
-
-        setAdmin(value) {
-
-            this.isadmin =
-                value === true &&
-                this.isSignedIn === true &&
-                this.isanadmin === true;
-
-            this.notifyChange();
-
-        },
-
-
-        /* =====================================
-           SET ADMINISTRATOR STATUS
-        ===================================== */
-
-        setAdministrator(value) {
-
-            this.isanadmin =
-                value === true &&
-                this.isSignedIn === true;
-
-            if (!this.isanadmin) {
-                this.isadmin = false;
-            }
-
-            this.notifyChange();
-
-        },
-
-
-        /* =====================================
-           SET USERNAME
-        ===================================== */
-
-        setUsername(value) {
-
-            this.username =
-                String(value || "").trim();
-
-            if (!this.username) {
-                this.isSignedIn = false;
-                this.isadmin = false;
-                this.isanadmin = false;
-            }
-
-            this.notifyChange();
-
-        },
-
-
-        /* =====================================
+        /* =================================
            SET COMPLETE ACCOUNT
-        ===================================== */
+        ================================= */
 
-        setAccount(username, isAdmin) {
+        setAccount: function (
+            username,
+            isAdmin,
+            email
+        ) {
 
-            this.username =
+            const cleanUsername =
                 String(username || "").trim();
 
-            if (!this.username) {
-                throw new Error("A username is required.");
+            const cleanEmail =
+                String(email || "").trim();
+
+            if (!cleanUsername) {
+
+                throw new Error(
+                    "A username is required."
+                );
+
             }
 
+            this.username = cleanUsername;
+
+            this.email = cleanEmail;
+
             this.isSignedIn = true;
-            this.isadmin = false;
+
             this.isanadmin = isAdmin === true;
+
+            this.isadmin = false;
 
             this.notifyChange();
 
@@ -321,23 +284,138 @@
             );
 
             console.log(
-                "[ACCOUNT STATUS] Signed in:",
-                this.isSignedIn
+                "[ACCOUNT STATUS] Email:",
+                this.email || "Unavailable"
             );
 
             console.log(
                 "[ACCOUNT STATUS] Administrator:",
-                this.isadmin
+                this.isanadmin
             );
+
+            return true;
 
         },
 
 
-        /* =====================================
-           CLEAR ACCOUNT
-        ===================================== */
+        /* =================================
+           SET EMAIL
+        ================================= */
 
-        clearAccount() {
+        setEmail: function (email) {
+
+            this.email =
+                String(email || "").trim();
+
+            this.notifyChange();
+
+        },
+
+
+        /* =================================
+           SET USERNAME
+        ================================= */
+
+        setUsername: function (username) {
+
+            this.username =
+                String(username || "").trim();
+
+            if (!this.username) {
+
+                this.isSignedIn = false;
+
+                this.isadmin = false;
+
+                this.isanadmin = false;
+
+                this.email = "";
+
+            }
+
+            this.notifyChange();
+
+        },
+
+
+        /* =================================
+           SET ADMIN MODE
+        ================================= */
+
+        setAdmin: function (isAdmin) {
+
+            this.isadmin =
+                isAdmin === true &&
+                this.isSignedIn === true &&
+                this.isanadmin === true;
+
+            this.notifyChange();
+
+        },
+
+
+        /* =================================
+           SET ADMINISTRATOR PERMISSION
+        ================================= */
+
+        setAdministrator: function (isAdmin) {
+
+            this.isanadmin =
+                isAdmin === true &&
+                this.isSignedIn === true;
+
+            if (!this.isanadmin) {
+                this.isadmin = false;
+            }
+
+            this.notifyChange();
+
+        },
+
+
+        /* =================================
+           SET SIGNED-IN STATUS
+        ================================= */
+
+        setSignedIn: function (value) {
+
+            const signedIn = value === true;
+
+            if (
+                signedIn &&
+                !String(this.username || "").trim()
+            ) {
+
+                throw new Error(
+                    "A username is required."
+                );
+
+            }
+
+            this.isSignedIn = signedIn;
+
+            if (!signedIn) {
+
+                this.username = "";
+
+                this.email = "";
+
+                this.isadmin = false;
+
+                this.isanadmin = false;
+
+            }
+
+            this.notifyChange();
+
+        },
+
+
+        /* =================================
+           CLEAR ACCOUNT
+        ================================= */
+
+        clear: function () {
 
             this.isSignedIn = false;
 
@@ -346,6 +424,8 @@
             this.isanadmin = false;
 
             this.username = "";
+
+            this.email = "";
 
             this.notifyChange();
 
@@ -356,17 +436,38 @@
         },
 
 
-        /* =====================================
-           NOTIFY OTHER SCRIPTS
-        ===================================== */
+        /* =================================
+           BACKWARD-COMPATIBLE CLEAR
+        ================================= */
 
-        notifyChange() {
+        clearAccount: function () {
 
-            this.saveStatus();
+            this.clear();
+
+        },
+
+
+        /* =================================
+           RESTORE ACCOUNT
+        ================================= */
+
+        load: function () {
+
+            const account = loadAccountStatus();
+
+            Object.assign(this, account);
 
             window.dispatchEvent(
                 new Event("accountStatusChanged")
             );
+
+            return account;
+
+        },
+
+        loadStatus: function () {
+
+            return this.load();
 
         }
 
@@ -374,17 +475,195 @@
 
 
     /* =====================================
-       RESTORE SAVED ACCOUNT
+       07. REGISTER GLOBAL ACCOUNT STATUS
     ===================================== */
 
-    AccountStatus.loadStatus();
+    window.AccountStatus = AccountStatus;
 
 
     /* =====================================
-       SYNCHRONIZE OTHER PAGES
+       08. SIGN-IN HANDLER
+    ===================================== */
 
-       Allows the account iframe and portfolio
-       page to share account status.
+    function setSignIn(account) {
+
+        try {
+
+            if (
+                !account ||
+                typeof account !== "object"
+            ) {
+
+                throw new Error(
+                    "Invalid account information."
+                );
+
+            }
+
+            const username =
+                String(account.username || "").trim();
+
+            const email =
+                String(account.email || "").trim();
+
+            const isAdmin =
+                account.isAdmin === true;
+
+            if (!username) {
+
+                throw new Error(
+                    "Account username is missing."
+                );
+
+            }
+
+            if (!email) {
+
+                console.warn(
+                    "[SET SIGN IN] Account email was not supplied."
+                );
+
+            }
+
+
+            /* =================================
+               SAVE ACCOUNT INFORMATION
+            ================================= */
+
+            AccountStatus.setAccount(
+                username,
+                isAdmin,
+                email
+            );
+
+
+            /* =================================
+               SYNCHRONIZE PORTFOLIO PARENT
+            ================================= */
+
+            if (window.parent !== window) {
+
+                window.parent.postMessage(
+
+                    {
+
+                        type: "accountSignedIn",
+
+                        account: {
+
+                            username: username,
+
+                            email: email,
+
+                            isAdmin: isAdmin
+
+                        }
+
+                    },
+
+                    window.location.origin
+
+                );
+
+            }
+
+
+            console.log(
+                "[SET SIGN IN] Sign-in successful."
+            );
+
+            return true;
+
+        } catch (error) {
+
+            console.error(
+                "[SET SIGN IN] FAILED:",
+                error
+            );
+
+            return false;
+
+        }
+
+    }
+
+
+    /* =====================================
+       09. PORTFOLIO MESSAGE RECEIVER
+    ===================================== */
+
+    if (window.parent === window) {
+
+        window.addEventListener(
+            "message",
+            function (event) {
+
+                if (
+                    event.origin !== window.location.origin
+                ) {
+                    return;
+                }
+
+                const accountFrame =
+                    document.getElementById("accountFrame");
+
+                if (
+                    !accountFrame ||
+                    event.source !== accountFrame.contentWindow
+                ) {
+                    return;
+                }
+
+                if (
+                    !event.data ||
+                    event.data.type !== "accountSignedIn"
+                ) {
+                    return;
+                }
+
+                const account =
+                    event.data.account;
+
+                if (
+                    !account ||
+                    !account.username
+                ) {
+                    return;
+                }
+
+                try {
+
+                    AccountStatus.setAccount(
+
+                        account.username,
+
+                        account.isAdmin === true,
+
+                        account.email || ""
+
+                    );
+
+                    console.log(
+                        "[SET SIGN IN] Portfolio synchronized."
+                    );
+
+                } catch (error) {
+
+                    console.error(
+                        "[SET SIGN IN] Portfolio synchronization failed:",
+                        error
+                    );
+
+                }
+
+            }
+        );
+
+    }
+
+
+    /* =====================================
+       10. CROSS-TAB SYNCHRONIZATION
     ===================================== */
 
     window.addEventListener(
@@ -395,38 +674,38 @@
                 return;
             }
 
-            if (!event.newValue) {
+            if (event.newValue === null) {
 
-                AccountStatus.isSignedIn = false;
-
-                AccountStatus.isadmin = false;
-
-                AccountStatus.isanadmin = false;
-
-                AccountStatus.username = "";
+                Object.assign(
+                    AccountStatus,
+                    createDefaultStatus()
+                );
 
             } else {
 
                 try {
 
-                    Object.assign(
-                        AccountStatus,
+                    const account =
                         normalizeAccountData(
                             JSON.parse(event.newValue)
-                        )
+                        );
+
+                    Object.assign(
+                        AccountStatus,
+                        account
                     );
 
                 } catch (error) {
 
                     console.error(
-                        "[ACCOUNT STATUS] Synchronization failed.",
+                        "[ACCOUNT STATUS] Synchronization failed:",
                         error
                     );
 
-                    AccountStatus.isSignedIn = false;
-                    AccountStatus.isadmin = false;
-                    AccountStatus.isanadmin = false;
-                    AccountStatus.username = "";
+                    Object.assign(
+                        AccountStatus,
+                        createDefaultStatus()
+                    );
 
                 }
 
@@ -436,23 +715,23 @@
                 new Event("accountStatusChanged")
             );
 
-            console.log(
-                "[ACCOUNT STATUS] Synchronized from another page."
-            );
-
         }
     );
 
 
     /* =====================================
-       REGISTER GLOBAL ACCOUNT STATUS
+       11. PUBLIC SIGN-IN API
     ===================================== */
 
-    window.AccountStatus = AccountStatus;
+    window.SetSignIn = {
+
+        setSignIn: setSignIn
+
+    };
 
 
     /* =====================================
-       INITIALIZATION
+       12. INITIALIZATION
     ===================================== */
 
     console.log(
@@ -460,8 +739,23 @@
     );
 
     console.log(
-        "[ACCOUNT STATUS] Signed in:",
+        "[ACCOUNT STATUS] Signed In:",
         AccountStatus.isSignedIn
+    );
+
+    console.log(
+        "[ACCOUNT STATUS] Username:",
+        AccountStatus.username
+    );
+
+    console.log(
+        "[ACCOUNT STATUS] Email:",
+        AccountStatus.email || "Unavailable"
+    );
+
+    console.log(
+        "[ACCOUNT STATUS] Administrator:",
+        AccountStatus.isanadmin
     );
 
 })();

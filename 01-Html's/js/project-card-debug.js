@@ -6,9 +6,10 @@
     let hasParentDebugSetting = false;
     let parentDebugEnabled = false;
 
-    /* =========================================================
-       CHECK GLOBAL DEBUG STATUS
-    ========================================================= */
+
+    /* =====================================================
+       DEBUG STATUS
+    ===================================================== */
 
     function isDebugStatusEnabled() {
 
@@ -21,9 +22,65 @@
     }
 
 
-    /* =========================================================
-       UPDATE ONE PROJECT CARD
-    ========================================================= */
+    /* =====================================================
+       GET PROJECT ID FROM PARENT HTML
+    ===================================================== */
+
+    function getProjectID() {
+
+        const parentGroup =
+            window.frameElement?.closest(".projectGroup");
+
+        return parentGroup?.dataset.projectId || "NOT FOUND";
+
+    }
+
+
+    /* =====================================================
+       UPDATE VIEW GAME BUTTON
+    ===================================================== */
+
+    function updateViewGameButton(card) {
+
+        if (!card) return;
+
+        const projectID = getProjectID();
+
+        const viewGameButton = card.querySelector(
+            "[data-view-game-button]"
+        );
+
+        if (!viewGameButton) return;
+
+        viewGameButton.dataset.projectId = projectID;
+
+    }
+
+
+    /* =====================================================
+       DISPLAY PROJECT ID
+    ===================================================== */
+
+    function updateProjectIDDisplay(card) {
+
+        if (!card) return;
+
+        const projectID = getProjectID();
+
+        const display = card.querySelector(
+            "[data-project-json-button]"
+        );
+
+        if (!display) return;
+
+        display.textContent = projectID;
+
+    }
+
+
+    /* =====================================================
+       UPDATE PROJECT CARD DEBUG
+    ===================================================== */
 
     function updateProjectCardDebug(card) {
 
@@ -33,31 +90,19 @@
 
         card.dataset.cardDebug = enabled ? "on" : "off";
 
+        updateViewGameButton(card);
 
-        /* =====================================================
-           DEBUG ELEMENTS
-        ===================================================== */
+        updateProjectIDDisplay(card);
 
         const debugElements = [
 
-            card.querySelector(
-                "[data-project-card-number]"
-            ),
+            card.querySelector("[data-project-card-number]"),
 
-            card.querySelector(
-                "[data-project-grid-position]"
-            ),
- 
-            card.querySelector(
-                "[data-project-json-button]"
-            )
+            card.querySelector("[data-project-grid-position]"),
+
+            card.querySelector("[data-project-json-button]")
 
         ];
-
-
-        /* =====================================================
-           SHOW OR HIDE ALL DEBUG ELEMENTS
-        ===================================================== */
 
         debugElements.forEach(function (element) {
 
@@ -70,9 +115,9 @@
     }
 
 
-    /* =========================================================
+    /* =====================================================
        INITIALIZE ONE PROJECT CARD
-    ========================================================= */
+    ===================================================== */
 
     function initializeProjectCardDebug(card) {
 
@@ -83,9 +128,9 @@
     }
 
 
-    /* =========================================================
+    /* =====================================================
        INITIALIZE ALL PROJECT CARDS
-    ========================================================= */
+    ===================================================== */
 
     function initializeAllProjectCardDebug() {
 
@@ -100,15 +145,45 @@
     }
 
 
-    /* =========================================================
+    /* =====================================================
        UPDATE ALL PROJECT CARDS
-    ========================================================= */
+    ===================================================== */
 
     function updateAllProjectCardDebug() {
 
         initializeAllProjectCardDebug();
 
     }
+
+
+    /* =====================================================
+       PROJECT ID DISPLAY CLICK
+    ===================================================== */
+
+    document.addEventListener("click", function (event) {
+
+        const display = event.target.closest(
+            "[data-project-json-button]"
+        );
+
+        if (!display) return;
+
+        const card = display.closest(
+            "[data-project-card]"
+        );
+
+        if (!card || card.dataset.cardDebug !== "on") return;
+
+        alert(
+            "PROJECT ID: " + getProjectID()
+        );
+
+    });
+
+
+    /* =====================================================
+       RECEIVE PARENT DEBUG SETTING
+    ===================================================== */
 
     window.addEventListener("message", function (event) {
 
@@ -129,15 +204,17 @@
         }
 
         hasParentDebugSetting = true;
+
         parentDebugEnabled = message.enabled === true;
+
         updateAllProjectCardDebug();
 
     });
 
 
-    /* =========================================================
+    /* =====================================================
        GLOBAL FUNCTIONS
-    ========================================================= */
+    ===================================================== */
 
     window.initializeProjectCardDebug =
         initializeProjectCardDebug;
@@ -149,9 +226,9 @@
         updateAllProjectCardDebug;
 
 
-    /* =========================================================
+    /* =====================================================
        STARTUP
-    ========================================================= */
+    ===================================================== */
 
     function startDebug() {
 

@@ -12,10 +12,56 @@
 
 
     /* =====================================================
+       GENERATE PROJECT ID
+    ===================================================== */
+
+    function getProjectID(project) {
+
+        if (!project || !project.data) {
+            throw new Error(
+                "Cannot generate Project ID. Project data is missing."
+            );
+        }
+
+        let projectID = project.data.projectId;
+
+        if (
+            typeof projectID !== "string" ||
+            !projectID.trim()
+        ) {
+
+            projectID =
+                "project_" +
+                Date.now() +
+                "_" +
+                Math.random().toString(36).substring(2, 9);
+
+            project.data.projectId = projectID;
+
+            console.log(
+                "[PROJECT INFO] Generated Project ID:",
+                projectID
+            );
+
+        } else {
+
+            projectID = projectID.trim();
+
+            project.data.projectId = projectID;
+
+        }
+
+        return projectID;
+
+    }
+
+
+    /* =====================================================
        ELEMENT CREATION
     ===================================================== */
 
     function createElement(tag, className, text = "") {
+
         const element = document.createElement(tag);
 
         if (className) {
@@ -27,6 +73,7 @@
         }
 
         return element;
+
     }
 
 
@@ -35,6 +82,7 @@
     ===================================================== */
 
     function createInformationRow(label, value, field) {
+
         const row = createElement(
             "div",
             "projectInfoDetailRow"
@@ -59,6 +107,7 @@
         row.append(name, content);
 
         return row;
+
     }
 
 
@@ -66,8 +115,15 @@
        CREATE PROJECT INFORMATION DISPLAY
     ===================================================== */
 
-    function createProjectInformation(project, index, totalProjects) {
+    function createProjectInformation(
+        project,
+        index,
+        totalProjects
+    ) {
+
         const cardNumber = index + 1;
+
+        const projectID = getProjectID(project);
 
         const output = createElement(
             "section",
@@ -79,6 +135,7 @@
         output.dataset.projectName = project.name;
         output.dataset.projectPath = project.path;
         output.dataset.projectNumber = String(cardNumber);
+        output.dataset.projectId = projectID;
 
         const header = createElement(
             "div",
@@ -109,10 +166,17 @@
         );
 
         details.append(
+
             createInformationRow(
                 "Project Name",
                 project.name,
                 "project-name"
+            ),
+
+            createInformationRow(
+                "Project ID",
+                projectID,
+                "project-id"
             ),
 
             createInformationRow(
@@ -186,6 +250,7 @@
                 "Not calculated yet",
                 "position-in-column"
             )
+
         );
 
         const jsonHeading = createElement(
@@ -200,6 +265,7 @@
         );
 
         try {
+
             const completeJSON = JSON.stringify(
                 project.data,
                 null,
@@ -207,14 +273,17 @@
             );
 
             if (typeof completeJSON !== "string") {
+
                 throw new Error(
                     "Project JSON could not be converted to text."
                 );
+
             }
 
             content.textContent = completeJSON;
 
         } catch (error) {
+
             content.textContent =
                 "Unable to display the complete project JSON.\n\n" +
                 error.message;
@@ -224,6 +293,7 @@
                 project.path,
                 error
             );
+
         }
 
         output.append(
@@ -234,33 +304,46 @@
         );
 
         return output;
+
     }
 
 
     /* =====================================================
        CREATE PROJECT GROUP
-
-       This function now belongs to project-info.js.
     ===================================================== */
 
     function createProjectGroup(options) {
+
         if (!options || !options.project) {
+
             throw new Error(
                 "ProjectInfo.createProjectGroup requires a project."
             );
+
         }
 
         if (typeof options.createCard !== "function") {
+
             throw new Error(
                 "ProjectInfo.createProjectGroup requires a createCard function."
             );
+
         }
 
         const project = options.project;
+
         const index = Number(options.index) || 0;
-        const totalProjects = Number(options.totalProjects) || 0;
+
+        const totalProjects =
+            Number(options.totalProjects) || 0;
 
         const cardNumber = index + 1;
+
+        /* GET OR GENERATE PROJECT ID */
+
+        const projectID = getProjectID(project);
+
+        /* CREATE PARENT GROUP */
 
         const group = createElement(
             "article",
@@ -273,17 +356,27 @@
         group.dataset.cardNumber = String(cardNumber);
         group.dataset.gridPosition = String(cardNumber);
 
+        /* STORE PROJECT ID IN PARENT HTML */
+
+        group.dataset.projectId = projectID;
+
+        /* CREATE PROJECT CARD */
+
         const card = options.createCard(
             project,
             index
         );
 
         if (!card) {
+
             throw new Error(
                 "The project card could not be created for: " +
                 project.path
             );
+
         }
+
+        /* CREATE INFORMATION WINDOW */
 
         const information = createProjectInformation(
             project,
@@ -297,6 +390,7 @@
         );
 
         return group;
+
     }
 
 
@@ -305,16 +399,19 @@
     ===================================================== */
 
     function getGridPosition(group) {
+
         const column = group?.parentElement;
 
         if (
             !column ||
             !column.classList.contains("projectMasonryColumn")
         ) {
+
             return {
                 column: null,
                 positionInColumn: null
             };
+
         }
 
         const groups = Array.from(
@@ -322,9 +419,15 @@
         );
 
         return {
-            column: Number(column.dataset.columnIndex) + 1,
-            positionInColumn: groups.indexOf(group) + 1
+
+            column:
+                Number(column.dataset.columnIndex) + 1,
+
+            positionInColumn:
+                groups.indexOf(group) + 1
+
         };
+
     }
 
 
@@ -332,7 +435,11 @@
        UPDATE BUTTON INFORMATION
     ===================================================== */
 
-    function updateButtonInformation(group, message = {}) {
+    function updateButtonInformation(
+        group,
+        message = {}
+    ) {
+
         if (!group) {
             return null;
         }
@@ -341,9 +448,9 @@
             group.dataset.cardNumber
         ) || 0;
 
-        const buttonNumber = Number(
-            message.buttonNumber
-        ) || projectNumber;
+        const buttonNumber =
+            Number(message.buttonNumber) ||
+            projectNumber;
 
         const buttonId =
             message.buttonId ||
@@ -362,38 +469,65 @@
         const position = getGridPosition(group);
 
         const buttonInformation = {
+
             number: buttonNumber,
+
             id: String(buttonId),
+
             name: String(buttonName),
+
             status: "Clicked"
+
         };
 
         const updates = {
-            "button-number": buttonInformation.number,
-            "button-id": buttonInformation.id,
-            "button-name": buttonInformation.name,
-            "button-status": buttonInformation.status,
+
+            "button-number":
+                buttonInformation.number,
+
+            "button-id":
+                buttonInformation.id,
+
+            "button-name":
+                buttonInformation.name,
+
+            "button-status":
+                buttonInformation.status,
+
             "masonry-column":
                 position.column ?? "Not available",
+
             "position-in-column":
                 position.positionInColumn ?? "Not available"
+
         };
 
-        Object.entries(updates).forEach(([field, value]) => {
-            const target = group.querySelector(
-                '[data-info-field="' + field + '"] .projectInfoDetailValue'
-            );
+        Object.entries(updates).forEach(
+            ([field, value]) => {
 
-            if (target) {
-                target.textContent = String(value);
+                const target = group.querySelector(
+                    '[data-info-field="' +
+                    field +
+                    '"] .projectInfoDetailValue'
+                );
+
+                if (target) {
+                    target.textContent = String(value);
+                }
+
             }
-        });
+        );
 
         return {
+
             ...buttonInformation,
+
             masonryColumn: position.column,
+
             positionInColumn: position.positionInColumn
+
         };
+
     }
 
 
@@ -402,59 +536,91 @@
     ===================================================== */
 
     function saveSelectedProject(options) {
+
         if (!options || !options.project) {
+
             throw new Error(
                 "Cannot save selected project. Project data is missing."
             );
+
         }
 
         const project = options.project;
+
         const button = options.button || {};
+
         const card = options.card || {};
 
+        /* ENSURE PROJECT ID EXISTS */
+
+        const projectID = getProjectID(project);
+
         const selectedProject = {
+
             project: project.data,
 
+            projectId: projectID,
+
             jsonFile: {
+
                 name: project.name,
+
                 path: project.path,
+
                 url: project.url
+
             },
 
             button: {
-                number: button.number ?? card.number ?? null,
-                id: button.id || "Not reported by project card",
-                name: button.name || "Not reported by project card",
-                status: button.status || "Clicked"
+
+                number:
+                    button.number ?? card.number ?? null,
+
+                id:
+                    button.id || "Not reported by project card",
+
+                name:
+                    button.name || "Not reported by project card",
+
+                status:
+                    button.status || "Clicked"
+
             },
 
             card: {
+
                 number: card.number ?? null,
+
                 gridPosition: card.gridPosition ?? null,
+
                 originalOrder: card.originalOrder ?? null,
+
                 masonryColumn: card.masonryColumn ?? null,
+
                 positionInColumn: card.positionInColumn ?? null
+
             },
 
-            totalProjects: options.totalProjects ?? null,
+            totalProjects:
+                options.totalProjects ?? null,
 
             selectedAt: new Date().toISOString()
+
         };
 
         const serialized = JSON.stringify(selectedProject);
 
-        // Store only the currently selected project.
         sessionStorage.setItem(
             STORAGE_KEY,
             serialized
         );
 
-        // Remove the old key so there is one consistent storage location.
         sessionStorage.removeItem(
             LEGACY_STORAGE_KEY
         );
 
         return selectedProject;
+
     }
 
 
@@ -463,6 +629,7 @@
     ===================================================== */
 
     function getSelectedProject() {
+
         const saved = sessionStorage.getItem(STORAGE_KEY);
 
         if (!saved) {
@@ -470,15 +637,20 @@
         }
 
         try {
+
             return JSON.parse(saved);
+
         } catch (error) {
+
             console.error(
                 "Saved project information is invalid:",
                 error
             );
 
             return null;
+
         }
+
     }
 
 
@@ -487,16 +659,23 @@
     ===================================================== */
 
     window.ProjectInfo = Object.freeze({
+
         storageKey: STORAGE_KEY,
 
+        getProjectID,
+
         createProjectGroup,
+
         createProjectInformation,
 
         updateButtonInformation,
+
         saveSelectedProject,
+
         getSelectedProject,
 
         getGridPosition
+
     });
 
 })();

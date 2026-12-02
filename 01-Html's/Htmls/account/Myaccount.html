@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="My Account - Brice McRae Portfolio">
+
+    <title>My Account | Brice McRae</title>
+
+    <link rel="stylesheet" href="myaccount.css">
+
+</head>
+
+<body>
+
+    <header class="account-header">
+
+        <h1>My Account</h1>
+
+        <a href="portfolio.html" class="back-button">
+            Back to Portfolio
+        </a>
+
+    </header>
+
+    <main class="account-container">
+
+        <section class="profile-card">
+
+            <div class="profile-picture-container">
+
+                <img
+                    id="accountProfilePicture"
+                    src="images/default-profile.png"
+                    alt="Account Profile Picture"
+                >
+
+            </div>
+
+            <h2 id="accountUsername">Loading...</h2>
+
+            <p id="accountEmail">Email unavailable</p>
+
+            <span id="accountStatus">Checking account...</span>
+
+        </section>
+
+
+        <section class="account-information">
+
+            <h2>Account Information</h2>
+
+            <div class="information-row">
+
+                <span>Username</span>
+
+                <strong id="usernameInformation">
+                    Loading...
+                </strong>
+
+            </div>
+
+
+            <div class="information-row">
+
+                <span>Email</span>
+
+                <strong id="emailInformation">
+                    Loading...
+                </strong>
+
+            </div>
+
+
+            <div class="information-row">
+
+                <span>Password</span>
+
+                <div class="password-information">
+
+                    <strong id="accountPassword">
+                        Password hidden
+                    </strong>
+
+                    <button
+                        id="togglePasswordButton"
+                        type="button"
+                    >
+                        Show Password
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <div class="information-row">
+
+                <span>Administrator</span>
+
+                <strong id="adminInformation">
+                    Loading...
+                </strong>
+
+            </div>
+
+
+            <div class="information-row">
+
+                <span>Admin Mode</span>
+
+                <strong id="adminModeInformation">
+                    Loading...
+                </strong>
+
+            </div>
+
+
+            <div class="information-row">
+
+                <span>Account Status</span>
+
+                <strong id="statusInformation">
+                    Loading...
+                </strong>
+
+            </div>
+
+        </section>
+
+
+        <section class="account-actions">
+
+            <h2>Account Actions</h2>
+
+            <button
+                id="editAccountButton"
+                type="button"
+            >
+                Edit Account
+            </button>
+
+            <button
+                id="signOutButton"
+                class="sign-out-button"
+                type="button"
+            >
+                Sign Out
+            </button>
+
+        </section>
+
+    </main>
+
+
+    <!-- ACCOUNT STATUS -->
+
+    <script src="/01-Html's/js/account/account-status.js"></script>
+
+
+    <!-- MY ACCOUNT -->
+
+    <script
+        type="module"
+        src="/01-Html's/js/account/myaccount.js"
+    ></script>
+
+</body>
+
+</html>

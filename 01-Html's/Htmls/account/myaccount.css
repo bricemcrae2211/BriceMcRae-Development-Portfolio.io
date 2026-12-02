@@ -1,0 +1,139 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #101318;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+}
+
+.account-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 5%;
+    background: #191e27;
+    border-bottom: 1px solid #303744;
+}
+
+.account-header h1 {
+    margin: 0;
+    font-size: 26px;
+}
+
+.back-button {
+    color: white;
+    text-decoration: none;
+    background: #2878df;
+    padding: 11px 18px;
+    border-radius: 6px;
+}
+
+.account-container {
+    width: 90%;
+    max-width: 850px;
+    margin: 45px auto;
+}
+
+.profile-card,
+.account-information,
+.account-actions {
+    background: #191e27;
+    border: 1px solid #303744;
+    border-radius: 12px;
+    padding: 25px;
+    margin-bottom: 22px;
+}
+
+.profile-card {
+    text-align: center;
+}
+
+.profile-picture-container {
+    margin-bottom: 15px;
+}
+
+#accountProfilePicture {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid #2878df;
+}
+
+.profile-card h2 {
+    margin-bottom: 8px;
+}
+
+.profile-card p {
+    color: #aeb8c7;
+}
+
+#accountStatus {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 7px 14px;
+    background: #263c30;
+    color: #75e5a0;
+    border-radius: 20px;
+}
+
+.information-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 16px 0;
+    border-bottom: 1px solid #303744;
+}
+
+.information-row:last-child {
+    border-bottom: none;
+}
+
+.information-row span {
+    color: #aeb8c7;
+}
+
+.information-row strong {
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+
+button {
+    padding: 12px 20px;
+    border: none;
+    border-radius: 6px;
+    background: #2878df;
+    color: white;
+    cursor: pointer;
+    margin: 8px 8px 0 0;
+}
+
+button:hover,
+.back-button:hover {
+    opacity: 0.85;
+}
+
+.sign-out-button {
+    background: #c53c43;
+}
+
+@media (max-width: 550px) {
+    .account-header {
+        align-items: flex-start;
+        gap: 15px;
+        flex-direction: column;
+    }
+
+    .information-row {
+        flex-direction: column;
+    }
+
+    .information-row strong {
+        text-align: left;
+    }
+}
