@@ -55,6 +55,13 @@
             "email": "briceggcrae1@gmail.com",
             "password": "v1$Ho+HRoPjvse3+uRzWznydQ==$D27Ac1z38hLdcUXK$aIe9NG2Y+CYE/WVgMA9fONxZgKtBq+w=",
             "isAdmin": false
+        },
+        {
+            "accountId": "c3d9b2d8-ad49-464c-bdd6-46260dad93a2",
+            "username": "Brice'sPortfolio11",
+            "email": "Brice'sPortfolioe11@gmail.com",
+            "password": "v1$+NyIy9MAM3rf+wO9yeKE8g==$zdkarMOEDaraN5Zp$FYRsb0DC3IMO06ai7PB8xguT5OBteXDZ8v10uLimyvc=",
+            "isAdmin": true
         }
     ]
 }
