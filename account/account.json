@@ -6,6 +6,13 @@
             "email": "Brice'sPortfolioe1@gmail.com",
             "password": "v1$SE9O8gSu80Ieo/4CMJiUEw==$w2B+A8SKd101NZPC$pd0Mt8eg8XWCCAwSm69pRshZ7McfsWIJw4IOQOZfZ/c=",
             "isAdmin": false
+        },
+        {
+            "accountId": "b48db501-5a26-4314-8b9b-9e6d587fb273",
+            "username": "fasdas",
+            "email": "fasdas1@gmail.com",
+            "password": "v1$n1V7jzM0NaVKTs7xFyI6hQ==$R1Ja2kBI4U49sMRv$5JB5RQCpH+DwQ/QF4TrWWQSz8u2Oqg==",
+            "isAdmin": false
         }
     ]
 }
