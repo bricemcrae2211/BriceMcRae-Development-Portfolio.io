@@ -6,6 +6,13 @@
             "email": "bricemcrae@gmail.com",
             "password": "v1$0PmrkaItlbg/X9tAH5CYJA==$I0We8iCB/FjlvAXY$XeQqeSU7v3lkk0bX+EehmrkG+SHJ42QapFE=",
             "isAdmin": false
+        },
+        {
+            "accountId": "ceb2a6d7-f3a0-4d2b-9fe7-8c7fcf1574b6",
+            "username": "Brice'sPortfolio",
+            "email": "Brice'sPortfolio@gmail.com",
+            "password": "v1$6AvuFlEza+eM6fJyYxR7xw==$fJaYFBPQM/FA3pgt$fNphV21CbY5BqG7IWOzlPufocb8xLRrmKOhpQ9knqaI=",
+            "isAdmin": true
         }
     ]
 }
