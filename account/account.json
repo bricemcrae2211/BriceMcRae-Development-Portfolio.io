@@ -34,6 +34,13 @@
             "email": "dsafas1@gmail.com",
             "password": "v1$zpEvpya4707uJHACTbFlcg==$cvojehEUJEbDnunN$HIfq0VlAEUGt1e8ZQ0tFYr2WKF4LjA==",
             "isAdmin": false
+        },
+        {
+            "accountId": "42452c4e-4ffa-4a74-b3f4-3c6e950d4b4a",
+            "username": "brice",
+            "email": "brice@gmail.com",
+            "password": "v1$6pQQbM0LOMnmFSN9s/FvTQ==$OAoXxX7YDyQaMrQv$bnZwuYyOaMnSwBLFAGSDmMAmSz3g",
+            "isAdmin": false
         }
     ]
 }
