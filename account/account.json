@@ -13,6 +13,13 @@
             "email": "safasfsadas@gmail.com",
             "password": "v1$4furoNwA1VUGfrKErLJfvw==$1GZSKWjYaWNGkswA$SvR1GPZR6xIoPyhz+IG21ffGbrZlkIelXiyM",
             "isAdmin": false
+        },
+        {
+            "accountId": "2d87f07d-72e6-47eb-81e4-8ac40fef5254",
+            "username": "Brice'sPortfolio",
+            "email": "Brice'sPortfolio@gmail.com",
+            "password": "v1$pUfm+vCIn95slCQLnfkxaA==$IETgkl4RK/PFkktq$MOCW0ARJLH3jGNljHiOejcidv5rWjUsEgxGDeBNNMlg=",
+            "isAdmin": false
         }
     ]
 }
