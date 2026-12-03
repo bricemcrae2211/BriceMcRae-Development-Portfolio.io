@@ -23,7 +23,7 @@ import {
    01. DEBUG SETTINGS
 ===================================================== */
 
-const DEBUG_MESSAGES = false;
+const DEBUG_MESSAGES = true;
 
 
 /* =====================================================
