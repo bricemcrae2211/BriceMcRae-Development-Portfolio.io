@@ -1,3 +1,11 @@
 {
-    "accounts": []
+    "accounts": [
+        {
+            "accountId": "37896352-ae6b-45fe-b6d3-551a8d1d43b1",
+            "username": "ghsgdsfh",
+            "email": "ghsgdsfh@gmail.com",
+            "password": "v1$wlbf6rsVWt3cJDtXWpLoXw==$mQ4O2eqIcEuKH/AB$2tqVlTix5nvJilxs1MpcNSlePMOE1QH1",
+            "isAdmin": false
+        }
+    ]
 }
