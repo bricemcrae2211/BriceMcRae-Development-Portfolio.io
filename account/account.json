@@ -27,6 +27,13 @@
             "email": "dsafas@gmail.com",
             "password": "v1$+eowoUfsLh8Vif/Ob3ta7A==$EG9Q4gqt4sp+ZuNj$/mSzUvAjg6RCv8raIi6VCzQPceF0xA==",
             "isAdmin": false
+        },
+        {
+            "accountId": "50c7223f-b180-4ecd-a834-9bd97d0075ba",
+            "username": "dsafasfs",
+            "email": "dsafas1@gmail.com",
+            "password": "v1$zpEvpya4707uJHACTbFlcg==$cvojehEUJEbDnunN$HIfq0VlAEUGt1e8ZQ0tFYr2WKF4LjA==",
+            "isAdmin": false
         }
     ]
 }
