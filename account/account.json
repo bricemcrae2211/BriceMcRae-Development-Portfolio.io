@@ -41,6 +41,13 @@
             "email": "brice@gmail.com",
             "password": "v1$6pQQbM0LOMnmFSN9s/FvTQ==$OAoXxX7YDyQaMrQv$bnZwuYyOaMnSwBLFAGSDmMAmSz3g",
             "isAdmin": false
+        },
+        {
+            "accountId": "e1ced9bb-b1c8-4c7f-b740-3880c58a14d4",
+            "username": "Brice.mc1@gmail.com",
+            "email": "Brice.mc1@gmail.com",
+            "password": "v1$ENJBMbk9BHs9zPSzM5HkUw==$3r4Kec5G1Cr+QrOV$H9Tt7JGz+Vv+p+lq0tdNgDEUjuyGu1vkSeToWTFK4QhfK78=",
+            "isAdmin": true
         }
     ]
 }
