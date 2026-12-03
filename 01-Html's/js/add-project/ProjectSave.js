@@ -4,86 +4,43 @@
 /* =========================================================
    PROJECT SAVE CONTROLLER
 
-   AUTOMATIC PROJECT SAVE + AUTOMATIC CREDENTIAL DECRYPTION
+   AUTOMATIC PROJECT SAVE + AUTOMATIC TOKEN RETRIEVAL
 
-   01. Load encrypted GitHub credential JSON.
-   02. Retrieve the saved IndexedDB recovery key.
-   03. Decrypt the saved encryption password.
-   04. Decrypt the AES-256 encryption key.
-   05. Decrypt the GitHub token.
-   06. Collect all project information.
-   07. Collect all images.
-   08. Collect all videos.
-   09. Collect all downloads.
-   10. Upload all images.
-   11. Upload all videos.
-   12. Upload all downloads.
-   13. Build project.json automatically.
-   14. Add upload information to project.json.
-   15. Upload project.json automatically.
+   01. Import signup-token-retriever.js.
+   02. Automatically retrieve the GitHub token.
+   03. Collect all project information.
+   04. Collect all images.
+   05. Collect all videos.
+   06. Collect all downloads.
+   07. Upload all images.
+   08. Upload all videos.
+   09. Upload all downloads.
+   10. Build project.json automatically.
+   11. Add upload information to project.json.
+   12. Upload project.json automatically.
 
    NO MANUAL PASSWORD ENTRY.
    NO MANUAL TOKEN ENTRY.
    NO MANUAL JSON CREATION.
+
+   TOKEN RETRIEVAL IS HANDLED BY:
+   ../account/signup-token-retriever.js
 ========================================================= */
+
+
+/* =========================================================
+   01. IMPORT AUTOMATIC GITHUB TOKEN RETRIEVER
+========================================================= */
+
+import {
+    requestGitHubToken
+} from "../account/signup-token-retriever.js";
+
 
 (() => {
 
     /* =====================================================
-       01. GITHUB CREDENTIAL CONFIGURATION
-    ===================================================== */
-
-    const CREDENTIAL_OWNER = "bricemcrae2211";
-
-    const CREDENTIAL_REPOSITORY =
-        "BriceMcRae-Development-Portfolio.io";
-
-    const CREDENTIAL_BRANCH = "main";
-
-    const CREDENTIAL_FILE =
-        "4ENCdata/github-token.enc";
-
-    const CREDENTIAL_URL =
-        "https://raw.githubusercontent.com/" +
-        CREDENTIAL_OWNER + "/" +
-        CREDENTIAL_REPOSITORY + "/" +
-        CREDENTIAL_BRANCH + "/" +
-        CREDENTIAL_FILE;
-
-    /* =====================================================
-       02. ENCRYPTION SETTINGS
-    ===================================================== */
-
-    const ENCRYPTION_ITERATIONS = 310000;
-
-    const AES_KEY_LENGTH = 32;
-
-    const SALT_LENGTH = 16;
-
-    const IV_LENGTH = 12;
-
-    const GCM_TAG_LENGTH = 16;
-
-    /* =====================================================
-       03. INDEXEDDB SETTINGS
-
-       These must match the encryption controller.
-    ===================================================== */
-
-    const DATABASE_NAME =
-        "GitHubEncryptionDatabase";
-
-    const DATABASE_VERSION = 1;
-
-    const OBJECT_STORE =
-        "encryptionKeys";
-
-    const DEVICE_KEY_NAME =
-        "github-password-device-key";
-
-
-    /* =====================================================
-       04. SYSTEM ACCESS
+       02. SYSTEM ACCESS
     ===================================================== */
 
     function getSystem() {
@@ -91,12 +48,14 @@
         const S = window.ProjectSystem;
 
         if (!S) {
+
             throw new Error(
                 "PROJECT CONFIG NOT LOADED: ProjectSystem is missing."
             );
         }
 
         if (!S.state) {
+
             throw new Error(
                 "PROJECT STATE NOT FOUND."
             );
@@ -107,7 +66,7 @@
 
 
     /* =====================================================
-       05. CHECK MODULES
+       03. CHECK MODULES
     ===================================================== */
 
     function checkModules(S) {
@@ -124,6 +83,7 @@
         for (const [name, module] of modules) {
 
             if (!module) {
+
                 throw new Error(
                     "PROJECT MODULE NOT FOUND: " + name
                 );
@@ -146,6 +106,7 @@
         for (const [module, name] of functions) {
 
             if (typeof module[name] !== "function") {
+
                 throw new Error(
                     "PROJECT FUNCTION NOT FOUND: " + name
                 );
@@ -155,12 +116,13 @@
 
 
     /* =====================================================
-       06. ERROR MESSAGE
+       04. ERROR MESSAGE
     ===================================================== */
 
     function getErrorMessage(S, error) {
 
         if (typeof S?.errorMessage === "function") {
+
             return S.errorMessage(error);
         }
 
@@ -169,719 +131,80 @@
 
 
     /* =====================================================
-       07. BASE64 DECODING
-    ===================================================== */
-
-    function decodeBase64(value) {
-
-        if (
-            typeof value !== "string" ||
-            !value ||
-            value.length % 4 !== 0 ||
-            !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
-        ) {
-
-            throw new Error(
-                "Encrypted credential contains invalid Base64 data."
-            );
-        }
-
-        let binary;
-
-        try {
-            binary = atob(value);
-        } catch (error) {
-            throw new Error(
-                "Could not decode encrypted credential Base64 data."
-            );
-        }
-
-        const bytes = new Uint8Array(binary.length);
-
-        for (let i = 0; i < binary.length; i++) {
-            bytes[i] = binary.charCodeAt(i);
-        }
-
-        return bytes;
-    }
-
-
-    /* =====================================================
-       08. BASE64 ENCODING
-    ===================================================== */
-
-    function encodeBase64(bytes) {
-
-        let binary = "";
-
-        for (const byte of bytes) {
-            binary += String.fromCharCode(byte);
-        }
-
-        return btoa(binary);
-    }
-
-
-    /* =====================================================
-       09. OPEN INDEXEDDB
-    ===================================================== */
-
-    function openDeviceDatabase() {
-
-        return new Promise((resolve, reject) => {
-
-            if (!window.indexedDB) {
-
-                reject(
-                    new Error(
-                        "IndexedDB is unavailable in this browser."
-                    )
-                );
-
-                return;
-            }
-
-            const request = indexedDB.open(
-                DATABASE_NAME,
-                DATABASE_VERSION
-            );
-
-            request.onupgradeneeded = function () {
-
-                const database = request.result;
-
-                if (
-                    !database.objectStoreNames.contains(
-                        OBJECT_STORE
-                    )
-                ) {
-
-                    database.createObjectStore(
-                        OBJECT_STORE
-                    );
-                }
-            };
-
-            request.onsuccess = function () {
-
-                resolve(request.result);
-            };
-
-            request.onerror = function () {
-
-                reject(
-                    request.error ||
-                    new Error("Could not open credential database.")
-                );
-            };
-
-            request.onblocked = function () {
-
-                reject(
-                    new Error(
-                        "Credential database is blocked by another connection."
-                    )
-                );
-            };
-        });
-    }
-
-
-    /* =====================================================
-       10. RETRIEVE AUTOMATIC RECOVERY KEY
-    ===================================================== */
-
-    async function getDeviceKey() {
-
-        const database =
-            await openDeviceDatabase();
-
-        return new Promise((resolve, reject) => {
-
-            if (
-                !database.objectStoreNames.contains(
-                    OBJECT_STORE
-                )
-            ) {
-
-                database.close();
-
-                reject(
-                    new Error(
-                        "IndexedDB recovery key store was not found."
-                    )
-                );
-
-                return;
-            }
-
-            let transaction;
-
-            try {
-
-                transaction = database.transaction(
-                    OBJECT_STORE,
-                    "readonly"
-                );
-
-            } catch (error) {
-
-                database.close();
-                reject(error);
-                return;
-            }
-
-            const request = transaction
-                .objectStore(OBJECT_STORE)
-                .get(DEVICE_KEY_NAME);
-
-            request.onsuccess = function () {
-
-                const key = request.result || null;
-
-                database.close();
-
-                if (!key) {
-
-                    reject(
-                        new Error(
-                            "Automatic recovery key not found. " +
-                            "The encryption controller must first save " +
-                            "github-password-device-key in this browser " +
-                            "and website origin."
-                        )
-                    );
-
-                    return;
-                }
-
-                if (
-                    key.type !== "secret" ||
-                    key.algorithm?.name !== "AES-GCM" ||
-                    !Array.from(key.usages || []).includes("decrypt")
-                ) {
-
-                    reject(
-                        new Error(
-                            "Saved recovery key is not a valid AES-GCM decryption key."
-                        )
-                    );
-
-                    return;
-                }
-
-                resolve(key);
-            };
-
-            request.onerror = function () {
-
-                database.close();
-
-                reject(
-                    request.error ||
-                    new Error("Could not retrieve the recovery key.")
-                );
-            };
-        });
-    }
-
-
-    /* =====================================================
-       11. LOAD ENCRYPTED GITHUB JSON
-    ===================================================== */
-
-    async function loadEncryptedStorage() {
-
-        console.log(
-            "[PROJECT SAVE] LOADING ENCRYPTED GITHUB CREDENTIALS"
-        );
-
-        const response = await fetch(
-            CREDENTIAL_URL,
-            {
-                method: "GET",
-                cache: "no-store"
-            }
-        );
-
-        if (!response.ok) {
-
-            throw new Error(
-                "Encrypted GitHub credential JSON could not be loaded. " +
-                "HTTP " + response.status
-            );
-        }
-
-        let storage;
-
-        try {
-
-            storage = await response.json();
-
-        } catch (error) {
-
-            throw new Error(
-                "GitHub credential file is not valid JSON."
-            );
-        }
-
-        if (
-            !storage ||
-            typeof storage !== "object" ||
-            Array.isArray(storage)
-        ) {
-
-            throw new Error(
-                "GitHub credential storage is not a valid JSON object."
-            );
-        }
-
-        return storage;
-    }
-
-
-    /* =====================================================
-       12. VALIDATE ENCRYPTED JSON STRUCTURE
-    ===================================================== */
-
-    function validateEncryptedStorage(storage) {
-
-        const requiredFields = [
-            "version",
-            "algorithm",
-            "kdf",
-            "iterations",
-            "encryptedPassword",
-            "encryptedKey",
-            "encryptedToken",
-            "createdAt"
-        ];
-
-        if (
-            Object.keys(storage).length !== requiredFields.length
-        ) {
-
-            throw new Error(
-                "Encrypted credential JSON has an unexpected number of root fields."
-            );
-        }
-
-        for (const field of requiredFields) {
-
-            if (
-                !Object.prototype.hasOwnProperty.call(
-                    storage,
-                    field
-                )
-            ) {
-
-                throw new Error(
-                    "Encrypted credential JSON is missing field: " + field
-                );
-            }
-        }
-
-        if (
-            storage.version !== 2 ||
-            storage.algorithm !== "AES-256-GCM" ||
-            storage.kdf !== "PBKDF2-SHA256" ||
-            storage.iterations !== ENCRYPTION_ITERATIONS
-        ) {
-
-            throw new Error(
-                "Unsupported encryption format, version, or iteration count."
-            );
-        }
-
-        if (
-            !storage.encryptedPassword ||
-            storage.encryptedPassword.algorithm !== "AES-256-GCM"
-        ) {
-
-            throw new Error(
-                "Encrypted password structure is invalid."
-            );
-        }
-
-        if (
-            !storage.encryptedKey ||
-            storage.encryptedKey.algorithm !== "AES-256-GCM" ||
-            storage.encryptedKey.kdf !== "PBKDF2-SHA256" ||
-            storage.encryptedKey.iterations !== ENCRYPTION_ITERATIONS
-        ) {
-
-            throw new Error(
-                "Encrypted AES key structure is invalid."
-            );
-        }
-
-        if (
-            !storage.encryptedToken ||
-            storage.encryptedToken.algorithm !== "AES-256-GCM"
-        ) {
-
-            throw new Error(
-                "Encrypted GitHub token structure is invalid."
-            );
-        }
-
-        const passwordIV =
-            decodeBase64(storage.encryptedPassword.iv);
-
-        const passwordCiphertext =
-            decodeBase64(storage.encryptedPassword.ciphertext);
-
-        const salt =
-            decodeBase64(storage.encryptedKey.salt);
-
-        const keyIV =
-            decodeBase64(storage.encryptedKey.iv);
-
-        const keyCiphertext =
-            decodeBase64(storage.encryptedKey.ciphertext);
-
-        const tokenIV =
-            decodeBase64(storage.encryptedToken.iv);
-
-        const tokenCiphertext =
-            decodeBase64(storage.encryptedToken.ciphertext);
-
-        if (
-            passwordIV.length !== IV_LENGTH ||
-            passwordCiphertext.length <= GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Encrypted password data has invalid lengths."
-            );
-        }
-
-        if (
-            salt.length !== SALT_LENGTH ||
-            keyIV.length !== IV_LENGTH ||
-            keyCiphertext.length !==
-                AES_KEY_LENGTH + GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Encrypted AES key data has invalid lengths."
-            );
-        }
-
-        if (
-            tokenIV.length !== IV_LENGTH ||
-            tokenCiphertext.length <= GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Encrypted GitHub token data has invalid lengths."
-            );
-        }
-
-        if (
-            typeof storage.createdAt !== "string" ||
-            !Number.isFinite(Date.parse(storage.createdAt))
-        ) {
-
-            throw new Error(
-                "Encrypted credential creation timestamp is invalid."
-            );
-        }
-
-        return true;
-    }
-
-
-    /* =====================================================
-       13. DECRYPT SAVED PASSWORD
-    ===================================================== */
-
-    async function decryptSavedPassword(
-        encryptedPassword,
-        deviceKey
-    ) {
-
-        const decrypted = await crypto.subtle.decrypt(
-
-            {
-                name: "AES-GCM",
-
-                iv: decodeBase64(
-                    encryptedPassword.iv
-                ),
-
-                tagLength: GCM_TAG_LENGTH * 8
-            },
-
-            deviceKey,
-
-            decodeBase64(
-                encryptedPassword.ciphertext
-            )
-        );
-
-        const password =
-            new TextDecoder().decode(decrypted);
-
-        if (!password || !password.trim()) {
-
-            throw new Error(
-                "Automatically recovered encryption password is empty."
-            );
-        }
-
-        return password;
-    }
-
-
-    /* =====================================================
-       14. DERIVE PASSWORD DECRYPTION KEY
-    ===================================================== */
-
-    async function derivePasswordKey(
-        password,
-        salt
-    ) {
-
-        const material =
-            await crypto.subtle.importKey(
-
-                "raw",
-
-                new TextEncoder().encode(password),
-
-                "PBKDF2",
-
-                false,
-
-                ["deriveKey"]
-            );
-
-        return crypto.subtle.deriveKey(
-
-            {
-                name: "PBKDF2",
-
-                salt: salt,
-
-                iterations: ENCRYPTION_ITERATIONS,
-
-                hash: "SHA-256"
-            },
-
-            material,
-
-            {
-                name: "AES-GCM",
-
-                length: 256
-            },
-
-            false,
-
-            ["decrypt"]
-        );
-    }
-
-
-    /* =====================================================
-       15. DECRYPT AES-256 KEY
-    ===================================================== */
-
-    async function decryptAESKey(
-        encryptedKey,
-        password
-    ) {
-
-        const salt = decodeBase64(
-            encryptedKey.salt
-        );
-
-        const passwordKey =
-            await derivePasswordKey(
-                password,
-                salt
-            );
-
-        const decrypted =
-            await crypto.subtle.decrypt(
-
-                {
-                    name: "AES-GCM",
-
-                    iv: decodeBase64(
-                        encryptedKey.iv
-                    ),
-
-                    tagLength: GCM_TAG_LENGTH * 8
-                },
-
-                passwordKey,
-
-                decodeBase64(
-                    encryptedKey.ciphertext
-                )
-            );
-
-        const keyBytes =
-            new Uint8Array(decrypted);
-
-        if (keyBytes.length !== AES_KEY_LENGTH) {
-
-            throw new Error(
-                "Decrypted AES key does not contain exactly 256 bits."
-            );
-        }
-
-        return keyBytes;
-    }
-
-
-    /* =====================================================
-       16. DECRYPT GITHUB TOKEN
-    ===================================================== */
-
-    async function decryptGitHubToken(
-        encryptedToken,
-        aesKeyBytes
-    ) {
-
-        const aesKey =
-            await crypto.subtle.importKey(
-
-                "raw",
-
-                aesKeyBytes,
-
-                {
-                    name: "AES-GCM"
-                },
-
-                false,
-
-                ["decrypt"]
-            );
-
-        const decrypted =
-            await crypto.subtle.decrypt(
-
-                {
-                    name: "AES-GCM",
-
-                    iv: decodeBase64(
-                        encryptedToken.iv
-                    ),
-
-                    tagLength: GCM_TAG_LENGTH * 8
-                },
-
-                aesKey,
-
-                decodeBase64(
-                    encryptedToken.ciphertext
-                )
-            );
-
-        const token =
-            new TextDecoder().decode(decrypted);
-
-        if (!token || !token.trim()) {
-
-            throw new Error(
-                "Decrypted GitHub token is empty."
-            );
-        }
-
-        return token;
-    }
-
-
-    /* =====================================================
-       17. AUTOMATIC GITHUB TOKEN RECOVERY
-
-       This replaces S.github.getToken().
-
-       The password, AES key, and token are decrypted
-       automatically. Nothing is requested from the user.
+       05. AUTOMATIC GITHUB TOKEN RETRIEVAL
+
+       Uses the supplied signup-token-retriever.js.
+
+       This function does NOT:
+       - Ask the user for a token.
+       - Ask the user for a password.
+       - Open an IndexedDB database itself.
+       - Decrypt credentials itself.
+       - Read another credential URL.
+
+       All credential retrieval and decryption is
+       delegated to requestGitHubToken().
     ===================================================== */
 
     async function getAutomaticGitHubToken() {
 
-        if (!window.crypto || !crypto.subtle) {
+        console.log(
+            "[PROJECT SAVE] REQUESTING AUTOMATIC GITHUB TOKEN"
+        );
+
+        if (
+            typeof requestGitHubToken !== "function"
+        ) {
 
             throw new Error(
-                "Web Crypto is unavailable. Run the website over HTTPS or localhost."
+                "signup-token-retriever.js did not provide requestGitHubToken()."
+            );
+        }
+
+        let token;
+
+        try {
+
+            token = await requestGitHubToken();
+
+        } catch (error) {
+
+            throw new Error(
+                "AUTOMATIC GITHUB TOKEN RETRIEVAL FAILED: " +
+                getErrorMessage(null, error)
+            );
+        }
+
+        if (
+            typeof token !== "string" ||
+            !token.trim()
+        ) {
+
+            throw new Error(
+                "Automatic GitHub token retrieval returned an empty or invalid token."
             );
         }
 
         console.log(
-            "[PROJECT SAVE] STEP 1: LOADING ENCRYPTED CREDENTIALS"
+            "[PROJECT SAVE] AUTOMATIC GITHUB TOKEN RETRIEVED"
         );
 
-        const storage =
-            await loadEncryptedStorage();
+        /* Never log or expose the plaintext token. */
 
-        console.log(
-            "[PROJECT SAVE] STEP 2: VALIDATING CREDENTIAL STRUCTURE"
-        );
-
-        validateEncryptedStorage(storage);
-
-        console.log(
-            "[PROJECT SAVE] STEP 3: RETRIEVING AUTOMATIC RECOVERY KEY"
-        );
-
-        const deviceKey =
-            await getDeviceKey();
-
-        console.log(
-            "[PROJECT SAVE] STEP 4: DECRYPTING SAVED PASSWORD"
-        );
-
-        const password =
-            await decryptSavedPassword(
-                storage.encryptedPassword,
-                deviceKey
-            );
-
-        console.log(
-            "[PROJECT SAVE] STEP 5: DECRYPTING AES-256 KEY"
-        );
-
-        const aesKeyBytes =
-            await decryptAESKey(
-                storage.encryptedKey,
-                password
-            );
-
-        console.log(
-            "[PROJECT SAVE] STEP 6: DECRYPTING GITHUB TOKEN"
-        );
-
-        const githubToken =
-            await decryptGitHubToken(
-                storage.encryptedToken,
-                aesKeyBytes
-            );
-
-        console.log(
-            "[PROJECT SAVE] AUTOMATIC CREDENTIAL DECRYPTION SUCCESSFUL"
-        );
-
-        /* DO NOT LOG OR STORE PLAINTEXT CREDENTIALS */
-
-        return githubToken;
+        return token.trim();
     }
 
 
     /* =====================================================
-       18. PROJECT TITLE
+       06. PROJECT TITLE
     ===================================================== */
 
     function titleOf(S, state, collected) {
 
         const p = collected.projectInformation || {};
+
         const f = p.formInformation || {};
+
         const fields = collected.formFields || {};
 
         const value =
@@ -900,7 +223,9 @@
         }
 
         return typeof S.safeName === "function"
+
             ? S.safeName(value || "Untitled Project")
+
             : String(value || "Untitled Project")
                 .trim()
                 .replace(/[<>:"/\\|?*]/g, "_");
@@ -908,7 +233,7 @@
 
 
     /* =====================================================
-       19. FALLBACK COLLECTION
+       07. FALLBACK COLLECTION
     ===================================================== */
 
     function fallbackCollection() {
@@ -924,9 +249,13 @@
             },
 
             videos: {
+
                 structure: {
+
                     allVideos: [],
+
                     mainVideo: [],
+
                     total: 0
                 }
             },
@@ -936,7 +265,9 @@
             },
 
             downloads: {
+
                 files: [],
+
                 links: []
             },
 
@@ -946,7 +277,7 @@
 
 
     /* =====================================================
-       20. COLLECT PROJECT INFORMATION
+       08. COLLECT PROJECT INFORMATION
     ===================================================== */
 
     function collectInformation(state) {
@@ -960,7 +291,10 @@
 
             try {
 
-                if (typeof collector.refresh === "function") {
+                if (
+                    typeof collector.refresh === "function"
+                ) {
+
                     collected = collector.refresh();
                 }
 
@@ -976,7 +310,10 @@
 
                 try {
 
-                    if (typeof collector.collect === "function") {
+                    if (
+                        typeof collector.collect === "function"
+                    ) {
+
                         collected = collector.collect();
                     }
 
@@ -990,7 +327,10 @@
             }
         }
 
-        if (!collected || typeof collected !== "object") {
+        if (
+            !collected ||
+            typeof collected !== "object"
+        ) {
 
             collected = fallbackCollection();
 
@@ -1004,7 +344,7 @@
 
 
     /* =====================================================
-       21. SECTION 03 IMAGE DATA
+       09. SECTION 03 IMAGE DATA
     ===================================================== */
 
     function collectSection03Images(collected, state) {
@@ -1012,7 +352,10 @@
         const section =
             window.ProjectImageSection;
 
-        if (!section || typeof section.getData !== "function") {
+        if (
+            !section ||
+            typeof section.getData !== "function"
+        ) {
 
             state.report.warnings.push(
                 "Section 03 image API was not available."
@@ -1028,14 +371,19 @@
         }
 
         if (!collected.images) {
-            collected.images = { files: [] };
+
+            collected.images = {
+                files: []
+            };
         }
 
         if (!Array.isArray(collected.images.files)) {
+
             collected.images.files = [];
         }
 
         const records = collected.images.files;
+
 
         /* COVER IMAGE */
 
@@ -1066,6 +414,7 @@
                 });
             }
         }
+
 
         /* ALL SCREENSHOTS */
 
@@ -1119,17 +468,21 @@
         console.log(
             "[PROJECT SAVE] SECTION 03 IMAGES",
             {
+
                 coverFound: Boolean(data.cover),
+
                 screenshotsFound:
                     (data.screenshots || []).length,
+
                 totalImageRecords: records.length
+
             }
         );
     }
 
 
     /* =====================================================
-       22. COLLECT FILE CATEGORY
+       10. COLLECT FILE CATEGORY
     ===================================================== */
 
     function collectFiles(
@@ -1172,7 +525,9 @@
 
             state.report.warnings.push(message);
 
-            if (typeof S.report.fail === "function") {
+            if (
+                typeof S.report.fail === "function"
+            ) {
 
                 S.report.fail(
                     state.report,
@@ -1188,7 +543,7 @@
 
 
     /* =====================================================
-       23. UPLOAD FILE CATEGORY
+       11. UPLOAD FILE CATEGORY
     ===================================================== */
 
     async function uploadFiles(
@@ -1224,7 +579,9 @@
 
             state.report.warnings.push(message);
 
-            if (typeof S.report.fail === "function") {
+            if (
+                typeof S.report.fail === "function"
+            ) {
 
                 S.report.fail(
                     state.report,
@@ -1240,7 +597,7 @@
 
 
     /* =====================================================
-       24. BUILD PROJECT JSON AUTOMATICALLY
+       12. BUILD PROJECT JSON AUTOMATICALLY
     ===================================================== */
 
     function buildProjectJSON(
@@ -1310,7 +667,7 @@
 
 
     /* =====================================================
-       25. UPLOAD GENERATED PROJECT JSON
+       13. UPLOAD GENERATED PROJECT JSON
     ===================================================== */
 
     async function uploadProjectJSON(
@@ -1324,6 +681,13 @@
 
             throw new Error(
                 "PROJECT JSON DOES NOT EXIST. UPLOAD CANCELLED."
+            );
+        }
+
+        if (!state.report.projectJSON) {
+
+            throw new Error(
+                "PROJECT SAVE REPORT IS MISSING ITS projectJSON STATUS OBJECT."
             );
         }
 
@@ -1357,7 +721,7 @@
 
 
     /* =====================================================
-       26. MAIN SAVE FUNCTION
+       14. MAIN SAVE FUNCTION
     ===================================================== */
 
     async function saveProject() {
@@ -1383,8 +747,11 @@
                 );
 
                 return {
+
                     success: false,
+
                     error: "A project save is already running."
+
                 };
             }
 
@@ -1394,6 +761,7 @@
 
             state.report = S.report.create();
 
+
             /* CHECK MODULES */
 
             checkModules(S);
@@ -1401,6 +769,7 @@
             console.log(
                 "[PROJECT SAVE] STARTING AUTOMATIC PROJECT SAVE"
             );
+
 
             /* STOP COLLECTOR TIMER */
 
@@ -1411,10 +780,12 @@
                 state.timer = null;
             }
 
+
             /* COLLECT ALL INFORMATION */
 
             collected =
                 collectInformation(state);
+
 
             /* COLLECT SECTION 03 IMAGES */
 
@@ -1428,6 +799,7 @@
             window.ProjectCollectedInformation =
                 collected;
 
+
             /* PROJECT TITLE */
 
             state.projectTitle =
@@ -1440,31 +812,32 @@
             state.report.project =
                 state.projectTitle;
 
-            /* =================================================
-               AUTOMATIC GITHUB CREDENTIAL DECRYPTION
 
-               No password prompt.
+            /* =================================================
+               AUTOMATIC GITHUB TOKEN RETRIEVAL
+
+               This is the only credential retrieval call.
+
+               The imported requestGitHubToken() function
+               reads and decrypts the token using your
+               signup-token-retriever.js implementation.
+
                No manual token entry.
-               No call to S.github.getToken().
+               No manual password entry.
+               No old IndexedDB recovery code here.
             ================================================= */
 
             console.log(
-                "[PROJECT SAVE] AUTOMATICALLY RECOVERING GITHUB TOKEN"
+                "[PROJECT SAVE] AUTOMATICALLY RETRIEVING GITHUB TOKEN"
             );
 
             const token =
                 await getAutomaticGitHubToken();
 
-            if (!token) {
-
-                throw new Error(
-                    "Automatic GitHub token recovery returned an empty token."
-                );
-            }
-
             console.log(
-                "[PROJECT SAVE] GITHUB TOKEN RECOVERED SUCCESSFULLY"
+                "[PROJECT SAVE] TOKEN READY FOR GITHUB UPLOADS"
             );
+
 
             /* COLLECT ALL IMAGES */
 
@@ -1476,6 +849,7 @@
                 collected
             );
 
+
             /* COLLECT ALL VIDEOS */
 
             const videoFiles = collectFiles(
@@ -1485,6 +859,7 @@
                 "Video",
                 collected
             );
+
 
             /* COLLECT ALL DOWNLOADS */
 
@@ -1496,14 +871,20 @@
                 collected
             );
 
+
             console.log(
                 "[PROJECT SAVE] COLLECTION COMPLETE",
                 {
+
                     images: imageFiles.length,
+
                     videos: videoFiles.length,
+
                     downloads: downloadFiles.length
+
                 }
             );
+
 
             /* UPLOAD ALL IMAGES */
 
@@ -1516,6 +897,7 @@
                     token
                 );
 
+
             /* UPLOAD ALL VIDEOS */
 
             const uploadedVideos =
@@ -1527,6 +909,7 @@
                     token
                 );
 
+
             /* UPLOAD ALL DOWNLOADS */
 
             const uploadedDownloads =
@@ -1537,6 +920,7 @@
                     "DOWNLOAD / ARCHIVE",
                     token
                 );
+
 
             /* BUILD MEDIA INFORMATION */
 
@@ -1556,6 +940,7 @@
 
             };
 
+
             /* GENERATE JSON AUTOMATICALLY */
 
             projectJSON =
@@ -1566,6 +951,7 @@
                     state
                 );
 
+
             /* UPLOAD GENERATED JSON AUTOMATICALLY */
 
             await uploadProjectJSON(
@@ -1575,9 +961,11 @@
                 state
             );
 
+
             /* FINISH REPORT */
 
             S.report.finish();
+
 
             /* FINAL RESULT */
 
@@ -1607,10 +995,12 @@
 
             };
 
+
             window.ProjectLastSave = result;
 
             window.ProjectLastSaveReport =
                 state.report;
+
 
             console.log(
                 "[PROJECT SAVE] AUTOMATIC SAVE FINISHED",
@@ -1635,7 +1025,10 @@
                     getErrorMessage(S, error)
                 );
 
-                if (!state.report.projectJSON.saved) {
+                if (
+                    state.report.projectJSON &&
+                    !state.report.projectJSON.saved
+                ) {
 
                     state.report.projectJSON.error =
                         getErrorMessage(S, error);
@@ -1682,6 +1075,7 @@
         } finally {
 
             if (state) {
+
                 state.saving = false;
             }
         }
@@ -1689,7 +1083,7 @@
 
 
     /* =====================================================
-       27. PUBLIC API
+       15. PUBLIC API
     ===================================================== */
 
     window.ProjectSave = Object.freeze({
@@ -1697,7 +1091,9 @@
         saveProject,
 
         collectInformation: () => {
-            return window.ProjectInformationCollector?.refresh?.();
+
+            return window.ProjectInformationCollector
+                ?.refresh?.();
         },
 
         buildProjectJSON: (...args) => {
@@ -1729,6 +1125,7 @@
         },
 
         isSaving: () => {
+
             return Boolean(
                 window.ProjectSystem?.state?.saving
             );
@@ -1742,6 +1139,7 @@
         },
 
         getSaveReport: () => {
+
             return window.ProjectSystem?.state?.report || null;
         },
 
@@ -1756,18 +1154,19 @@
 
 
     /* =====================================================
-       28. BACKWARD COMPATIBILITY
+       16. BACKWARD COMPATIBILITY
     ===================================================== */
 
     window.saveProject = saveProject;
 
     if (window.ProjectSystem) {
+
         window.ProjectSystem.saveProject = saveProject;
     }
 
 
     /* =====================================================
-       29. READY
+       17. READY
     ===================================================== */
 
     console.log(
@@ -1775,7 +1174,11 @@
     );
 
     console.log(
-        "[PROJECT SAVE CONTROLLER] AUTOMATIC CREDENTIAL DECRYPTION READY"
+        "[PROJECT SAVE CONTROLLER] EXTERNAL TOKEN RETRIEVER CONNECTED"
+    );
+
+    console.log(
+        "[PROJECT SAVE CONTROLLER] AUTOMATIC TOKEN RETRIEVAL READY"
     );
 
     console.log(

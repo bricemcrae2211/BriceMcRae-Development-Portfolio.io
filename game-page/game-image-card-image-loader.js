@@ -1,335 +1,143 @@
 
 "use strict";
 
-document.addEventListener("DOMContentLoaded", () => {
+/* =========================================================
+   GAME SCREENSHOT IMAGE LOADER
+
+   RESPONSIBILITY:
+   01. Wait for screenshot cards to exist.
+   02. Read the image path from each generated slot.
+   03. Build the GitHub RAW image URL.
+   04. Load the image into .screenshot-image.
+   05. Report image loading errors.
+
+   DOES NOT:
+   - Create slots.
+   - Create cards.
+   - Load card HTML.
+   - Load descriptions.
+   - Change gallery layout.
+========================================================= */
+
+(function () {
 
     /* =====================================================
-       SETTINGS
+       01. SETTINGS
     ===================================================== */
 
-    const INFORMATION_FIELDS = {
+    const SETTINGS = {
 
-        /* =============================================
-           GAME INFORMATION
-        ============================================= */
+        SLOT_SELECTOR:
+            '.project-image-slot[data-image-slot="true"]',
 
-        sidebarDeveloper: [
-            "developer",
-            "developers",
-            "developerName",
-            "studio",
-            "studioName",
-            "company",
-            "companyName",
-            "createdBy"
-        ],
+        CARD_SELECTOR:
+            ".screenshot-card",
 
-        sidebarEngine: [
-            "engine",
-            "gameEngine",
-            "engineName",
-            "developmentEngine"
-        ],
+        IMAGE_SELECTOR:
+            ".screenshot-image",
 
-        sidebarLanguage: [
-            "languages",
-            "language",
-            "programmingLanguage",
-            "programmingLanguages",
-            "codingLanguage",
-            "developmentLanguage"
-        ],
+        CONTAINER_SELECTOR:
+            ".screenshot-image-container",
 
-        sidebarPlatform: [
-            "platforms",
-            "platform",
-            "targetPlatform",
-            "targetPlatforms",
-            "supportedPlatforms"
-        ],
+        OWNER:
+            "bricemcrae2211",
 
-        sidebarReleaseDate: [
-            "completionDate",
-            "releaseDate",
-            "release",
-            "launchDate",
-            "publishedDate",
-            "expectedReleaseDate"
-        ],
+        REPOSITORY:
+            "BriceMcRae-Development-Portfolio.io",
 
-        sidebarStatus: [
-            "projectStatus",
-            "status",
-            "developmentStatus",
-            "releaseStatus"
-        ],
-
-        sidebarGenre: [
-            "gameGenre",
-            "genre",
-            "genres",
-            "gameGenres"
-        ],
-
-        sidebarGameMode: [
-            "gameMode",
-            "gameModes",
-            "mode"
-        ],
-
-        sidebarPerspective: [
-            "gamePerspective",
-            "perspective",
-            "cameraPerspective",
-            "viewPerspective"
-        ],
-
-        sidebarAgeRating: [
-            "ageRating",
-            "gameRating",
-            "rating",
-            "contentRating"
-        ],
-
-
-        /* =============================================
-           DEVELOPMENT DETAILS
-        ============================================= */
-
-        sidebarProjectType: [
-            "projectType",
-            "type",
-            "developmentType"
-        ],
-
-        sidebarDevelopmentRole: [
-            "role",
-            "developerRole",
-            "developmentRole",
-            "teamRole",
-            "position"
-        ],
-
-        sidebarTeamSize: [
-            "teamSize",
-            "numberOfDevelopers",
-            "teamMembers",
-            "developmentTeamSize"
-        ],
-
-        sidebarBuild: [
-            "build",
-            "buildVersion",
-            "version",
-            "gameBuild",
-            "currentBuild"
-        ],
-
-        sidebarLastUpdated: [
-            "lastUpdated",
-            "updatedAt",
-            "lastModified",
-            "modifiedDate",
-            "lastUpdate",
-            "dateUpdated"
-        ]
+        BRANCH:
+            "main"
 
     };
 
+    let loading = false;
+    let scheduled = false;
+
+    const loadedImages = new WeakMap();
 
     /* =====================================================
-       NORMALIZE FIELD NAMES
+       02. GET PROJECT INFORMATION
     ===================================================== */
 
-    function normalizeKey(value) {
-
-        return String(value)
-            .toLowerCase()
-            .replace(/[^a-z0-9]/g, "");
-
-    }
-
-
-    /* =====================================================
-       FORMAT VALUES
-    ===================================================== */
-
-    function formatValue(value) {
+    function getProjectInformation() {
 
         if (
-            value === undefined ||
-            value === null ||
-            value === ""
+            window.ProjectInformationLoader &&
+            typeof window.ProjectInformationLoader.get === "function"
         ) {
-            return null;
+
+            const information =
+                window.ProjectInformationLoader.get();
+
+            if (information) return information;
         }
 
-        if (Array.isArray(value)) {
-
-            const values = value
-                .map(formatValue)
-                .filter(Boolean);
-
-            return values.length
-                ? values.join(", ")
-                : null;
-
+        if (window.SelectedProjectInformation) {
+            return window.SelectedProjectInformation;
         }
 
-        if (typeof value === "object") {
+        if (window.selectedProjectInformation) {
+            return window.selectedProjectInformation;
+        }
 
-            const possibleValues = [
-                "name",
-                "title",
-                "label",
-                "value",
-                "version",
-                "platform",
-                "language",
-                "rating"
-            ];
+        if (window.projectInformation) {
+            return window.projectInformation;
+        }
 
-            for (const key of possibleValues) {
+        try {
 
-                if (
-                    value[key] !== undefined &&
-                    value[key] !== null &&
-                    value[key] !== ""
-                ) {
+            const stored = localStorage.getItem(
+                "selectedProjectInformation"
+            );
 
-                    return formatValue(value[key]);
-
-                }
-
+            if (stored) {
+                return JSON.parse(stored);
             }
 
-            return null;
+        } catch (error) {
 
+            console.error(
+                "[Screenshot Loader] Could not read project information:",
+                error
+            );
         }
 
-        return String(value);
-
+        return null;
     }
 
-
     /* =====================================================
-       FIND INFORMATION INSIDE PROJECT JSON
+       03. GET ACTUAL PROJECT JSON
     ===================================================== */
 
-    function findProjectValue(project, possibleKeys) {
+    function getProject() {
 
-        if (
-            !project ||
-            typeof project !== "object"
-        ) {
-            return null;
-        }
+        const information = getProjectInformation();
 
-        const acceptedKeys =
-            possibleKeys.map(normalizeKey);
+        if (!information) return null;
 
-        function searchObject(object) {
+        let project =
+            information.projectJSON ||
+            information.project ||
+            information.completeSavedRecord?.project ||
+            information.completeSavedRecord?.projectJSON ||
+            information;
 
-            if (
-                !object ||
-                typeof object !== "object"
-            ) {
+        if (typeof project === "string") {
+
+            try {
+
+                project = JSON.parse(project);
+
+            } catch (error) {
+
+                console.error(
+                    "[Screenshot Loader] Invalid project JSON:",
+                    error
+                );
+
                 return null;
             }
-
-            if (Array.isArray(object)) {
-
-                for (const item of object) {
-
-                    const result =
-                        searchObject(item);
-
-                    if (result !== null) {
-                        return result;
-                    }
-
-                }
-
-                return null;
-
-            }
-
-
-            /* =====================================
-               CHECK CURRENT OBJECT
-            ===================================== */
-
-            for (const [key, value] of Object.entries(object)) {
-
-                if (
-                    acceptedKeys.includes(
-                        normalizeKey(key)
-                    )
-                ) {
-
-                    const formatted =
-                        formatValue(value);
-
-                    if (formatted !== null) {
-                        return formatted;
-                    }
-
-                }
-
-            }
-
-
-            /* =====================================
-               SEARCH NESTED OBJECTS
-            ===================================== */
-
-            for (const value of Object.values(object)) {
-
-                if (
-                    value &&
-                    typeof value === "object"
-                ) {
-
-                    const result =
-                        searchObject(value);
-
-                    if (result !== null) {
-                        return result;
-
-                    }
-
-                }
-
-            }
-
-            return null;
-
         }
-
-        return searchObject(project);
-
-    }
-
-
-    /* =====================================================
-       GET PROJECT JSON
-    ===================================================== */
-
-    function getProjectJSON() {
-
-        const information =
-            window.ProjectInformationLoader?.get() ||
-            window.SelectedProjectInformation;
-
-        if (
-            !information ||
-            information.success !== true
-        ) {
-            return null;
-        }
-
-        const project =
-            information.projectJSON;
 
         if (
             !project ||
@@ -339,101 +147,545 @@ document.addEventListener("DOMContentLoaded", () => {
             return null;
         }
 
-        return project;
+        if (
+            project.project &&
+            typeof project.project === "object" &&
+            !Array.isArray(project.project)
+        ) {
 
+            project = project.project;
+        }
+
+        return project;
     }
 
-
     /* =====================================================
-       DISPLAY ALL SIDEBAR INFORMATION
+       04. GET PROJECT JSON PATH
     ===================================================== */
 
-    function displayGameInformation() {
+    function getJSONPath(project) {
 
-        const project =
-            getProjectJSON();
+        const information = getProjectInformation();
 
-        if (!project) {
+        return (
+            information?.jsonPath ||
+            information?.projectInformation?.jsonPath ||
+            information?.completeSavedRecord?.jsonPath ||
+            project?.jsonPath ||
+            ""
+        );
+    }
 
-            console.warn(
-                "Game sidebar: Project JSON was not available."
+    /* =====================================================
+       05. GET PROJECT FOLDER
+
+       Example:
+
+       projects/project_123/project.json
+
+       Returns:
+
+       projects/project_123/
+    ===================================================== */
+
+    function getProjectFolder(project) {
+
+        let jsonPath = getJSONPath(project);
+
+        if (!jsonPath) {
+
+            throw new Error(
+                "Project JSON path is missing. " +
+                "Cannot determine the GitHub project folder."
+            );
+        }
+
+        jsonPath = String(jsonPath)
+            .replace(/\\/g, "/")
+            .split("?")[0]
+            .split("#")[0];
+
+        if (/^https?:\/\//i.test(jsonPath)) {
+
+            jsonPath = new URL(jsonPath).pathname;
+        }
+
+        jsonPath = jsonPath.replace(/^\/+/, "");
+
+        const lastSlash = jsonPath.lastIndexOf("/");
+
+        if (lastSlash < 0) {
+
+            throw new Error(
+                "Invalid project JSON path: " + jsonPath
+            );
+        }
+
+        const folder = jsonPath.substring(
+            0,
+            lastSlash + 1
+        );
+
+        return folder;
+    }
+
+    /* =====================================================
+       06. GET IMAGE PATH FROM SLOT
+    ===================================================== */
+
+    function getImagePath(slot) {
+
+        if (slot.dataset.imagePath) {
+
+            return slot.dataset.imagePath.trim();
+        }
+
+        const information =
+            slot._projectImageInformation;
+
+        if (information?.path) {
+
+            return information.path.trim();
+        }
+
+        const entry =
+            information?.originalEntry ||
+            slot._projectImageData;
+
+        if (typeof entry === "string") {
+
+            return entry.trim();
+        }
+
+        if (entry && typeof entry === "object") {
+
+            return (
+                entry.path ||
+                entry.imagePath ||
+                entry.image ||
+                entry.src ||
+                entry.url ||
+                ""
+            ).trim();
+        }
+
+        return "";
+    }
+
+    /* =====================================================
+       07. CLEAN IMAGE PATH
+    ===================================================== */
+
+    function cleanImagePath(imagePath, projectFolder) {
+
+        let cleanPath = String(imagePath)
+            .trim()
+            .replace(/\\/g, "/")
+            .replace(/^\/+/, "")
+            .replace(/^\.\/+/, "");
+
+        const cleanFolder = projectFolder
+            .replace(/\/+$/, "");
+
+        if (cleanPath.startsWith(cleanFolder + "/")) {
+
+            cleanPath = cleanPath.substring(
+                cleanFolder.length + 1
+            );
+        }
+
+        if (cleanPath.startsWith("projects/")) {
+
+            const parts = cleanPath.split("/");
+
+            const folderParts = cleanFolder.split("/");
+
+            if (parts[1] === folderParts[1]) {
+
+                cleanPath = parts.slice(2).join("/");
+            }
+        }
+
+        return cleanPath;
+    }
+
+    /* =====================================================
+       08. ENCODE GITHUB PATH
+    ===================================================== */
+
+    function encodeGitHubPath(path) {
+
+        return path
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/");
+    }
+
+    /* =====================================================
+       09. BUILD RAW IMAGE URL
+    ===================================================== */
+
+    function getRawImageURL(projectFolder, imagePath) {
+
+        if (!imagePath) return "";
+
+        /* Allow an already complete image URL. */
+
+        if (/^https?:\/\//i.test(imagePath)) {
+
+            return imagePath;
+        }
+
+        const cleanPath = cleanImagePath(
+            imagePath,
+            projectFolder
+        );
+
+        if (!cleanPath) return "";
+
+        const repositoryURL =
+            "https://raw.githubusercontent.com/" +
+            SETTINGS.OWNER +
+            "/" +
+            SETTINGS.REPOSITORY +
+            "/" +
+            SETTINGS.BRANCH +
+            "/";
+
+        return (
+            repositoryURL +
+            encodeGitHubPath(projectFolder + cleanPath)
+        );
+    }
+
+    /* =====================================================
+       10. LOAD IMAGE INTO CARD
+    ===================================================== */
+
+    function loadImage(card, imagePath, imageURL) {
+
+        const image = card.querySelector(
+            SETTINGS.IMAGE_SELECTOR
+        );
+
+        const container = card.querySelector(
+            SETTINGS.CONTAINER_SELECTOR
+        );
+
+        if (!image) {
+
+            console.error(
+                "[Screenshot Loader] Missing .screenshot-image:",
+                card
             );
 
             return false;
-
         }
 
-        let fieldsUpdated = 0;
+        if (!imageURL) return false;
 
-        for (
-            const [elementID, possibleKeys]
-            of Object.entries(INFORMATION_FIELDS)
+        /* Prevent loading the same image repeatedly. */
+
+        if (
+            loadedImages.get(image) === imageURL ||
+            image.dataset.loadedURL === imageURL
         ) {
+            return false;
+        }
 
-            const element =
-                document.getElementById(elementID);
+        loadedImages.set(image, imageURL);
 
-            if (!element) {
-                continue;
+        image.dataset.loadedURL = imageURL;
+        image.dataset.loadedPath = imagePath;
+
+        image.alt = imagePath;
+
+        if (container) {
+
+            container.classList.remove("image-error");
+        }
+
+        image.onload = function () {
+
+            if (container) {
+
+                container.classList.remove("image-error");
             }
 
-            const value =
-                findProjectValue(
-                    project,
-                    possibleKeys
+            image.dataset.imageLoaded = "true";
+
+            console.log(
+                "[Screenshot Loader] Image loaded:",
+                imagePath
+            );
+
+            document.dispatchEvent(
+                new CustomEvent("projectScreenshotImageLoaded", {
+
+                    detail: {
+                        image: image,
+                        path: imagePath,
+                        url: imageURL,
+                        card: card
+                    }
+
+                })
+            );
+        };
+
+        image.onerror = function () {
+
+            image.dataset.imageLoaded = "false";
+
+            if (container) {
+
+                container.classList.add("image-error");
+            }
+
+            console.error(
+                "[Screenshot Loader] Image failed:",
+                imageURL
+            );
+
+            document.dispatchEvent(
+                new CustomEvent("projectScreenshotImageError", {
+
+                    detail: {
+                        image: image,
+                        path: imagePath,
+                        url: imageURL,
+                        card: card
+                    }
+
+                })
+            );
+        };
+
+        image.src = imageURL;
+
+        return true;
+    }
+
+    /* =====================================================
+       11. LOAD ALL SCREENSHOT IMAGES
+    ===================================================== */
+
+    async function loadScreenshots() {
+
+        if (loading) return;
+
+        loading = true;
+
+        try {
+
+            const project = getProject();
+
+            if (!project) {
+
+                console.warn(
+                    "[Screenshot Loader] Waiting for project JSON."
                 );
 
-            element.textContent =
-                value || "NA";
+                return;
+            }
 
-            fieldsUpdated++;
+            const projectFolder =
+                getProjectFolder(project);
 
+            const slots = document.querySelectorAll(
+                SETTINGS.SLOT_SELECTOR
+            );
+
+            let loaded = 0;
+            let missing = 0;
+
+            slots.forEach(function (slot) {
+
+                const card = slot.querySelector(
+                    SETTINGS.CARD_SELECTOR
+                );
+
+                if (!card) return;
+
+                const imagePath = getImagePath(slot);
+
+                if (!imagePath) {
+
+                    missing++;
+
+                    console.warn(
+                        "[Screenshot Loader] No image path for slot:",
+                        slot.dataset.imageIndex
+                    );
+
+                    return;
+                }
+
+                const imageURL = getRawImageURL(
+                    projectFolder,
+                    imagePath
+                );
+
+                if (!imageURL) {
+
+                    missing++;
+
+                    return;
+                }
+
+                if (
+                    loadImage(
+                        card,
+                        imagePath,
+                        imageURL
+                    )
+                ) {
+
+                    loaded++;
+                }
+
+            });
+
+            console.log(
+                "[Screenshot Loader] Project:",
+                project.projectTitle || "Unknown"
+            );
+
+            console.log(
+                "[Screenshot Loader] Project folder:",
+                projectFolder
+            );
+
+            console.log(
+                "[Screenshot Loader] Total slots:",
+                slots.length
+            );
+
+            console.log(
+                "[Screenshot Loader] Images started:",
+                loaded
+            );
+
+            console.log(
+                "[Screenshot Loader] Missing paths:",
+                missing
+            );
+
+        } catch (error) {
+
+            console.error(
+                "[Screenshot Loader] Loading failed:",
+                error
+            );
+
+        } finally {
+
+            loading = false;
         }
+    }
 
+    /* =====================================================
+       12. SCHEDULE LOADING
+    ===================================================== */
 
-        /* =====================================
-           LOAD COMPLETE
-        ===================================== */
+    function scheduleLoad() {
 
-        console.log(
-            "Game sidebar information loaded successfully.",
-            {
-                fieldsUpdated: fieldsUpdated
+        if (scheduled) return;
+
+        scheduled = true;
+
+        requestAnimationFrame(function () {
+
+            scheduled = false;
+
+            loadScreenshots();
+
+        });
+    }
+
+    /* =====================================================
+       13. WATCH FOR CARDS
+    ===================================================== */
+
+    function startObserver() {
+
+        const observer = new MutationObserver(
+            function (mutations) {
+
+                for (const mutation of mutations) {
+
+                    for (const node of mutation.addedNodes) {
+
+                        if (node.nodeType !== 1) continue;
+
+                        if (
+                            node.matches(SETTINGS.SLOT_SELECTOR) ||
+                            node.matches(SETTINGS.CARD_SELECTOR) ||
+                            node.querySelector(SETTINGS.SLOT_SELECTOR) ||
+                            node.querySelector(SETTINGS.CARD_SELECTOR)
+                        ) {
+
+                            scheduleLoad();
+
+                            return;
+                        }
+                    }
+                }
             }
         );
 
-        return true;
+        observer.observe(document.body, {
 
+            childList: true,
+
+            subtree: true
+
+        });
     }
 
-
     /* =====================================================
-       INITIAL DISPLAY
+       14. PUBLIC API
     ===================================================== */
 
-    displayGameInformation();
+    window.GameImageScreenshotLoader = {
 
+        load: scheduleLoad,
+
+        getProject: getProject,
+
+        getProjectFolder: function () {
+
+            const project = getProject();
+
+            return project
+                ? getProjectFolder(project)
+                : null;
+        }
+
+    };
 
     /* =====================================================
-       SUPPORT DYNAMICALLY LOADED SIDEBAR HTML
+       15. START
     ===================================================== */
 
-    document.addEventListener(
-        "gameSidebarLoaded",
-        displayGameInformation
-    );
+    function start() {
 
+        startObserver();
 
-    /* =====================================================
-       PUBLIC DISPLAY ACCESS
-    ===================================================== */
+        scheduleLoad();
+    }
 
-    window.GameSidebarInformation = Object.freeze({
+    if (document.readyState === "loading") {
 
-        display: displayGameInformation,
+        document.addEventListener(
+            "DOMContentLoaded",
+            start,
+            { once: true }
+        );
 
-        refresh: displayGameInformation
+    } else {
 
-    });
+        start();
+    }
 
-});
+})();

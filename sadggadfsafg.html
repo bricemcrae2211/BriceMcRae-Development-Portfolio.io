@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Password Vault Viewer</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #111827;
+            color: #f9fafb;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+        }
+
+        h2 {
+            margin-top: 0;
+        }
+
+        .description,
+        .muted {
+            color: #9ca3af;
+        }
+
+        .panel {
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            background: #111827;
+            color: white;
+            border: 1px solid #4b5563;
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 12px 18px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #4b5563;
+            cursor: not-allowed;
+        }
+
+        a {
+            color: #60a5fa;
+            overflow-wrap: anywhere;
+        }
+
+        a:hover {
+            color: #93c5fd;
+        }
+
+        .json-link {
+            display: inline-block;
+            margin: 12px 0;
+            padding: 10px 14px;
+            background: #172554;
+            border: 1px solid #1d4ed8;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .status {
+            padding: 13px;
+            border-radius: 6px;
+            margin-top: 15px;
+            background: #374151;
+            overflow-wrap: anywhere;
+        }
+
+        .success {
+            color: #4ade80;
+        }
+
+        .error {
+            color: #f87171;
+        }
+
+        .account {
+            background: #111827;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            padding: 18px;
+            margin-top: 15px;
+        }
+
+        .account h3 {
+            margin-top: 0;
+            color: #60a5fa;
+        }
+
+        .field {
+            display: grid;
+            grid-template-columns: 130px minmax(0, 1fr);
+            gap: 10px;
+            margin: 12px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .field strong {
+            color: #9ca3af;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            background: #030712;
+            border: 1px solid #374151;
+            padding: 18px;
+            border-radius: 8px;
+            overflow-x: auto;
+            line-height: 1.5;
+        }
+
+        .configuration {
+            line-height: 1.9;
+            overflow-wrap: anywhere;
+        }
+
+        .configuration strong {
+            color: #9ca3af;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+
+            .field {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="container">
+
+        <h1>Password Vault Viewer</h1>
+
+        <p class="description">
+            Read, decrypt, and display account records directly
+            from your GitHub repository.
+        </p>
+
+        <!-- =========================================
+             01. GITHUB AUTHENTICATION
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>GitHub Authentication</h2>
+
+            <p class="muted">
+                Enter your GitHub access token. This is the only
+                input required. The same token authenticates
+                GitHub requests and derives the vault encryption key.
+            </p>
+
+            <label for="githubToken">
+                GitHub Access Token
+            </label>
+
+            <input
+                type="password"
+                id="githubToken"
+                placeholder="Enter GitHub access token"
+                autocomplete="off"
+                spellcheck="false"
+            >
+
+            <button id="loadButton">
+                Read and Decrypt Vault
+            </button>
+
+            <button id="reloadButton">
+                Reload Vault
+            </button>
+
+            <div id="status" class="status">
+                Loading vault configuration...
+            </div>
+
+        </section>
+
+        <!-- =========================================
+             02. REPOSITORY CONFIGURATION
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>Repository Configuration</h2>
+
+            <div class="configuration">
+
+                <div>
+                    <strong>Owner:</strong>
+                    bricemcrae2211
+                </div>
+
+                <div>
+                    <strong>Repository:</strong>
+                    BriceMcRae-Development-Portfolio.io
+                </div>
+
+                <div>
+                    <strong>Branch:</strong>
+                    main
+                </div>
+
+                <div>
+                    <strong>File:</strong>
+                    account/account.json
+                </div>
+
+                <div>
+                    <strong>API:</strong>
+                    <a
+                        id="apiLink"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Open GitHub API
+                    </a>
+                </div>
+
+                <div>
+                    <strong>Raw JSON:</strong>
+                    <a
+                        id="rawJsonLink"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Open Original JSON File
+                    </a>
+                </div>
+
+            </div>
+
+            <a
+                id="openJsonButton"
+                class="json-link"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                Open JSON File
+            </a>
+
+        </section>
+
+        <!-- =========================================
+             03. VAULT INFORMATION
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>Vault Information</h2>
+
+            <div id="vaultInformation" class="muted">
+                Waiting for vault...
+            </div>
+
+        </section>
+
+        <!-- =========================================
+             04. ACCOUNTS
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>Accounts</h2>
+
+            <div id="accountsContainer">
+                Waiting for vault...
+            </div>
+
+        </section>
+
+        <!-- =========================================
+             05. ORIGINAL JSON
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>Complete Original JSON</h2>
+
+            <p class="muted">
+                Original JSON downloaded from GitHub.
+                Encrypted passwords remain in v1$ format.
+            </p>
+
+            <pre id="originalJsonOutput">Waiting for JSON...</pre>
+
+        </section>
+
+        <!-- =========================================
+             06. DECRYPTED JSON
+        ========================================== -->
+
+        <section class="panel">
+
+            <h2>Complete Decrypted JSON</h2>
+
+            <p class="muted">
+                Complete JSON with decrypted account passwords.
+            </p>
+
+            <pre id="decryptedJsonOutput">Waiting for decryption...</pre>
+
+        </section>
+
+    </main>
+
+    <!-- =============================================
+         07. MAIN SCRIPT
+    ============================================== -->
+
+    <script type="module">
+
+        "use strict";
+
+        /* =============================================
+           01. GITHUB CONFIGURATION
+        ============================================== */
+
+        const OWNER = "bricemcrae2211";
+
+        const REPOSITORY =
+            "BriceMcRae-Development-Portfolio.io";
+
+        const BRANCH = "main";
+
+        const VAULT_PATH =
+            "account/account.json";
+
+        const GITHUB_API_BASE =
+            `https://api.github.com/repos/${OWNER}/${REPOSITORY}/contents`;
+
+        const GITHUB_API_URL =
+            `${GITHUB_API_BASE}/${VAULT_PATH}?ref=${BRANCH}`;
+
+        const RAW_GITHUB_URL =
+            `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${VAULT_PATH}`;
+
+        const GITHUB_API_VERSION = "2022-11-28";
+
+        /* =============================================
+           02. ENCRYPTION CONFIGURATION
+
+           Matches password-vault.js.
+        ============================================== */
+
+        const ENVELOPE_VERSION = "v1";
+
+        const KDF_ITERATIONS = 310000;
+
+        const SALT_LENGTH = 16;
+
+        const IV_LENGTH = 12;
+
+        const KEY_LENGTH = 256;
+
+        /* =============================================
+           03. PAGE ELEMENTS
+        ============================================== */
+
+        const githubTokenInput =
+            document.getElementById("githubToken");
+
+        const loadButton =
+            document.getElementById("loadButton");
+
+        const reloadButton =
+            document.getElementById("reloadButton");
+
+        const statusElement =
+            document.getElementById("status");
+
+        const vaultInformation =
+            document.getElementById("vaultInformation");
+
+        const accountsContainer =
+            document.getElementById("accountsContainer");
+
+        const originalJsonOutput =
+            document.getElementById("originalJsonOutput");
+
+        const decryptedJsonOutput =
+            document.getElementById("decryptedJsonOutput");
+
+        /* =============================================
+           04. STATE
+        ============================================== */
+
+        let originalVault = null;
+
+        let decryptedVault = null;
+
+        /* =============================================
+           05. SET JSON LINKS
+        ============================================== */
+
+        document.getElementById("apiLink").href =
+            GITHUB_API_URL;
+
+        document.getElementById("apiLink").textContent =
+            GITHUB_API_URL;
+
+        document.getElementById("rawJsonLink").href =
+            RAW_GITHUB_URL;
+
+        document.getElementById("rawJsonLink").textContent =
+            RAW_GITHUB_URL;
+
+        document.getElementById("openJsonButton").href =
+            RAW_GITHUB_URL;
+
+        /* =============================================
+           06. STATUS
+        ============================================== */
+
+        function setStatus(message, type = "") {
+
+            statusElement.textContent = message;
+
+            statusElement.className = "status";
+
+            if (type) {
+                statusElement.classList.add(type);
+            }
+
+        }
+
+        /* =============================================
+           07. TOKEN VALIDATION
+        ============================================== */
+
+        function validateToken(token) {
+
+            if (
+                typeof token !== "string" ||
+                !token.trim()
+            ) {
+
+                throw new Error(
+                    "Enter your GitHub access token."
+                );
+
+            }
+
+            return token;
+
+        }
+
+        /* =============================================
+           08. BASE64 DECODING
+        ============================================== */
+
+        function decodeBase64(value) {
+
+            const binary = atob(value);
+
+            return Uint8Array.from(
+                binary,
+                character => character.charCodeAt(0)
+            );
+
+        }
+
+        /* =============================================
+           09. ENCRYPTION KEY DERIVATION
+
+           Exact password-vault.js implementation.
+        ============================================== */
+
+        async function deriveEncryptionKey(
+            token,
+            salt
+        ) {
+
+            validateToken(token);
+
+            if (!globalThis.crypto?.subtle) {
+
+                throw new Error(
+                    "Web Crypto unavailable. Use HTTPS or localhost."
+                );
+
+            }
+
+            const material =
+                await crypto.subtle.importKey(
+                    "raw",
+                    new TextEncoder().encode(token),
+                    "PBKDF2",
+                    false,
+                    ["deriveKey"]
+                );
+
+            return crypto.subtle.deriveKey(
+                {
+                    name: "PBKDF2",
+                    salt,
+                    iterations: KDF_ITERATIONS,
+                    hash: "SHA-256"
+                },
+                material,
+                {
+                    name: "AES-GCM",
+                    length: KEY_LENGTH
+                },
+                false,
+                ["decrypt"]
+            );
+
+        }
+
+        /* =============================================
+           10. ENCRYPTED PASSWORD VALIDATION
+        ============================================== */
+
+        function isEncryptedPassword(value) {
+
+            if (typeof value !== "string") {
+                return false;
+            }
+
+            const parts = value.split("$");
+
+            if (
+                parts.length !== 4 ||
+                parts[0] !== ENVELOPE_VERSION
+            ) {
+
+                return false;
+
+            }
+
+            try {
+
+                return (
+                    decodeBase64(parts[1]).length === SALT_LENGTH &&
+                    decodeBase64(parts[2]).length === IV_LENGTH &&
+                    decodeBase64(parts[3]).length >= 16
+                );
+
+            } catch {
+
+                return false;
+
+            }
+
+        }
+
+        /* =============================================
+           11. DECRYPT PASSWORD
+
+           GitHub token is the only key input.
+        ============================================== */
+
+        async function decryptPassword(
+            encryptedPassword,
+            githubToken
+        ) {
+
+            validateToken(githubToken);
+
+            if (!isEncryptedPassword(encryptedPassword)) {
+
+                throw new Error(
+                    "Unsupported encrypted password format."
+                );
+
+            }
+
+            const parts =
+                encryptedPassword.split("$");
+
+            const salt = decodeBase64(parts[1]);
+
+            const iv = decodeBase64(parts[2]);
+
+            const ciphertext = decodeBase64(parts[3]);
+
+            const key = await deriveEncryptionKey(
+                githubToken,
+                salt
+            );
+
+            try {
+
+                const decrypted =
+                    await crypto.subtle.decrypt(
+                        {
+                            name: "AES-GCM",
+                            iv
+                        },
+                        key,
+                        ciphertext
+                    );
+
+                return new TextDecoder().decode(decrypted);
+
+            } catch {
+
+                throw new Error(
+                    "Decryption failed. Check the GitHub token used to encrypt this vault."
+                );
+
+            }
+
+        }
+
+        /* =============================================
+           12. GITHUB HEADERS
+        ============================================== */
+
+        function getHeaders(token) {
+
+            return {
+                "Accept": "application/vnd.github+json",
+                "Authorization": `Bearer ${token}`,
+                "X-GitHub-Api-Version": GITHUB_API_VERSION
+            };
+
+        }
+
+        /* =============================================
+           13. DECODE GITHUB JSON
+        ============================================== */
+
+        function decodeGitHubJSON(content) {
+
+            const binary = atob(
+                content.replace(/\s/g, "")
+            );
+
+            const bytes = Uint8Array.from(
+                binary,
+                character => character.charCodeAt(0)
+            );
+
+            return JSON.parse(
+                new TextDecoder("utf-8").decode(bytes)
+            );
+
+        }
+
+        /* =============================================
+           14. LOAD EXACT GITHUB JSON FILE
+        ============================================== */
+
+        async function loadVaultFromGitHub(token) {
+
+            const response = await fetch(
+                GITHUB_API_URL,
+                {
+                    method: "GET",
+                    headers: getHeaders(token),
+                    cache: "no-store"
+                }
+            );
+
+            if (!response.ok) {
+
+                throw new Error(
+                    `GitHub request failed: HTTP ${response.status}.`
+                );
+
+            }
+
+            const file = await response.json();
+
+            if (
+                file.type !== "file" ||
+                typeof file.content !== "string"
+            ) {
+
+                throw new Error(
+                    "GitHub did not return the expected JSON file."
+                );
+
+            }
+
+            const vault =
+                decodeGitHubJSON(file.content);
+
+            if (
+                !vault ||
+                typeof vault !== "object" ||
+                Array.isArray(vault) ||
+                !Array.isArray(vault.accounts)
+            ) {
+
+                throw new Error(
+                    'The JSON must contain an "accounts" array.'
+                );
+
+            }
+
+            return {
+                vault,
+                sha: file.sha,
+                path: file.path
+            };
+
+        }
+
+        /* =============================================
+           15. VALIDATE ACCOUNTS
+        ============================================== */
+
+        function validateAccounts(accounts) {
+
+            accounts.forEach((account, index) => {
+
+                if (
+                    !account ||
+                    typeof account !== "object" ||
+                    Array.isArray(account)
+                ) {
+
+                    throw new Error(
+                        `Account ${index + 1} is invalid.`
+                    );
+
+                }
+
+                for (const field of [
+                    "accountId",
+                    "username",
+                    "email",
+                    "password"
+                ]) {
+
+                    if (
+                        typeof account[field] !== "string"
+                    ) {
+
+                        throw new Error(
+                            `Account ${index + 1} is missing a valid ${field} field.`
+                        );
+
+                    }
+
+                }
+
+            });
+
+        }
+
+        /* =============================================
+           16. DECRYPT COMPLETE VAULT
+        ============================================== */
+
+        async function decryptVault(vault, token) {
+
+            const result = structuredClone(vault);
+
+            let decryptedCount = 0;
+
+            let unencryptedCount = 0;
+
+            for (const account of result.accounts) {
+
+                if (
+                    isEncryptedPassword(account.password)
+                ) {
+
+                    account.password =
+                        await decryptPassword(
+                            account.password,
+                            token
+                        );
+
+                    decryptedCount++;
+
+                } else {
+
+                    unencryptedCount++;
+
+                }
+
+            }
+
+            return {
+                vault: result,
+                decryptedCount,
+                unencryptedCount
+            };
+
+        }
+
+        /* =============================================
+           17. CREATE DISPLAY FIELD
+        ============================================== */
+
+        function createField(name, value) {
+
+            const field =
+                document.createElement("div");
+
+            field.className = "field";
+
+            const label =
+                document.createElement("strong");
+
+            label.textContent = name;
+
+            const content =
+                document.createElement("span");
+
+            content.textContent =
+                value == null
+                    ? "(null)"
+                    : typeof value === "object"
+                        ? JSON.stringify(value)
+                        : String(value);
+
+            field.append(label, content);
+
+            return field;
+
+        }
+
+        /* =============================================
+           18. DISPLAY ACCOUNTS
+        ============================================== */
+
+        function displayAccounts(accounts) {
+
+            accountsContainer.replaceChildren();
+
+            if (!accounts.length) {
+
+                accountsContainer.textContent =
+                    "The vault contains no accounts.";
+
+                return;
+
+            }
+
+            accounts.forEach((account, index) => {
+
+                const card =
+                    document.createElement("article");
+
+                card.className = "account";
+
+                const heading =
+                    document.createElement("h3");
+
+                heading.textContent =
+                    `Account ${index + 1}`;
+
+                card.appendChild(heading);
+
+                for (const [key, value] of Object.entries(account)) {
+
+                    card.appendChild(
+                        createField(key, value)
+                    );
+
+                }
+
+                accountsContainer.appendChild(card);
+
+            });
+
+        }
+
+        /* =============================================
+           19. DISPLAY VAULT INFORMATION
+        ============================================== */
+
+        function displayVaultInformation(vault, sha) {
+
+            vaultInformation.replaceChildren();
+
+            const details = [
+                ["Owner", OWNER],
+                ["Repository", REPOSITORY],
+                ["Branch", BRANCH],
+                ["File", VAULT_PATH],
+                ["Accounts", vault.accounts.length],
+                ["GitHub SHA", sha || "Unavailable"],
+                ["Encryption", "AES-256-GCM"],
+                ["Key derivation", "PBKDF2-SHA256"],
+                ["Iterations", KDF_ITERATIONS]
+            ];
+
+            for (const [name, value] of details) {
+
+                vaultInformation.appendChild(
+                    createField(name, value)
+                );
+
+            }
+
+        }
+
+        /* =============================================
+           20. AUTOMATIC LOAD PROCESS
+        ============================================== */
+
+        async function readAndDecryptVault() {
+
+            const token =
+                githubTokenInput.value.trim();
+
+            try {
+
+                validateToken(token);
+
+                loadButton.disabled = true;
+
+                reloadButton.disabled = true;
+
+                setStatus(
+                    "Connecting to GitHub..."
+                );
+
+                /*
+                 * READ JSON
+                 */
+
+                const file =
+                    await loadVaultFromGitHub(token);
+
+                originalVault = file.vault;
+
+                validateAccounts(
+                    originalVault.accounts
+                );
+
+                /*
+                 * DISPLAY ORIGINAL JSON
+                 */
+
+                originalJsonOutput.textContent =
+                    JSON.stringify(
+                        originalVault,
+                        null,
+                        4
+                    );
+
+                displayVaultInformation(
+                    originalVault,
+                    file.sha
+                );
+
+                /*
+                 * DECRYPT PASSWORDS
+                 */
+
+                setStatus(
+                    "JSON loaded. Decrypting passwords with GitHub token..."
+                );
+
+                const result =
+                    await decryptVault(
+                        originalVault,
+                        token
+                    );
+
+                decryptedVault = result.vault;
+
+                /*
+                 * DISPLAY DECRYPTED DATA
+                 */
+
+                displayAccounts(
+                    decryptedVault.accounts
+                );
+
+                decryptedJsonOutput.textContent =
+                    JSON.stringify(
+                        decryptedVault,
+                        null,
+                        4
+                    );
+
+                setStatus(
+                    `Successfully loaded vault. ` +
+                    `Accounts: ${decryptedVault.accounts.length}. ` +
+                    `Decrypted passwords: ${result.decryptedCount}. ` +
+                    `Unencrypted passwords: ${result.unencryptedCount}.`,
+                    "success"
+                );
+
+            } catch (error) {
+
+                decryptedVault = null;
+
+                setStatus(
+                    error.message,
+                    "error"
+                );
+
+                decryptedJsonOutput.textContent =
+                    "Decryption or loading failed.";
+
+            } finally {
+
+                loadButton.disabled = false;
+
+                reloadButton.disabled = false;
+
+            }
+
+        }
+
+        /* =============================================
+           21. BUTTON EVENTS
+        ============================================== */
+
+        loadButton.addEventListener(
+            "click",
+            readAndDecryptVault
+        );
+
+        reloadButton.addEventListener(
+            "click",
+            readAndDecryptVault
+        );
+
+        /* =============================================
+           22. AUTOMATIC INITIALIZATION
+        ============================================== */
+
+        async function initializeViewer() {
+
+            setStatus(
+                "JSON file link configured. Enter your GitHub token to load and decrypt the vault."
+            );
+
+            /*
+             * Automatically attempt loading if a token
+             * has already been entered by the browser.
+             *
+             * Otherwise wait for the one required input.
+             */
+
+            if (githubTokenInput.value.trim()) {
+
+                await readAndDecryptVault();
+
+            }
+
+        }
+
+        initializeViewer();
+
+    </script>
+
+</body>
+
+</html>

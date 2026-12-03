@@ -59,15 +59,13 @@ async function loadAccounts() {
     const requestURL =
         `${ACCOUNT_FILE_URL}?t=${Date.now()}`;
 
-    log("Loading account file:", requestURL);
+    log("Loading account file.");
 
     const response = await fetch(
         requestURL,
         {
             method: "GET",
-
             cache: "no-store",
-
             headers: {
                 "Accept": "application/json"
             }
@@ -148,17 +146,6 @@ function findAccount(accounts, enteredIdentifier) {
 
 /* =====================================================
    06. VERIFY ENCRYPTED ACCOUNT PASSWORD
-
-   This uses the same password-vault.js module
-   used during signup.
-
-   It:
-   1. Checks the encrypted password format.
-   2. Retrieves the GitHub token.
-   3. Decrypts the stored password.
-   4. Compares it with the entered password.
-
-   It does NOT calculate or compare password hashes.
 ===================================================== */
 
 async function verifyAccountPassword(
@@ -205,7 +192,7 @@ async function verifyAccountPassword(
 
     if (
         typeof githubToken !== "string" ||
-        githubToken.length === 0
+        !githubToken.trim()
     ) {
 
         throw new Error(
@@ -213,6 +200,10 @@ async function verifyAccountPassword(
         );
 
     }
+
+    log(
+        "GitHub token retrieved successfully."
+    );
 
 
     /* ---------------------------------------------
@@ -382,8 +373,7 @@ document.addEventListener(
                 emailInput.value.trim();
 
             /*
-             * IMPORTANT:
-             * Do not trim the password.
+             * Do not trim passwords.
              * Spaces can be legitimate password characters.
              */
 
@@ -521,11 +511,6 @@ document.addEventListener(
 
                 /* -----------------------------------------
                    CHECK SIGN-IN API
-
-                   The sign-in controller does not inspect
-                   or modify AccountStatus directly.
-
-                   SetSignIn handles that responsibility.
                 ----------------------------------------- */
 
                 if (

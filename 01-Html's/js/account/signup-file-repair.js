@@ -14,10 +14,6 @@ import {
 } from "./signup-config.js";
 
 import {
-    requestGitHubToken
-} from "./signup-token-retriever.js";
-
-import {
     validateFileConfiguration,
     validateAccountObject,
     validateAccountCollection
@@ -30,7 +26,7 @@ import {
 
 const REPAIR_CONFIG = Object.freeze({
 
-    debug: true,
+    debug: false,
 
     createMissingFiles: true,
 
@@ -66,30 +62,24 @@ function log(message, details = null) {
     }
 
     if (details !== null) {
-
         console.log(
             `[SIGNUP FILE REPAIR] ${message}`,
             details
         );
-
     } else {
-
         console.log(
             `[SIGNUP FILE REPAIR] ${message}`
         );
-
     }
 
 }
 
 
 /* =====================================================
-   04. GITHUB TOKEN
+   04. VALIDATE MANUALLY ENTERED TOKEN
 ===================================================== */
 
-async function getHeaders() {
-
-    const token = await requestGitHubToken();
+function validateGitHubToken(token) {
 
     if (
         typeof token !== "string" ||
@@ -97,10 +87,23 @@ async function getHeaders() {
     ) {
 
         throw new Error(
-            "GitHub access token is missing."
+            "Enter your GitHub access token before continuing."
         );
 
     }
+
+    return token.trim();
+
+}
+
+
+/* =====================================================
+   05. GITHUB HEADERS
+===================================================== */
+
+function getHeaders(githubToken) {
+
+    const token = validateGitHubToken(githubToken);
 
     return {
 
@@ -118,7 +121,7 @@ async function getHeaders() {
 
 
 /* =====================================================
-   05. GITHUB URL
+   06. GITHUB URL
 ===================================================== */
 
 function getURL(path, includeBranch = true) {
@@ -140,7 +143,7 @@ function getURL(path, includeBranch = true) {
 
 
 /* =====================================================
-   06. BASE64
+   07. BASE64
 ===================================================== */
 
 function encodeBase64(bytes) {
@@ -182,7 +185,11 @@ function decodeBase64(value) {
         binary.length
     );
 
-    for (let index = 0; index < binary.length; index++) {
+    for (
+        let index = 0;
+        index < binary.length;
+        index++
+    ) {
 
         bytes[index] = binary.charCodeAt(index);
 
@@ -194,7 +201,7 @@ function decodeBase64(value) {
 
 
 /* =====================================================
-   07. JSON ENCODING
+   08. JSON ENCODING
 ===================================================== */
 
 function encodeJSON(data) {
@@ -220,7 +227,7 @@ function decodeJSON(content) {
 
 
 /* =====================================================
-   08. READ ACCOUNT FILE
+   09. READ ACCOUNT FILE
 ===================================================== */
 
 async function readGitHubFile(path, headers) {
@@ -383,7 +390,7 @@ async function readGitHubFile(path, headers) {
 
 
 /* =====================================================
-   09. EXTRACT RAW ACCOUNTS
+   10. EXTRACT RAW ACCOUNTS
 ===================================================== */
 
 function extractRawAccounts(data) {
@@ -402,9 +409,7 @@ function extractRawAccounts(data) {
     }
 
     if (Array.isArray(data.accounts)) {
-
         return data.accounts;
-
     }
 
     if (
@@ -422,7 +427,7 @@ function extractRawAccounts(data) {
 
 
 /* =====================================================
-   10. RECOVER OBJECTS FROM DAMAGED JSON
+   11. RECOVER OBJECTS FROM DAMAGED JSON
 ===================================================== */
 
 function recoverJSONObjects(content) {
@@ -446,25 +451,17 @@ function recoverJSONObjects(content) {
         if (insideString) {
 
             if (escaped) {
-
                 escaped = false;
-
                 continue;
-
             }
 
             if (character === "\\") {
-
                 escaped = true;
-
                 continue;
-
             }
 
             if (character === '"') {
-
                 insideString = false;
-
             }
 
             continue;
@@ -472,19 +469,13 @@ function recoverJSONObjects(content) {
         }
 
         if (character === '"') {
-
             insideString = true;
-
             continue;
-
         }
 
         if (character === "{") {
-
             stack.push(index);
-
             continue;
-
         }
 
         if (character === "}") {
@@ -515,9 +506,7 @@ function recoverJSONObjects(content) {
                 }
 
             } catch {
-
                 // Ignore unrecoverable fragments.
-
             }
 
         }
@@ -557,7 +546,7 @@ function recoverJSONObjects(content) {
 
 
 /* =====================================================
-   11. REPAIR ACCOUNT OBJECT
+   12. REPAIR ACCOUNT OBJECT
 ===================================================== */
 
 function repairAccountObject(original, path, index) {
@@ -663,7 +652,7 @@ function repairAccountObject(original, path, index) {
 
 
 /* =====================================================
-   12. REPAIR ACCOUNT COLLECTION
+   13. REPAIR ACCOUNT COLLECTION
 ===================================================== */
 
 function repairAccountCollection(file) {
@@ -694,9 +683,7 @@ function repairAccountCollection(file) {
         accounts.push(result.record);
 
         if (result.repaired) {
-
             needsRepair = true;
-
         }
 
     }
@@ -758,7 +745,7 @@ function repairAccountCollection(file) {
 
 
 /* =====================================================
-   13. VALIDATE UNIQUE ACCOUNTS
+   14. VALIDATE UNIQUE ACCOUNTS
 ===================================================== */
 
 function validateUniqueAccounts(accounts, path) {
@@ -769,7 +756,11 @@ function validateUniqueAccounts(accounts, path) {
 
     const emails = new Set();
 
-    for (let index = 0; index < accounts.length; index++) {
+    for (
+        let index = 0;
+        index < accounts.length;
+        index++
+    ) {
 
         const account = accounts[index];
 
@@ -782,7 +773,7 @@ function validateUniqueAccounts(accounts, path) {
         if (ids.has(id)) {
 
             throw new Error(
-                `${path}: Duplicate account ID: ${id}`
+                `${path}: Duplicate account ID.`
             );
 
         }
@@ -790,7 +781,7 @@ function validateUniqueAccounts(accounts, path) {
         if (usernames.has(username)) {
 
             throw new Error(
-                `${path}: Duplicate username: ${account.username}`
+                `${path}: Duplicate username.`
             );
 
         }
@@ -798,7 +789,7 @@ function validateUniqueAccounts(accounts, path) {
         if (emails.has(email)) {
 
             throw new Error(
-                `${path}: Duplicate email: ${account.email}`
+                `${path}: Duplicate email.`
             );
 
         }
@@ -815,7 +806,7 @@ function validateUniqueAccounts(accounts, path) {
 
 
 /* =====================================================
-   14. BACKUP ORIGINAL DAMAGED FILE
+   15. BACKUP ORIGINAL DAMAGED FILE
 ===================================================== */
 
 async function backupOriginalFile(file, headers) {
@@ -865,9 +856,7 @@ async function backupOriginalFile(file, headers) {
     if (!response.ok) {
 
         throw new Error(
-            `Could not preserve original ${file.path}: ` +
-            `HTTP ${response.status}. ` +
-            await response.text()
+            `Could not preserve original ${file.path}: HTTP ${response.status}.`
         );
 
     }
@@ -880,14 +869,12 @@ async function backupOriginalFile(file, headers) {
     ) {
 
         throw new Error(
-            `GitHub did not confirm backup: ${backupPath}`
+            "GitHub did not confirm the original file backup."
         );
 
     }
 
-    log(
-        `Original file preserved: ${backupPath}`
-    );
+    log("Original file backup confirmed.");
 
     return backupPath;
 
@@ -895,7 +882,7 @@ async function backupOriginalFile(file, headers) {
 
 
 /* =====================================================
-   15. WRITE REPAIRED ACCOUNT FILE
+   16. WRITE REPAIRED ACCOUNT FILE
 ===================================================== */
 
 async function writeRepairedFile(
@@ -938,9 +925,7 @@ async function writeRepairedFile(
     };
 
     if (sha) {
-
         body.sha = sha;
-
     }
 
     const response = await fetch(
@@ -955,8 +940,7 @@ async function writeRepairedFile(
     if (!response.ok) {
 
         throw new Error(
-            `Could not repair ${path}: HTTP ${response.status}. ` +
-            await response.text()
+            `Could not repair ${path}: HTTP ${response.status}.`
         );
 
     }
@@ -981,7 +965,7 @@ async function writeRepairedFile(
 
 
 /* =====================================================
-   16. VERIFY SAVED ACCOUNT FILE
+   17. VERIFY SAVED ACCOUNT FILE
 ===================================================== */
 
 async function verifySavedFile(
@@ -1018,8 +1002,7 @@ async function verifySavedFile(
     if (!validation.valid) {
 
         throw new Error(
-            `${path} failed read-back validation: ` +
-            validation.problems.join(" ")
+            `${path} failed read-back validation.`
         );
 
     }
@@ -1056,7 +1039,7 @@ async function verifySavedFile(
 
 
 /* =====================================================
-   17. REPAIR ACCOUNT FILE
+   18. REPAIR ACCOUNT FILE
 ===================================================== */
 
 async function repairOneFile(item, headers) {
@@ -1066,14 +1049,7 @@ async function repairOneFile(item, headers) {
         headers
     );
 
-    log(
-        `Checking ${item.label}.`,
-        {
-            exists: file.exists,
-            empty: file.empty,
-            validJSON: file.validJSON
-        }
-    );
+    log(`Checking ${item.label}.`);
 
     let accounts = [];
 
@@ -1093,45 +1069,9 @@ async function repairOneFile(item, headers) {
 
         needsWriting = repaired.needsRepair;
 
-        log(
-            `${item.label} JSON was parsed.`,
-            {
-                accountCount: accounts.length,
-                needsRepair: needsWriting
-            }
-        );
-
     } else {
 
         needsWriting = true;
-
-        if (!file.exists) {
-
-            log(
-                `${item.label} is missing. Creating an empty collection.`
-            );
-
-        } else if (file.empty) {
-
-            log(
-                `${item.label} is empty. Creating an empty collection.`
-            );
-
-        } else {
-
-            log(
-                `${item.label} contains malformed JSON. Recovering account records.`
-            );
-
-            if (REPAIR_CONFIG.repairInvalidJSON) {
-
-                accounts = recoverJSONObjects(
-                    file.content
-                );
-
-            }
-
-        }
 
         if (
             file.exists &&
@@ -1141,6 +1081,53 @@ async function repairOneFile(item, headers) {
             backupPath = await backupOriginalFile(
                 file,
                 headers
+            );
+
+        }
+
+        if (
+            !file.exists &&
+            !REPAIR_CONFIG.createMissingFiles
+        ) {
+
+            throw new Error(
+                `${item.path} does not exist.`
+            );
+
+        }
+
+        if (
+            file.empty &&
+            !REPAIR_CONFIG.repairEmptyFiles
+        ) {
+
+            throw new Error(
+                `${item.path} is empty.`
+            );
+
+        }
+
+        if (
+            !file.validJSON &&
+            file.exists &&
+            !file.empty &&
+            !REPAIR_CONFIG.repairInvalidJSON
+        ) {
+
+            throw new Error(
+                `${item.path} contains invalid JSON.`
+            );
+
+        }
+
+        if (
+            file.exists &&
+            !file.empty &&
+            !file.validJSON
+        ) {
+
+            accounts = recoverJSONObjects(
+                file.content
             );
 
         }
@@ -1161,35 +1148,15 @@ async function repairOneFile(item, headers) {
                     index
                 );
 
-                repairedAccounts.push(
-                    result.record
-                );
+                repairedAccounts.push(result.record);
 
-            } catch (error) {
-
-                log(
-                    `Account record ${index + 1} could not be recovered.`,
-                    error.message
-                );
-
+            } catch {
+                // Invalid recovered record is not written.
             }
 
         }
 
         accounts = repairedAccounts;
-
-    }
-
-    const validation = validateAccountCollection({
-        accounts
-    });
-
-    if (!validation.valid) {
-
-        throw new Error(
-            `${item.label} cannot be repaired: ` +
-            validation.problems.join(" ")
-        );
 
     }
 
@@ -1215,13 +1182,7 @@ async function repairOneFile(item, headers) {
         headers
     );
 
-    log(
-        `${item.label} passed read-back verification.`,
-        {
-            accountCount: verification.accountCount,
-            repaired: needsWriting
-        }
-    );
+    log(`${item.label} verification successful.`);
 
     return {
 
@@ -1243,20 +1204,16 @@ async function repairOneFile(item, headers) {
 
 
 /* =====================================================
-   18. REPAIR ACCOUNT FILES
+   19. REPAIR ACCOUNT FILES
 
-   Only ACCOUNT_PATH is accessed.
+   GitHub token is supplied by the caller.
 ===================================================== */
 
-export async function repairAccountFiles() {
+export async function repairAccountFiles(githubToken) {
 
     validateFileConfiguration();
 
-    const headers = await getHeaders();
-
-    log(
-        "Starting account JSON validation and repair."
-    );
+    const headers = getHeaders(githubToken);
 
     const result = await repairOneFile(
         {
@@ -1296,8 +1253,7 @@ export async function repairAccountFiles() {
         if (!validation.valid) {
 
             throw new Error(
-                "Final account verification failed: " +
-                validation.problems.join(" ")
+                "Final account verification failed."
             );
 
         }
@@ -1307,25 +1263,6 @@ export async function repairAccountFiles() {
             ACCOUNT_PATH
         );
 
-        log(
-            "Final account JSON verification successful."
-        );
-
-        return {
-
-            success: true,
-
-            validJSON: true,
-
-            accountCount: accounts.length,
-
-            files: [result],
-
-            message:
-                "Account JSON was successfully validated, repaired, and verified."
-
-        };
-
     }
 
     return {
@@ -1334,10 +1271,12 @@ export async function repairAccountFiles() {
 
         validJSON: true,
 
+        accountCount: result.accountCount,
+
         files: [result],
 
         message:
-            "Account JSON repair completed."
+            "Account JSON was successfully validated, repaired, and verified."
 
     };
 
@@ -1345,7 +1284,7 @@ export async function repairAccountFiles() {
 
 
 /* =====================================================
-   19. EXPORT REPAIR CONFIGURATION
+   20. EXPORT REPAIR CONFIGURATION
 ===================================================== */
 
 export {

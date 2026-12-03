@@ -1,0 +1,927 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>GitHub Credential Decryption</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #101318;
+            color: #f1f1f1;
+            font-family: Arial, sans-serif;
+        }
+
+        main {
+            max-width: 950px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        .description {
+            color: #aeb6c2;
+            margin-bottom: 25px;
+        }
+
+        .status {
+            padding: 15px;
+            margin-bottom: 20px;
+            background: #1b2028;
+            border: 1px solid #343c48;
+            border-radius: 7px;
+        }
+
+        .status.success {
+            color: #8ee6a1;
+            border-color: #36834b;
+        }
+
+        .status.error {
+            color: #ff8585;
+            border-color: #a33d3d;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: #1b2028;
+            border: 1px solid #343c48;
+            border-radius: 7px;
+        }
+
+        .section h2 {
+            margin-top: 0;
+            font-size: 18px;
+        }
+
+        pre {
+            padding: 15px;
+            background: #0c0f13;
+            color: #8ee6a1;
+            border: 1px solid #343c48;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .label {
+            color: #aeb6c2;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        footer {
+            margin-top: 30px;
+            color: #7f8997;
+            font-size: 12px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<main>
+
+    <h1>GitHub Credential Decryption</h1>
+
+    <p class="description">
+        Automatically retrieves and decrypts the saved
+        GitHub password, AES encryption key, and token.
+    </p>
+
+    <div id="status" class="status">
+        Starting automatic decryption...
+    </div>
+
+    <div id="results" class="hidden">
+
+        <section class="section">
+
+            <h2>01. Decrypted Password</h2>
+
+            <div class="label">
+                Automatically recovered encryption password
+            </div>
+
+            <pre id="passwordOutput"></pre>
+
+        </section>
+
+        <section class="section">
+
+            <h2>02. Decrypted AES-256 Key</h2>
+
+            <div class="label">
+                256-bit encryption key
+            </div>
+
+            <pre id="keyOutput"></pre>
+
+        </section>
+
+        <section class="section">
+
+            <h2>03. Decrypted GitHub Token</h2>
+
+            <div class="label">
+                GitHub Personal Access Token
+            </div>
+
+            <pre id="tokenOutput"></pre>
+
+        </section>
+
+        <section class="section">
+
+            <h2>04. Decryption Verification</h2>
+
+            <pre id="verificationOutput"></pre>
+
+        </section>
+
+    </div>
+
+    <footer>
+        GitHub encrypted credential storage
+    </footer>
+
+</main>
+
+<script>
+
+"use strict";
+
+/* =====================================================
+   01. GITHUB CONFIGURATION
+===================================================== */
+
+const OWNER = "bricemcrae2211";
+
+const REPOSITORY =
+    "BriceMcRae-Development-Portfolio.io";
+
+const BRANCH = "main";
+
+const FILE_PATH =
+    "4ENCdata/github-token.enc";
+
+const RAW_FILE_URL =
+    "https://raw.githubusercontent.com/" +
+    OWNER + "/" +
+    REPOSITORY + "/" +
+    BRANCH + "/" +
+    FILE_PATH;
+
+/* =====================================================
+   02. ENCRYPTION SETTINGS
+===================================================== */
+
+const ITERATIONS = 310000;
+
+const KEY_LENGTH = 32;
+const SALT_LENGTH = 16;
+const IV_LENGTH = 12;
+const GCM_TAG_LENGTH = 16;
+
+/* =====================================================
+   03. INDEXEDDB SETTINGS
+
+   Must exactly match the encryption controller.
+===================================================== */
+
+const DATABASE_NAME =
+    "GitHubEncryptionDatabase";
+
+const DATABASE_VERSION = 1;
+
+const OBJECT_STORE =
+    "encryptionKeys";
+
+const DEVICE_KEY_NAME =
+    "github-password-device-key";
+
+/* =====================================================
+   04. STATUS ELEMENTS
+===================================================== */
+
+const statusElement =
+    document.getElementById("status");
+
+const resultsElement =
+    document.getElementById("results");
+
+function setStatus(message, type = "") {
+
+    statusElement.textContent = message;
+
+    statusElement.className = "status " + type;
+}
+
+/* =====================================================
+   05. BASE64 DECODING
+===================================================== */
+
+function decodeBase64(value) {
+
+    if (
+        typeof value !== "string" ||
+        !value ||
+        value.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+    ) {
+
+        throw new Error("Invalid Base64 data.");
+    }
+
+    const binary = atob(value);
+
+    const bytes = new Uint8Array(binary.length);
+
+    for (let i = 0; i < binary.length; i++) {
+
+        bytes[i] = binary.charCodeAt(i);
+    }
+
+    return bytes;
+}
+
+/* =====================================================
+   06. BASE64 ENCODING
+===================================================== */
+
+function encodeBase64(bytes) {
+
+    let binary = "";
+
+    for (const byte of bytes) {
+
+        binary += String.fromCharCode(byte);
+    }
+
+    return btoa(binary);
+}
+
+/* =====================================================
+   07. OPEN INDEXEDDB
+===================================================== */
+
+function openDeviceDatabase() {
+
+    return new Promise((resolve, reject) => {
+
+        const request = indexedDB.open(
+            DATABASE_NAME,
+            DATABASE_VERSION
+        );
+
+        request.onupgradeneeded = function () {
+
+            const database = request.result;
+
+            if (
+                !database.objectStoreNames.contains(
+                    OBJECT_STORE
+                )
+            ) {
+
+                database.createObjectStore(
+                    OBJECT_STORE
+                );
+            }
+        };
+
+        request.onsuccess = function () {
+
+            resolve(request.result);
+        };
+
+        request.onerror = function () {
+
+            reject(request.error);
+        };
+    });
+}
+
+/* =====================================================
+   08. RETRIEVE AUTOMATIC RECOVERY KEY
+===================================================== */
+
+async function getDeviceKey() {
+
+    const database =
+        await openDeviceDatabase();
+
+    return new Promise((resolve, reject) => {
+
+        const transaction = database.transaction(
+            OBJECT_STORE,
+            "readonly"
+        );
+
+        const request = transaction
+            .objectStore(OBJECT_STORE)
+            .get(DEVICE_KEY_NAME);
+
+        request.onsuccess = function () {
+
+            const key = request.result || null;
+
+            database.close();
+
+            if (!key) {
+
+                reject(
+                    new Error(
+                        "Automatic recovery key not found. " +
+                        "Run the encryption controller first " +
+                        "in this browser and website origin."
+                    )
+                );
+
+                return;
+            }
+
+            resolve(key);
+        };
+
+        request.onerror = function () {
+
+            database.close();
+
+            reject(request.error);
+        };
+    });
+}
+
+/* =====================================================
+   09. LOAD GITHUB JSON
+===================================================== */
+
+async function loadEncryptedStorage() {
+
+    const response = await fetch(
+        RAW_FILE_URL,
+        {
+            method: "GET",
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "GitHub JSON could not be loaded. HTTP " +
+            response.status
+        );
+    }
+
+    const storage = await response.json();
+
+    if (
+        !storage ||
+        typeof storage !== "object" ||
+        Array.isArray(storage)
+    ) {
+
+        throw new Error(
+            "GitHub storage is not a valid JSON object."
+        );
+    }
+
+    return storage;
+}
+
+/* =====================================================
+   10. VALIDATE JSON STRUCTURE
+===================================================== */
+
+function validateStorage(storage) {
+
+    const requiredFields = [
+
+        "version",
+        "algorithm",
+        "kdf",
+        "iterations",
+        "encryptedPassword",
+        "encryptedKey",
+        "encryptedToken",
+        "createdAt"
+
+    ];
+
+    if (
+        Object.keys(storage).length !== requiredFields.length
+    ) {
+
+        throw new Error(
+            "Unexpected number of JSON root fields."
+        );
+    }
+
+    for (const field of requiredFields) {
+
+        if (
+            !Object.prototype.hasOwnProperty.call(
+                storage,
+                field
+            )
+        ) {
+
+            throw new Error(
+                "Missing JSON field: " + field
+            );
+        }
+    }
+
+    if (
+        storage.version !== 2 ||
+        storage.algorithm !== "AES-256-GCM" ||
+        storage.kdf !== "PBKDF2-SHA256" ||
+        storage.iterations !== ITERATIONS
+    ) {
+
+        throw new Error(
+            "Unsupported encryption format or version."
+        );
+    }
+
+    if (
+        !storage.encryptedPassword ||
+        storage.encryptedPassword.algorithm !== "AES-256-GCM"
+    ) {
+
+        throw new Error(
+            "Encrypted password structure is invalid."
+        );
+    }
+
+    if (
+        !storage.encryptedKey ||
+        storage.encryptedKey.algorithm !== "AES-256-GCM" ||
+        storage.encryptedKey.kdf !== "PBKDF2-SHA256" ||
+        storage.encryptedKey.iterations !== ITERATIONS
+    ) {
+
+        throw new Error(
+            "Encrypted AES key structure is invalid."
+        );
+    }
+
+    if (
+        !storage.encryptedToken ||
+        storage.encryptedToken.algorithm !== "AES-256-GCM"
+    ) {
+
+        throw new Error(
+            "Encrypted GitHub token structure is invalid."
+        );
+    }
+
+    const passwordIV =
+        decodeBase64(storage.encryptedPassword.iv);
+
+    const passwordCiphertext =
+        decodeBase64(storage.encryptedPassword.ciphertext);
+
+    const salt =
+        decodeBase64(storage.encryptedKey.salt);
+
+    const keyIV =
+        decodeBase64(storage.encryptedKey.iv);
+
+    const keyCiphertext =
+        decodeBase64(storage.encryptedKey.ciphertext);
+
+    const tokenIV =
+        decodeBase64(storage.encryptedToken.iv);
+
+    const tokenCiphertext =
+        decodeBase64(storage.encryptedToken.ciphertext);
+
+    if (
+        passwordIV.length !== IV_LENGTH ||
+        passwordCiphertext.length <= GCM_TAG_LENGTH
+    ) {
+
+        throw new Error(
+            "Encrypted password data has invalid lengths."
+        );
+    }
+
+    if (
+        salt.length !== SALT_LENGTH ||
+        keyIV.length !== IV_LENGTH ||
+        keyCiphertext.length !== KEY_LENGTH + GCM_TAG_LENGTH
+    ) {
+
+        throw new Error(
+            "Encrypted AES key data has invalid lengths."
+        );
+    }
+
+    if (
+        tokenIV.length !== IV_LENGTH ||
+        tokenCiphertext.length <= GCM_TAG_LENGTH
+    ) {
+
+        throw new Error(
+            "Encrypted token data has invalid lengths."
+        );
+    }
+
+    if (
+        typeof storage.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(storage.createdAt))
+    ) {
+
+        throw new Error(
+            "Invalid creation timestamp."
+        );
+    }
+
+    return true;
+}
+
+/* =====================================================
+   11. DECRYPT PASSWORD
+===================================================== */
+
+async function decryptPassword(
+    encryptedPassword,
+    deviceKey
+) {
+
+    const decrypted = await crypto.subtle.decrypt(
+
+        {
+            name: "AES-GCM",
+
+            iv: decodeBase64(
+                encryptedPassword.iv
+            )
+        },
+
+        deviceKey,
+
+        decodeBase64(
+            encryptedPassword.ciphertext
+        )
+    );
+
+    return new TextDecoder().decode(decrypted);
+}
+
+/* =====================================================
+   12. DERIVE PASSWORD KEY
+===================================================== */
+
+async function derivePasswordKey(
+    password,
+    salt
+) {
+
+    const material =
+        await crypto.subtle.importKey(
+
+            "raw",
+
+            new TextEncoder().encode(password),
+
+            "PBKDF2",
+
+            false,
+
+            ["deriveKey"]
+        );
+
+    return crypto.subtle.deriveKey(
+
+        {
+            name: "PBKDF2",
+
+            salt: salt,
+
+            iterations: ITERATIONS,
+
+            hash: "SHA-256"
+        },
+
+        material,
+
+        {
+            name: "AES-GCM",
+
+            length: 256
+        },
+
+        false,
+
+        ["decrypt"]
+    );
+}
+
+/* =====================================================
+   13. DECRYPT AES KEY
+===================================================== */
+
+async function decryptAESKey(
+    encryptedKey,
+    password
+) {
+
+    const salt = decodeBase64(
+        encryptedKey.salt
+    );
+
+    const passwordKey =
+        await derivePasswordKey(
+            password,
+            salt
+        );
+
+    const decrypted =
+        await crypto.subtle.decrypt(
+
+            {
+                name: "AES-GCM",
+
+                iv: decodeBase64(
+                    encryptedKey.iv
+                )
+            },
+
+            passwordKey,
+
+            decodeBase64(
+                encryptedKey.ciphertext
+            )
+        );
+
+    const keyBytes =
+        new Uint8Array(decrypted);
+
+    if (keyBytes.length !== KEY_LENGTH) {
+
+        throw new Error(
+            "Decrypted AES key has an incorrect length."
+        );
+    }
+
+    return keyBytes;
+}
+
+/* =====================================================
+   14. DECRYPT GITHUB TOKEN
+===================================================== */
+
+async function decryptGitHubToken(
+    encryptedToken,
+    aesKeyBytes
+) {
+
+    const aesKey =
+        await crypto.subtle.importKey(
+
+            "raw",
+
+            aesKeyBytes,
+
+            {
+                name: "AES-GCM"
+            },
+
+            false,
+
+            ["decrypt"]
+        );
+
+    const decrypted =
+        await crypto.subtle.decrypt(
+
+            {
+                name: "AES-GCM",
+
+                iv: decodeBase64(
+                    encryptedToken.iv
+                )
+            },
+
+            aesKey,
+
+            decodeBase64(
+                encryptedToken.ciphertext
+            )
+        );
+
+    return new TextDecoder().decode(
+        decrypted
+    );
+}
+
+/* =====================================================
+   15. DECRYPT ALL CREDENTIALS
+===================================================== */
+
+async function decryptAllCredentials(storage) {
+
+    validateStorage(storage);
+
+    /* GET AUTOMATIC RECOVERY KEY */
+
+    const deviceKey =
+        await getDeviceKey();
+
+    /* DECRYPT PASSWORD */
+
+    const password =
+        await decryptPassword(
+            storage.encryptedPassword,
+            deviceKey
+        );
+
+    if (!password) {
+
+        throw new Error(
+            "Recovered password is empty."
+        );
+    }
+
+    /* DECRYPT AES KEY */
+
+    const aesKey =
+        await decryptAESKey(
+            storage.encryptedKey,
+            password
+        );
+
+    /* DECRYPT GITHUB TOKEN */
+
+    const githubToken =
+        await decryptGitHubToken(
+            storage.encryptedToken,
+            aesKey
+        );
+
+    if (!githubToken) {
+
+        throw new Error(
+            "Recovered GitHub token is empty."
+        );
+    }
+
+    return {
+
+        password: password,
+
+        aesKey: encodeBase64(aesKey),
+
+        githubToken: githubToken
+    };
+}
+
+/* =====================================================
+   16. DISPLAY RESULTS
+===================================================== */
+
+function displayCredentials(credentials) {
+
+    document.getElementById(
+        "passwordOutput"
+    ).textContent = credentials.password;
+
+    document.getElementById(
+        "keyOutput"
+    ).textContent = credentials.aesKey;
+
+    document.getElementById(
+        "tokenOutput"
+    ).textContent = credentials.githubToken;
+
+    document.getElementById(
+        "verificationOutput"
+    ).textContent =
+
+        "Password: DECRYPTED\n" +
+
+        "AES-256 Key: DECRYPTED\n" +
+
+        "GitHub Token: DECRYPTED\n" +
+
+        "JSON Structure: VALID\n" +
+
+        "Encryption: AES-256-GCM\n" +
+
+        "Password Derivation: PBKDF2-SHA256\n" +
+
+        "PBKDF2 Iterations: " + ITERATIONS + "\n" +
+
+        "Storage Path: " + FILE_PATH;
+
+    resultsElement.classList.remove("hidden");
+
+    setStatus(
+        "SUCCESS: All three credentials were decrypted.",
+        "success"
+    );
+}
+
+/* =====================================================
+   17. AUTOMATIC STARTUP
+===================================================== */
+
+async function startDecryption() {
+
+    try {
+
+        setStatus(
+            "STEP 1: Loading GitHub encryption JSON..."
+        );
+
+        const storage =
+            await loadEncryptedStorage();
+
+        setStatus(
+            "STEP 2: Validating encrypted credentials..."
+        );
+
+        validateStorage(storage);
+
+        setStatus(
+            "STEP 3: Retrieving automatic recovery key..."
+        );
+
+        const credentials =
+            await decryptAllCredentials(storage);
+
+        setStatus(
+            "STEP 4: Decryption successful."
+        );
+
+        displayCredentials(credentials);
+
+        console.log(
+            "GitHub credentials successfully decrypted."
+        );
+
+    } catch (error) {
+
+        console.error(
+            "GitHub decryption error:",
+            error
+        );
+
+        resultsElement.classList.add("hidden");
+
+        setStatus(
+            "DECRYPTION FAILED: " + error.message,
+            "error"
+        );
+    }
+}
+
+/* =====================================================
+   18. RUN AUTOMATICALLY
+===================================================== */
+
+if (!window.crypto || !crypto.subtle) {
+
+    setStatus(
+        "Web Crypto is unavailable. Open this page over HTTPS or localhost.",
+        "error"
+    );
+
+} else {
+
+    startDecryption();
+}
+
+</script>
+
+</body>
+</html>

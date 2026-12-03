@@ -1,288 +1,223 @@
 
 "use strict";
 
-import {
-    TOKEN_RAW_URL,
-    TOKEN_ENVELOPE_VERSION,
-    TOKEN_ALGORITHM,
-    TOKEN_KDF,
-    TOKEN_KDF_ITERATIONS,
-    TOKEN_DATABASE_NAME,
-    TOKEN_DATABASE_VERSION,
-    TOKEN_DATABASE_STORE,
-    TOKEN_DATABASE_KEY
-} from "./signup-config.js";
+/* =====================================================
+   01. LOCAL FILE CONFIGURATION
+===================================================== */
+
+const FILE_URL = new URL(
+    "../../../ENCdata/github-token.enc",
+    import.meta.url
+);
+
+const FILE_PATH = "ENCdata/github-token.enc";
+
+const STORAGE_VERSION = 3;
+const STORAGE_ALGORITHM = "AES-256-GCM";
+
+const KEY_LENGTH = 32;
+const IV_LENGTH = 12;
+const GCM_TAG_LENGTH = 16;
+
 
 /* =====================================================
-   01. BASE64 DECODING
+   02. BASE64 DECODING
 ===================================================== */
 
 function decodeBase64(value) {
-    if (typeof value !== "string" || !value) {
-        throw new Error("Invalid encrypted data.");
+
+    if (
+        typeof value !== "string" ||
+        !value ||
+        value.length % 4 !== 0 ||
+        !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+    ) {
+        throw new Error(
+            "Encrypted token file contains invalid Base64 data."
+        );
     }
 
     const binary = atob(value);
 
-    return Uint8Array.from(
-        binary,
-        character => character.charCodeAt(0)
+    const bytes = new Uint8Array(binary.length);
+
+    for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+
+    return bytes;
+}
+
+
+/* =====================================================
+   03. VALIDATE ENCRYPTED STORAGE
+===================================================== */
+
+function validateStorage(storage) {
+
+    if (
+        !storage ||
+        typeof storage !== "object" ||
+        Array.isArray(storage)
+    ) {
+        throw new Error(
+            "Encrypted GitHub storage is not a valid object."
+        );
+    }
+
+    if (storage.version !== STORAGE_VERSION) {
+        throw new Error(
+            `Unsupported token storage version: ${storage.version}`
+        );
+    }
+
+    if (storage.algorithm !== STORAGE_ALGORITHM) {
+        throw new Error(
+            "Unsupported token encryption algorithm."
+        );
+    }
+
+    if (storage.filePath !== FILE_PATH) {
+        throw new Error(
+            "Encrypted token file path does not match configuration."
+        );
+    }
+
+    if (
+        !storage.recoveryKey ||
+        storage.recoveryKey.algorithm !== "AES-256" ||
+        storage.recoveryKey.encoding !== "base64"
+    ) {
+        throw new Error(
+            "Encrypted token recovery key is missing or invalid."
+        );
+    }
+
+    if (
+        !storage.encryptedToken ||
+        storage.encryptedToken.algorithm !== STORAGE_ALGORITHM
+    ) {
+        throw new Error(
+            "Encrypted GitHub token is missing or invalid."
+        );
+    }
+
+    const key = decodeBase64(
+        storage.recoveryKey.key
     );
-}
 
-/* =====================================================
-   02. FETCH ENCRYPTED TOKEN FILE
-===================================================== */
-
-async function loadEncryptedTokenFile() {
-    const response = await fetch(TOKEN_RAW_URL, {
-        method: "GET",
-        cache: "no-store"
-    });
-
-    if (!response.ok) {
-        throw new Error(
-            `GitHub token file retrieval failed: HTTP ${response.status}`
-        );
-    }
-
-    const data = await response.json();
-
-    if (
-        data.version !== TOKEN_ENVELOPE_VERSION ||
-        data.algorithm !== TOKEN_ALGORITHM ||
-        data.kdf !== TOKEN_KDF ||
-        data.iterations !== TOKEN_KDF_ITERATIONS
-    ) {
-        throw new Error(
-            "GitHub token file has an unsupported encryption format."
-        );
-    }
-
-    if (
-        !data.encryptedPassword ||
-        !data.encryptedKey ||
-        !data.encryptedToken
-    ) {
-        throw new Error(
-            "GitHub token file is missing required encrypted fields."
-        );
-    }
-
-    return data;
-}
-
-/* =====================================================
-   03. OPEN INDEXEDDB
-===================================================== */
-
-function openEncryptionDatabase() {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(
-            TOKEN_DATABASE_NAME,
-            TOKEN_DATABASE_VERSION
-        );
-
-        request.onsuccess = () => {
-            resolve(request.result);
-        };
-
-        request.onerror = () => {
-            reject(
-                new Error(
-                    "Could not open the GitHub encryption database."
-                )
-            );
-        };
-
-        request.onupgradeneeded = () => {
-            const database = request.result;
-
-            if (
-                !database.objectStoreNames.contains(
-                    TOKEN_DATABASE_STORE
-                )
-            ) {
-                database.createObjectStore(
-                    TOKEN_DATABASE_STORE
-                );
-            }
-        };
-    });
-}
-
-/* =====================================================
-   04. RETRIEVE DEVICE KEY
-===================================================== */
-
-async function retrieveDeviceKey() {
-    const database = await openEncryptionDatabase();
-
-    return new Promise((resolve, reject) => {
-        const transaction = database.transaction(
-            TOKEN_DATABASE_STORE,
-            "readonly"
-        );
-
-        const store = transaction.objectStore(
-            TOKEN_DATABASE_STORE
-        );
-
-        const request = store.get(TOKEN_DATABASE_KEY);
-
-        request.onsuccess = () => {
-            database.close();
-
-            if (!request.result) {
-                reject(
-                    new Error(
-                        "GitHub device encryption key was not found."
-                    )
-                );
-
-                return;
-            }
-
-            resolve(request.result);
-        };
-
-        request.onerror = () => {
-            database.close();
-
-            reject(
-                new Error(
-                    "Could not retrieve the GitHub device key."
-                )
-            );
-        };
-    });
-}
-
-/* =====================================================
-   05. AES-GCM DECRYPTION
-===================================================== */
-
-async function decryptAES(
-    encryptedData,
-    key
-) {
-    if (
-        !encryptedData ||
-        !encryptedData.iv ||
-        !encryptedData.ciphertext
-    ) {
-        throw new Error(
-            "Invalid encrypted data structure."
-        );
-    }
-
-    const iv = decodeBase64(encryptedData.iv);
+    const iv = decodeBase64(
+        storage.encryptedToken.iv
+    );
 
     const ciphertext = decodeBase64(
-        encryptedData.ciphertext
+        storage.encryptedToken.ciphertext
     );
 
-    const decrypted = await crypto.subtle.decrypt(
-        {
-            name: "AES-GCM",
-            iv
-        },
-        key,
-        ciphertext
-    );
-
-    return new Uint8Array(decrypted);
-}
-
-/* =====================================================
-   06. DECRYPT STORED DEVICE PASSWORD
-===================================================== */
-
-async function decryptStoredPassword(
-    encryptedPassword,
-    deviceKey
-) {
-    const decrypted = await decryptAES(
-        encryptedPassword,
-        deviceKey
-    );
-
-    return new TextDecoder().decode(decrypted);
-}
-
-/* =====================================================
-   07. DERIVE PASSWORD KEY
-===================================================== */
-
-async function derivePasswordKey(
-    password,
-    salt
-) {
-    const passwordBytes = new TextEncoder().encode(
-        password
-    );
-
-    const passwordMaterial =
-        await crypto.subtle.importKey(
-            "raw",
-            passwordBytes,
-            "PBKDF2",
-            false,
-            ["deriveKey"]
-        );
-
-    return crypto.subtle.deriveKey(
-        {
-            name: "PBKDF2",
-            salt,
-            iterations: TOKEN_KDF_ITERATIONS,
-            hash: "SHA-256"
-        },
-        passwordMaterial,
-        {
-            name: "AES-GCM",
-            length: 256
-        },
-        false,
-        ["decrypt"]
-    );
-}
-
-/* =====================================================
-   08. DECRYPT STORED AES KEY
-===================================================== */
-
-async function decryptStoredAESKey(
-    encryptedKey,
-    password
-) {
-    if (!encryptedKey.salt) {
+    if (key.length !== KEY_LENGTH) {
         throw new Error(
-            "Encrypted GitHub key is missing its salt."
+            "Recovery key must contain exactly 32 bytes."
         );
     }
 
-    const salt = decodeBase64(
-        encryptedKey.salt
-    );
+    if (iv.length !== IV_LENGTH) {
+        throw new Error(
+            "AES-GCM initialization vector must contain 12 bytes."
+        );
+    }
 
-    const derivedKey = await derivePasswordKey(
-        password,
-        salt
-    );
+    if (ciphertext.length <= GCM_TAG_LENGTH) {
+        throw new Error(
+            "Encrypted token data is incomplete."
+        );
+    }
 
-    return decryptAES(
-        encryptedKey,
-        derivedKey
-    );
+    return true;
 }
 
+
 /* =====================================================
-   09. IMPORT TOKEN AES KEY
+   04. READ LOCAL ENCRYPTED TOKEN FILE
 ===================================================== */
 
-async function importTokenKey(rawKey) {
-    return crypto.subtle.importKey(
+async function readEncryptedTokenFile() {
+
+    let response;
+
+    try {
+
+        response = await fetch(
+            FILE_URL,
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
+
+    } catch (error) {
+
+        throw new Error(
+            "Could not read the local encrypted token file. " +
+            "Check the file path and local server configuration. " +
+            error.message
+        );
+
+    }
+
+    if (!response.ok) {
+
+        throw new Error(
+            `Could not read ${FILE_PATH}. HTTP ${response.status}. ` +
+            "Check that the file exists at the configured location."
+        );
+
+    }
+
+    let storage;
+
+    try {
+
+        storage = await response.json();
+
+    } catch {
+
+        throw new Error(
+            "The local encrypted token file contains invalid JSON."
+        );
+
+    }
+
+    return storage;
+}
+
+
+/* =====================================================
+   05. DECRYPT GITHUB TOKEN
+===================================================== */
+
+async function decryptGitHubToken(storage) {
+
+    validateStorage(storage);
+
+    if (!globalThis.crypto?.subtle) {
+        throw new Error(
+            "Web Crypto is unavailable. Use HTTPS or localhost."
+        );
+    }
+
+    const rawKey = decodeBase64(
+        storage.recoveryKey.key
+    );
+
+    const iv = decodeBase64(
+        storage.encryptedToken.iv
+    );
+
+    const ciphertext = decodeBase64(
+        storage.encryptedToken.ciphertext
+    );
+
+    const encryptionKey = await crypto.subtle.importKey(
         "raw",
         rawKey,
         {
@@ -291,87 +226,100 @@ async function importTokenKey(rawKey) {
         false,
         ["decrypt"]
     );
-}
 
-/* =====================================================
-   10. DECRYPT GITHUB TOKEN
-===================================================== */
+    let decryptedBytes;
 
-async function decryptGitHubToken(
-    encryptedToken,
-    tokenKey
-) {
-    const decrypted = await decryptAES(
-        encryptedToken,
-        tokenKey
-    );
+    try {
 
-    const token = new TextDecoder().decode(
-        decrypted
-    ).trim();
+        decryptedBytes = await crypto.subtle.decrypt(
+            {
+                name: "AES-GCM",
+                iv,
+                tagLength: 128
+            },
+            encryptionKey,
+            ciphertext
+        );
 
-    if (!token) {
+    } catch {
+
         throw new Error(
-            "The decrypted GitHub token is empty."
+            "GitHub token decryption failed. " +
+            "The recovery key, IV, or encrypted data may be incorrect."
+        );
+
+    }
+
+    const token = new TextDecoder(
+        "utf-8",
+        { fatal: true }
+    ).decode(decryptedBytes);
+
+    if (!token.trim()) {
+        throw new Error(
+            "Decrypted GitHub token is empty."
         );
     }
 
-    return token;
+    return token.trim();
 }
 
+
 /* =====================================================
-   11. PUBLIC TOKEN RETRIEVER
+   06. REQUEST / RETRIEVE GITHUB TOKEN
 ===================================================== */
 
 let cachedGitHubToken = null;
 
 export async function requestGitHubToken() {
+
     if (cachedGitHubToken) {
         return cachedGitHubToken;
     }
 
-    if (!globalThis.crypto?.subtle) {
-        throw new Error(
-            "Web Crypto API is unavailable. Use HTTPS or localhost."
-        );
-    }
+    const storage = await readEncryptedTokenFile();
 
-    const encryptedFile =
-        await loadEncryptedTokenFile();
-
-    const deviceKey =
-        await retrieveDeviceKey();
-
-    const password =
-        await decryptStoredPassword(
-            encryptedFile.encryptedPassword,
-            deviceKey
-        );
-
-    const rawTokenKey =
-        await decryptStoredAESKey(
-            encryptedFile.encryptedKey,
-            password
-        );
-
-    const tokenKey =
-        await importTokenKey(rawTokenKey);
-
-    const token =
-        await decryptGitHubToken(
-            encryptedFile.encryptedToken,
-            tokenKey
-        );
+    const token = await decryptGitHubToken(storage);
 
     cachedGitHubToken = token;
 
     return token;
 }
 
+
 /* =====================================================
-   12. CLEAR TOKEN CACHE
+   07. CLEAR RETRIEVED TOKEN
 ===================================================== */
 
-export function clearGitHubTokenCache() {
+export function clearGitHubToken() {
+
     cachedGitHubToken = null;
+
+}
+
+
+/* =====================================================
+   08. TEST TOKEN RETRIEVAL
+===================================================== */
+
+export async function verifyTokenRetrieval() {
+
+    const token = await requestGitHubToken();
+
+    return {
+
+        success: true,
+
+        tokenRetrieved: true,
+
+        tokenLength: token.length,
+
+        storageFile: FILE_PATH,
+
+        encryption: STORAGE_ALGORITHM,
+
+        storageVersion: STORAGE_VERSION
+
+    };
+
 }

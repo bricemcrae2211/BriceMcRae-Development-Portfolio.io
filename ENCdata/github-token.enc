@@ -1,1 +1,16 @@
-
+{
+    "version": 3,
+    "algorithm": "AES-256-GCM",
+    "filePath": "ENCdata/github-token.enc",
+    "recoveryKey": {
+        "algorithm": "AES-256",
+        "encoding": "base64",
+        "key": "42anbD6ENNmCcNgKg8yW+xvqb+TfVUAVCorZxOPCLiU="
+    },
+    "encryptedToken": {
+        "algorithm": "AES-256-GCM",
+        "iv": "oUJGXoUHbLobE3eN",
+        "ciphertext": "UVGbk8CPImLLjn2oqE4tq/1AiudtHHvkaJ7rdUQG/Pvq/ZVh5nlsaxlvLZkQEJx2LPswgICeutfgtunqeShQlKTICg6YxViKePSPzp2U5MXA5hkTD57VcpuSarQJdBW7KnjzPnqcxHZKH8/7fg=="
+    },
+    "createdAt": "2026-12-03T08:57:00.541Z"
+}

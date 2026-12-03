@@ -268,7 +268,11 @@ import {
         async function retrieveAccountPassword() {
 
             if (passwordLoading) {
-                return;
+
+                throw new Error(
+                    "Password retrieval is already in progress."
+                );
+
             }
 
             const accountStatus =
@@ -305,6 +309,10 @@ import {
                 /* ---------------------------------
                    LOAD GITHUB ACCOUNT FILE
                 --------------------------------- */
+
+                console.log(
+                    "[MY ACCOUNT] Loading account file."
+                );
 
                 const response = await fetch(
                     `${ACCOUNT_FILE_URL}?t=${Date.now()}`,
@@ -408,12 +416,16 @@ import {
                    RETRIEVE GITHUB TOKEN
                 --------------------------------- */
 
+                console.log(
+                    "[MY ACCOUNT] Requesting GitHub token."
+                );
+
                 const githubToken =
                     await requestGitHubToken();
 
                 if (
                     typeof githubToken !== "string" ||
-                    githubToken.length === 0
+                    !githubToken.trim()
                 ) {
 
                     throw new Error(
@@ -421,6 +433,10 @@ import {
                     );
 
                 }
+
+                console.log(
+                    "[MY ACCOUNT] GitHub token retrieved successfully."
+                );
 
 
                 /* ---------------------------------

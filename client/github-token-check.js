@@ -1,1268 +1,717 @@
 
 "use strict";
 
-/* =====================================================
-   GITHUB ENCRYPTION CONTROLLER
-
-   RESPONSIBILITIES:
-   - Connect to the private Cloudflare Worker.
-   - Check GitHub repository connectivity.
-   - Check encrypted storage.
-   - Display detailed debugging alerts.
-   - Provide a COPY button on every alert.
-   - Request protected storage repair.
-   - Notify other website scripts.
-
-   SECURITY:
-   - Never contains the GitHub token.
-   - Never contains the encryption key.
-   - Never decrypts credentials.
-   - Never sends credentials directly to GitHub.
-===================================================== */
-
 (function () {
 
     /* =====================================================
        01. CONFIGURATION
     ===================================================== */
 
-    const WORKER_URL =
-        "https://github-encryption-worker.brice-mcrae1.workers.dev";
+    const OWNER = "bricemcrae2211";
+    const REPOSITORY = "BriceMcRae-Development-Portfolio.io";
+    const BRANCH = "main";
 
-    const STATUS_ENDPOINT =
-        WORKER_URL + "/status";
+    const DATA_FOLDER = "4ENfasfasCdata";
+    const FILE_NAME = "github-token.enc";
+    const FILE_PATH = DATA_FOLDER + "/" + FILE_NAME;
 
-    const REPAIR_ENDPOINT =
-        WORKER_URL + "/admin/repair";
+    const API =
+        "https://api.github.com/repos/" +
+        OWNER + "/" + REPOSITORY;
 
-    const REQUEST_TIMEOUT = 20000;
+    const FILE_API = API + "/contents/" + FILE_PATH;
 
-    const DEBUG_MESSAGES = true;
+    const KEY_LENGTH = 32;
+    const IV_LENGTH = 12;
+    const GCM_TAG_LENGTH = 16;
 
-    const SHOW_ALERTS = true;
+    const STORAGE_VERSION = 3;
+    const STORAGE_ALGORITHM = "AES-256-GCM";
 
-    const ALERT_ON_SUCCESS = false;
+    window.githubEncryptionReady = false;
 
-
-    /* =====================================================
-       02. CONTROLLER STATE
-    ===================================================== */
-
-    let encryptionReady = false;
-
-    let statusCheckRunning = false;
-
-    let alertOverlay = null;
-
-    let alertCopyText = "";
-
-    let currentStatus = {
-        success: false,
-        repositoryConnected: false,
-        fileExists: false,
-        storageValid: false,
-        reason: "not_checked",
-        format: null
-    };
-
+    let checkInProgress = false;
 
     /* =====================================================
-       03. DEBUG OUTPUT
+       02. GITHUB REQUEST
     ===================================================== */
 
-    function debug(message, data) {
+    function githubHeaders(token) {
 
-        if (!DEBUG_MESSAGES) {
-            return;
+        const headers = {
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28"
+        };
+
+        if (token) {
+            headers.Authorization = "Bearer " + token;
         }
 
-        console.log(
-            "[GitHub Encryption] " + message,
-            typeof data !== "undefined"
-                ? data
-                : ""
-        );
-
+        return headers;
     }
 
-
-    /* =====================================================
-       04. CREATE ALERT STYLES
-    ===================================================== */
-
-    function createAlertStyles() {
-
-        if (
-            document.getElementById(
-                "githubEncryptionAlertStyles"
-            )
-        ) {
-            return;
-        }
-
-        const style = document.createElement("style");
-
-        style.id = "githubEncryptionAlertStyles";
-
-        style.textContent = `
-
-            #githubEncryptionAlertOverlay {
-
-                position: fixed;
-                inset: 0;
-                z-index: 999999;
-
-                display: none;
-
-                align-items: center;
-                justify-content: center;
-
-                padding: 20px;
-
-                background: rgba(0, 0, 0, 0.75);
-
-                box-sizing: border-box;
-
-            }
-
-            #githubEncryptionAlertOverlay.open {
-
-                display: flex;
-
-            }
-
-            #githubEncryptionAlertBox {
-
-                width: 100%;
-                max-width: 550px;
-
-                max-height: 85vh;
-
-                overflow: hidden;
-
-                display: flex;
-                flex-direction: column;
-
-                background: #171b22;
-
-                color: #f1f1f1;
-
-                border: 1px solid #414957;
-
-                border-radius: 12px;
-
-                box-shadow:
-                    0 15px 60px rgba(0, 0, 0, 0.65);
-
-                font-family:
-                    Arial,
-                    Helvetica,
-                    sans-serif;
-
-            }
-
-            #githubEncryptionAlertHeader {
-
-                padding: 18px 22px;
-
-                border-bottom: 1px solid #343b46;
-
-            }
-
-            #githubEncryptionAlertTitle {
-
-                margin: 0;
-
-                font-size: 18px;
-
-                font-weight: 700;
-
-                line-height: 1.4;
-
-                color: #ffffff;
-
-                overflow-wrap: anywhere;
-
-            }
-
-            #githubEncryptionAlertContent {
-
-                padding: 20px 22px;
-
-                overflow-y: auto;
-
-                flex: 1;
-
-            }
-
-            #githubEncryptionAlertMessage {
-
-                margin: 0;
-
-                font-size: 14px;
-
-                line-height: 1.7;
-
-                color: #d0d5dd;
-
-                white-space: pre-wrap;
-
-                overflow-wrap: anywhere;
-
-                user-select: text;
-
-            }
-
-            #githubEncryptionAlertFooter {
-
-                display: flex;
-
-                align-items: center;
-
-                justify-content: space-between;
-
-                gap: 12px;
-
-                padding: 16px 22px;
-
-                border-top: 1px solid #343b46;
-
-                background: #12161c;
-
-            }
-
-            #githubEncryptionAlertCopyStatus {
-
-                font-size: 12px;
-
-                color: #aeb7c4;
-
-                flex: 1;
-
-            }
-
-            .github-encryption-alert-button {
-
-                border: none;
-
-                border-radius: 6px;
-
-                padding: 10px 17px;
-
-                font-size: 13px;
-
-                font-weight: 700;
-
-                cursor: pointer;
-
-                transition:
-                    background 0.2s,
-                    transform 0.15s;
-
-            }
-
-            .github-encryption-alert-button:hover {
-
-                transform: translateY(-1px);
-
-            }
-
-            #githubEncryptionAlertCopy {
-
-                background: #2878d0;
-
-                color: #ffffff;
-
-            }
-
-            #githubEncryptionAlertCopy:hover {
-
-                background: #358ce9;
-
-            }
-
-            #githubEncryptionAlertClose {
-
-                background: #353d49;
-
-                color: #ffffff;
-
-            }
-
-            #githubEncryptionAlertClose:hover {
-
-                background: #465160;
-
-            }
-
-            @media (max-width: 500px) {
-
-                #githubEncryptionAlertFooter {
-
-                    flex-wrap: wrap;
-
-                }
-
-                #githubEncryptionAlertCopyStatus {
-
-                    flex-basis: 100%;
-
-                    order: 3;
-
-                }
-
-                .github-encryption-alert-button {
-
-                    flex: 1;
-
-                }
-
-            }
-
-        `;
-
-        document.head.appendChild(style);
-
-    }
-
-
-    /* =====================================================
-       05. CREATE ALERT WINDOW
-    ===================================================== */
-
-    function createAlertWindow() {
-
-        if (alertOverlay) {
-            return;
-        }
-
-        createAlertStyles();
-
-        alertOverlay =
-            document.createElement("div");
-
-        alertOverlay.id =
-            "githubEncryptionAlertOverlay";
-
-        const alertBox =
-            document.createElement("div");
-
-        alertBox.id =
-            "githubEncryptionAlertBox";
-
-        alertBox.setAttribute(
-            "role",
-            "alertdialog"
-        );
-
-        alertBox.setAttribute(
-            "aria-modal",
-            "true"
-        );
-
-        alertBox.setAttribute(
-            "aria-labelledby",
-            "githubEncryptionAlertTitle"
-        );
-
-        alertBox.setAttribute(
-            "aria-describedby",
-            "githubEncryptionAlertMessage"
-        );
-
-
-        /* HEADER */
-
-        const header =
-            document.createElement("div");
-
-        header.id =
-            "githubEncryptionAlertHeader";
-
-        const title =
-            document.createElement("h2");
-
-        title.id =
-            "githubEncryptionAlertTitle";
-
-        header.appendChild(title);
-
-
-        /* CONTENT */
-
-        const content =
-            document.createElement("div");
-
-        content.id =
-            "githubEncryptionAlertContent";
-
-        const message =
-            document.createElement("p");
-
-        message.id =
-            "githubEncryptionAlertMessage";
-
-        content.appendChild(message);
-
-
-        /* FOOTER */
-
-        const footer =
-            document.createElement("div");
-
-        footer.id =
-            "githubEncryptionAlertFooter";
-
-        const copyStatus =
-            document.createElement("span");
-
-        copyStatus.id =
-            "githubEncryptionAlertCopyStatus";
-
-        copyStatus.textContent =
-            "You can copy this entire alert.";
-
-        const copyButton =
-            document.createElement("button");
-
-        copyButton.id =
-            "githubEncryptionAlertCopy";
-
-        copyButton.className =
-            "github-encryption-alert-button";
-
-        copyButton.type = "button";
-
-        copyButton.textContent =
-            "Copy";
-
-        const closeButton =
-            document.createElement("button");
-
-        closeButton.id =
-            "githubEncryptionAlertClose";
-
-        closeButton.className =
-            "github-encryption-alert-button";
-
-        closeButton.type = "button";
-
-        closeButton.textContent =
-            "Close";
-
-
-        /* ASSEMBLE */
-
-        footer.appendChild(copyStatus);
-
-        footer.appendChild(copyButton);
-
-        footer.appendChild(closeButton);
-
-        alertBox.appendChild(header);
-
-        alertBox.appendChild(content);
-
-        alertBox.appendChild(footer);
-
-        alertOverlay.appendChild(alertBox);
-
-        document.body.appendChild(alertOverlay);
-
-
-        /* BUTTON EVENTS */
-
-        copyButton.addEventListener(
-            "click",
-            copyCurrentAlert
-        );
-
-        closeButton.addEventListener(
-            "click",
-            closeAlert
-        );
-
-
-        /* ESCAPE KEY */
-
-        alertOverlay.addEventListener(
-            "keydown",
-            function (event) {
-
-                if (event.key === "Escape") {
-
-                    closeAlert();
-
-                }
-
-            }
-        );
-
-
-        /* BACKGROUND CLICK */
-
-        alertOverlay.addEventListener(
-            "click",
-            function (event) {
-
-                if (event.target === alertOverlay) {
-
-                    closeAlert();
-
-                }
-
-            }
-        );
-
-    }
-
-
-    /* =====================================================
-       06. COPY ALERT CONTENT
-    ===================================================== */
-
-    async function copyCurrentAlert() {
-
-        const copyStatus =
-            document.getElementById(
-                "githubEncryptionAlertCopyStatus"
-            );
-
-        try {
-
-            if (
-                navigator.clipboard &&
-                window.isSecureContext
-            ) {
-
-                await navigator.clipboard.writeText(
-                    alertCopyText
-                );
-
-            }
-            else {
-
-                const temporary =
-                    document.createElement("textarea");
-
-                temporary.value =
-                    alertCopyText;
-
-                temporary.setAttribute(
-                    "readonly",
-                    ""
-                );
-
-                temporary.style.position =
-                    "fixed";
-
-                temporary.style.left =
-                    "-9999px";
-
-                temporary.style.top =
-                    "0";
-
-                document.body.appendChild(
-                    temporary
-                );
-
-                temporary.focus();
-
-                temporary.select();
-
-                const copied =
-                    document.execCommand("copy");
-
-                temporary.remove();
-
-                if (!copied) {
-
-                    throw new Error(
-                        "Browser clipboard access was denied."
-                    );
-
-                }
-
-            }
-
-            copyStatus.textContent =
-                "Copied successfully!";
-
-            debug("Alert copied to clipboard.");
-
-        }
-        catch (error) {
-
-            copyStatus.textContent =
-                "Copy failed. Select and copy the alert text manually.";
-
-            debug(
-                "Unable to copy alert.",
-                error
-            );
-
-        }
-
-    }
-
-
-    /* =====================================================
-       07. CLOSE ALERT
-    ===================================================== */
-
-    function closeAlert() {
-
-        if (!alertOverlay) {
-            return;
-        }
-
-        alertOverlay.classList.remove("open");
-
-    }
-
-
-    /* =====================================================
-       08. DISPLAY ALERT
-    ===================================================== */
-
-    function showAlert(title, message) {
-
-        if (!SHOW_ALERTS) {
-            return;
-        }
-
-        createAlertWindow();
-
-        const titleElement =
-            document.getElementById(
-                "githubEncryptionAlertTitle"
-            );
-
-        const messageElement =
-            document.getElementById(
-                "githubEncryptionAlertMessage"
-            );
-
-        const copyStatus =
-            document.getElementById(
-                "githubEncryptionAlertCopyStatus"
-            );
-
-        titleElement.textContent =
-            String(title || "GITHUB ENCRYPTION");
-
-        messageElement.textContent =
-            String(message || "");
-
-        alertCopyText =
-            "GITHUB ENCRYPTION\n\n" +
-            String(title || "") +
-            "\n\n" +
-            String(message || "");
-
-        copyStatus.textContent =
-            "You can copy this entire alert.";
-
-        alertOverlay.classList.add("open");
-
-        const closeButton =
-            document.getElementById(
-                "githubEncryptionAlertClose"
-            );
-
-        closeButton.focus();
-
-        debug("Alert displayed.", {
-            title: title,
-            message: message
+    async function githubRequest(url, token, options = {}) {
+
+        const response = await fetch(url, {
+            ...options,
+            headers: {
+                ...githubHeaders(token),
+                ...(options.headers || {})
+            },
+            cache: "no-store"
         });
 
-    }
+        const responseText = await response.text();
 
-
-    /* =====================================================
-       09. CHECK WORKER URL
-    ===================================================== */
-
-    function validateWorkerURL() {
-
-        if (
-            !WORKER_URL ||
-            WORKER_URL.includes("YOUR-WORKER-NAME") ||
-            WORKER_URL.includes("YOUR-SUBDOMAIN")
-        ) {
-
-            debug("Worker URL has not been configured.");
-
-            showAlert(
-                "WORKER URL MISSING",
-                "Replace the placeholder WORKER_URL in " +
-                "github-encryption-controller.js with your " +
-                "actual Cloudflare Worker URL."
-            );
-
-            return false;
-
-        }
+        let result = {};
 
         try {
-
-            const parsed =
-                new URL(WORKER_URL);
-
-            if (
-                parsed.protocol !== "https:" ||
-                !parsed.hostname.endsWith(".workers.dev")
-            ) {
-
-                showAlert(
-                    "WORKER URL INVALID",
-                    "Your Worker URL must be an HTTPS Cloudflare " +
-                    "Workers URL, or you must update this validation " +
-                    "for your custom Worker domain."
-                );
-
-                return false;
-
-            }
-
-            return true;
-
+            result = responseText ? JSON.parse(responseText) : {};
+        } catch {
+            throw new Error("GitHub returned invalid JSON.");
         }
-        catch (error) {
 
-            showAlert(
-                "WORKER URL INVALID",
-                "The configured Worker URL is not a valid URL."
+        if (!response.ok) {
+
+            const error = new Error(
+                result.message ||
+                "GitHub HTTP error: " + response.status
             );
 
-            return false;
+            error.status = response.status;
 
+            throw error;
         }
 
+        return result;
     }
 
-
     /* =====================================================
-       10. UPDATE GLOBAL STATUS
+       03. BASE64
     ===================================================== */
 
-    function updateStatus(status) {
+    function encodeBase64(bytes) {
 
-        currentStatus = {
-            success: status.success === true,
+        let binary = "";
 
-            repositoryConnected:
-                status.repositoryConnected === true,
+        for (const byte of bytes) {
+            binary += String.fromCharCode(byte);
+        }
 
-            fileExists:
-                status.fileExists === true,
-
-            storageValid:
-                status.storageValid === true,
-
-            reason:
-                status.reason || "unknown",
-
-            format:
-                status.format || null
-        };
-
-        encryptionReady =
-            currentStatus.success &&
-            currentStatus.repositoryConnected &&
-            currentStatus.fileExists &&
-            currentStatus.storageValid;
-
-        window.githubEncryptionReady =
-            encryptionReady;
-
-        window.githubEncryptionStatus =
-            Object.assign({}, currentStatus);
-
-        window.dispatchEvent(
-            new CustomEvent(
-                "githubEncryptionStatusChanged",
-                {
-                    detail: {
-                        ready: encryptionReady,
-                        status: Object.assign(
-                            {},
-                            currentStatus
-                        )
-                    }
-                }
-            )
-        );
-
-        debug(
-            "Updated encryption status.",
-            currentStatus
-        );
-
+        return btoa(binary);
     }
 
-
-    /* =====================================================
-       11. INTERPRET WORKER STATUS
-    ===================================================== */
-
-    function interpretStatus(status) {
-
-        if (!status.success) {
-
-            return {
-                title: "WORKER ERROR",
-                message:
-                    "The Worker could not complete its status check.\n" +
-                    "Reason: " + status.reason
-            };
-
-        }
-
-        if (!status.repositoryConnected) {
-
-            return {
-                title: "GITHUB REPOSITORY CONNECTION FAILED",
-                message:
-                    "Check the following:\n\n" +
-                    "- GITHUB_TOKEN Worker secret exists.\n" +
-                    "- The token has repository access.\n" +
-                    "- The repository name is correct.\n" +
-                    "- The token has Contents read permission."
-            };
-
-        }
-
-        if (!status.fileExists) {
-
-            return {
-                title: "ENCRYPTED FILE MISSING",
-                message:
-                    "The repository is connected, but this file " +
-                    "does not exist:\n\n" +
-                    "4ENCdata/github-token.enc\n\n" +
-                    "Your administrator must run the protected " +
-                    "storage repair operation."
-            };
-
-        }
+    function decodeBase64(value) {
 
         if (
-            status.reason ===
-            "legacy_format_requires_migration"
+            typeof value !== "string" ||
+            !value ||
+            value.length % 4 !== 0 ||
+            !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
         ) {
-
-            return {
-                title: "OLD ENCRYPTION FORMAT",
-                message:
-                    "Your existing encrypted file uses the old " +
-                    "browser-based format.\n\n" +
-                    "It needs to be migrated to the new Worker " +
-                    "encryption format."
-            };
-
+            throw new Error("Invalid Base64 data.");
         }
 
-        if (!status.storageValid) {
+        const binary = atob(value);
+        const bytes = new Uint8Array(binary.length);
 
-            return {
-                title: "ENCRYPTED STORAGE INVALID",
-                message:
-                    "The encrypted storage file exists, but the " +
-                    "Worker could not verify it.\n\n" +
-                    "Check STORAGE_ENCRYPTION_KEY and the stored file."
-            };
-
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
         }
+
+        return bytes;
+    }
+
+    /* =====================================================
+       04. GENERATE ENCRYPTION KEY
+    ===================================================== */
+
+    function generateEncryptionKey() {
+
+        return crypto.getRandomValues(
+            new Uint8Array(KEY_LENGTH)
+        );
+    }
+
+    /* =====================================================
+       05. ENCRYPT GITHUB TOKEN
+    ===================================================== */
+
+    async function encryptGitHubToken(githubToken, rawKey) {
+
+        const iv = crypto.getRandomValues(
+            new Uint8Array(IV_LENGTH)
+        );
+
+        const encryptionKey = await crypto.subtle.importKey(
+            "raw",
+            rawKey,
+            {
+                name: "AES-GCM"
+            },
+            false,
+            ["encrypt"]
+        );
+
+        const encrypted = await crypto.subtle.encrypt(
+            {
+                name: "AES-GCM",
+                iv: iv
+            },
+            encryptionKey,
+            new TextEncoder().encode(githubToken)
+        );
 
         return {
-            title: "ENCRYPTION READY",
-            message:
-                "The repository is connected and encrypted storage " +
-                "has been successfully verified."
+            algorithm: STORAGE_ALGORITHM,
+            iv: encodeBase64(iv),
+            ciphertext: encodeBase64(
+                new Uint8Array(encrypted)
+            )
         };
-
     }
 
-
     /* =====================================================
-       12. REQUEST WITH TIMEOUT
+       06. DECRYPT GITHUB TOKEN
     ===================================================== */
 
-    async function request(url, options) {
+    async function decryptGitHubToken(encryptedToken, rawKey) {
 
-        const controller =
-            new AbortController();
+        const encryptionKey = await crypto.subtle.importKey(
+            "raw",
+            rawKey,
+            {
+                name: "AES-GCM"
+            },
+            false,
+            ["decrypt"]
+        );
 
-        const timeout =
-            setTimeout(
-                function () {
-                    controller.abort();
-                },
-                REQUEST_TIMEOUT
-            );
+        const decrypted = await crypto.subtle.decrypt(
+            {
+                name: "AES-GCM",
+                iv: decodeBase64(encryptedToken.iv)
+            },
+            encryptionKey,
+            decodeBase64(encryptedToken.ciphertext)
+        );
+
+        return new TextDecoder().decode(decrypted);
+    }
+
+    /* =====================================================
+       07. CREATE STORAGE
+    ===================================================== */
+
+    async function createEncryptedStorage(githubToken) {
+
+        const encryptionKey = generateEncryptionKey();
+
+        const encryptedToken = await encryptGitHubToken(
+            githubToken,
+            encryptionKey
+        );
+
+        const storage = {
+
+            version: STORAGE_VERSION,
+
+            algorithm: STORAGE_ALGORITHM,
+
+            filePath: FILE_PATH,
+
+            recoveryKey: {
+                algorithm: "AES-256",
+                encoding: "base64",
+                key: encodeBase64(encryptionKey)
+            },
+
+            encryptedToken: encryptedToken,
+
+            createdAt: new Date().toISOString()
+        };
+
+        return {
+            storage: storage,
+            content: JSON.stringify(storage, null, 4)
+        };
+    }
+
+    /* =====================================================
+       08. VALIDATE STORAGE
+    ===================================================== */
+
+    function validateStorage(storage) {
+
+        if (
+            !storage ||
+            typeof storage !== "object" ||
+            Array.isArray(storage)
+        ) {
+            return false;
+        }
+
+        if (
+            storage.version !== STORAGE_VERSION ||
+            storage.algorithm !== STORAGE_ALGORITHM ||
+            storage.filePath !== FILE_PATH
+        ) {
+            return false;
+        }
+
+        if (
+            !storage.recoveryKey ||
+            storage.recoveryKey.algorithm !== "AES-256" ||
+            storage.recoveryKey.encoding !== "base64"
+        ) {
+            return false;
+        }
+
+        if (
+            !storage.encryptedToken ||
+            storage.encryptedToken.algorithm !== STORAGE_ALGORITHM
+        ) {
+            return false;
+        }
+
+        if (
+            typeof storage.createdAt !== "string" ||
+            !Number.isFinite(Date.parse(storage.createdAt))
+        ) {
+            return false;
+        }
 
         try {
 
-            debug("Sending request.", {
-                endpoint: url,
-                method:
-                    options && options.method
-                        ? options.method
-                        : "GET"
-            });
-
-            const response = await fetch(
-                url,
-                Object.assign(
-                    {
-                        method: "GET",
-                        cache: "no-store",
-                        credentials: "include",
-
-                        headers: {
-                            "Accept": "application/json"
-                        },
-
-                        signal: controller.signal
-                    },
-                    options || {}
-                )
+            const key = decodeBase64(storage.recoveryKey.key);
+            const iv = decodeBase64(storage.encryptedToken.iv);
+            const ciphertext = decodeBase64(
+                storage.encryptedToken.ciphertext
             );
 
-            const responseText =
-                await response.text();
+            return (
+                key.length === KEY_LENGTH &&
+                iv.length === IV_LENGTH &&
+                ciphertext.length > GCM_TAG_LENGTH
+            );
 
-            let result;
+        } catch {
+            return false;
+        }
+    }
+
+    /* =====================================================
+       09. DECRYPT COMPLETE STORAGE
+    ===================================================== */
+
+    async function decryptStorage(storage) {
+
+        if (!validateStorage(storage)) {
+            throw new Error("Encrypted storage structure is invalid.");
+        }
+
+        const recoveryKey = decodeBase64(
+            storage.recoveryKey.key
+        );
+
+        return decryptGitHubToken(
+            storage.encryptedToken,
+            recoveryKey
+        );
+    }
+
+    /* =====================================================
+       10. READ GITHUB STORAGE FILE
+    ===================================================== */
+
+    async function readStorageFile(token) {
+
+        try {
+
+            const file = await githubRequest(
+                FILE_API + "?ref=" + encodeURIComponent(BRANCH),
+                token,
+                {
+                    method: "GET"
+                }
+            );
+
+            if (!file.content || file.encoding !== "base64") {
+                throw new Error("GitHub file has no readable Base64 content.");
+            }
+
+            const bytes = decodeBase64(
+                file.content.replace(/\s/g, "")
+            );
+
+            const rawContent = new TextDecoder(
+                "utf-8",
+                { fatal: true }
+            ).decode(bytes);
+
+            let storage;
 
             try {
-
-                result =
-                    JSON.parse(responseText);
-
-            }
-            catch (error) {
-
-                debug(
-                    "Worker returned non-JSON content.",
-                    {
-                        httpStatus: response.status,
-                        responsePreview:
-                            responseText.substring(0, 300)
-                    }
-                );
-
-                if (
-                    response.status === 401 ||
-                    response.status === 403 ||
-                    response.redirected
-                ) {
-
-                    throw new Error(
-                        "Authentication or origin validation may be " +
-                        "blocking this request. Check the Worker " +
-                        "authentication and CORS configuration."
-                    );
-
-                }
-
-                throw new Error(
-                    "Worker returned invalid JSON. HTTP " +
-                    response.status
-                );
-
+                storage = JSON.parse(rawContent);
+            } catch {
+                throw new Error("GitHub storage contains invalid JSON.");
             }
 
-            if (!response.ok) {
+            return {
+                exists: true,
+                sha: file.sha,
+                size: file.size,
+                path: file.path,
+                rawContent: rawContent,
+                storage: storage
+            };
 
-                throw new Error(
-                    result.message ||
-                    "Worker request failed. HTTP " +
-                    response.status
-                );
+        } catch (error) {
 
-            }
+            if (error.status === 404) {
 
-            debug("Worker response received.", result);
-
-            return result;
-
-        }
-        catch (error) {
-
-            if (error.name === "AbortError") {
-
-                throw new Error(
-                    "Worker request timed out after " +
-                    REQUEST_TIMEOUT / 1000 +
-                    " seconds."
-                );
-
+                return {
+                    exists: false,
+                    sha: null,
+                    size: 0,
+                    storage: null,
+                    rawContent: null
+                };
             }
 
             throw error;
-
         }
-        finally {
-
-            clearTimeout(timeout);
-
-        }
-
     }
 
+    /* =====================================================
+       11. REQUEST GITHUB TOKEN
+    ===================================================== */
+
+    function requestGitHubToken() {
+
+        const token = prompt(
+            "GITHUB ACCESS TOKEN\n\n" +
+            "The encrypted token file does not exist yet.\n\n" +
+            "Enter your GitHub access token:"
+        );
+
+        if (token === null) {
+            throw new Error("GitHub token entry cancelled.");
+        }
+
+        if (!token.trim()) {
+            throw new Error("GitHub token cannot be empty.");
+        }
+
+        return token.trim();
+    }
 
     /* =====================================================
-       13. CHECK ENCRYPTION STORAGE
+       12. SAVE STORAGE FILE
+    ===================================================== */
+
+    async function saveStorageFile(token, content, existingSha) {
+
+        const body = {
+            message: "Create password-free encrypted GitHub token storage",
+            content: encodeBase64(
+                new TextEncoder().encode(content)
+            ),
+            branch: BRANCH
+        };
+
+        if (existingSha) {
+            body.sha = existingSha;
+        }
+
+        const result = await githubRequest(
+            FILE_API,
+            token,
+            {
+                method: "PUT",
+                body: JSON.stringify(body)
+            }
+        );
+
+        if (
+            !result.content ||
+            result.content.path !== FILE_PATH ||
+            !result.content.sha
+        ) {
+            throw new Error("GitHub did not confirm the saved file.");
+        }
+
+        return result;
+    }
+
+    /* =====================================================
+       13. VERIFY SAVED STORAGE
+    ===================================================== */
+
+    async function verifySavedStorage(token, expectedStorage) {
+
+        const savedFile = await readStorageFile(token);
+
+        if (!savedFile.exists) {
+            throw new Error("Saved encrypted file could not be found.");
+        }
+
+        if (!validateStorage(savedFile.storage)) {
+            throw new Error("Saved encrypted file failed validation.");
+        }
+
+        if (
+            JSON.stringify(savedFile.storage) !==
+            JSON.stringify(expectedStorage)
+        ) {
+            throw new Error("Saved storage does not match generated storage.");
+        }
+
+        const restoredToken = await decryptStorage(
+            savedFile.storage
+        );
+
+        if (!restoredToken) {
+            throw new Error("Decrypted GitHub token is empty.");
+        }
+
+        if (restoredToken !== token) {
+            throw new Error("Decrypted token does not match the original token.");
+        }
+
+        return {
+            verified: true,
+            fileExists: true,
+            keyValid: true,
+            tokenEncrypted: true,
+            tokenDecrypted: true,
+            passwordRequired: false,
+            indexedDBRequired: false,
+            path: FILE_PATH,
+            size: savedFile.size,
+            sha: savedFile.sha
+        };
+    }
+
+    /* =====================================================
+       14. CHECK REPOSITORY
+    ===================================================== */
+
+    async function checkRepository(token) {
+
+        return githubRequest(
+            API,
+            token,
+            {
+                method: "GET"
+            }
+        );
+    }
+
+    /* =====================================================
+       15. CREATE ENCRYPTED FILE
+    ===================================================== */
+
+    async function createGitHubTokenFile(token, existing) {
+
+        console.log("Generating random AES-256 key...");
+
+        const generated = await createEncryptedStorage(token);
+
+        console.log("Encrypting GitHub token...");
+
+        const decryptedTest = await decryptStorage(
+            generated.storage
+        );
+
+        if (decryptedTest !== token) {
+            throw new Error("Initial encryption verification failed.");
+        }
+
+        console.log("Saving encrypted token file to GitHub...");
+
+        await saveStorageFile(
+            token,
+            generated.content,
+            existing ? existing.sha : null
+        );
+
+        console.log("Verifying saved encrypted token file...");
+
+        return verifySavedStorage(
+            token,
+            generated.storage
+        );
+    }
+
+    /* =====================================================
+       16. MAIN STARTUP CHECK
     ===================================================== */
 
     async function checkGitHubEncryptionFile() {
 
-        if (statusCheckRunning) {
-
-            debug("A status check is already running.");
-
-            return Object.assign({}, currentStatus);
-
+        if (checkInProgress) {
+            return null;
         }
 
-        if (!validateWorkerURL()) {
-            return Object.assign({}, currentStatus);
-        }
-
-        statusCheckRunning = true;
+        checkInProgress = true;
+        window.githubEncryptionReady = false;
 
         try {
 
-            debug("Starting Worker connection test.");
+            let existing = null;
 
-            const result = await request(
-                STATUS_ENDPOINT
-            );
+            /*
+                STEP 1:
+                Check whether the encrypted file exists.
+            */
 
-            updateStatus(result);
+            try {
 
-            const diagnosis =
-                interpretStatus(result);
+                existing = await readStorageFile(null);
 
-            debug(
-                diagnosis.title,
-                diagnosis.message
-            );
+            } catch (error) {
 
-            if (!encryptionReady) {
-
-                showAlert(
-                    diagnosis.title,
-                    diagnosis.message
-                );
-
-            }
-            else if (ALERT_ON_SUCCESS) {
-
-                showAlert(
-                    diagnosis.title,
-                    diagnosis.message
-                );
-
-            }
-
-            return Object.assign({}, currentStatus);
-
-        }
-        catch (error) {
-
-            debug(
-                "Worker connection failed.",
-                error
-            );
-
-            updateStatus({
-                success: false,
-                repositoryConnected: false,
-                fileExists: false,
-                storageValid: false,
-                reason: "worker_connection_failed",
-                format: null
-            });
-
-            showAlert(
-                "CONNECTION FAILED",
-                error.message +
-                "\n\nCheck:\n" +
-                "- Worker URL\n" +
-                "- Cloudflare deployment\n" +
-                "- SITE_ORIGIN\n" +
-                "- CORS configuration\n" +
-                "- Current Worker authentication configuration"
-            );
-
-            return Object.assign({}, currentStatus);
-
-        }
-        finally {
-
-            statusCheckRunning = false;
-
-        }
-
-    }
-
-
-    /* =====================================================
-       14. REPAIR ENCRYPTED STORAGE
-    ===================================================== */
-
-    async function repairGitHubEncryptionStorage() {
-
-        if (!validateWorkerURL()) {
-            return false;
-        }
-
-        try {
-
-            debug("Starting protected repair request.");
-
-            const result = await request(
-                REPAIR_ENDPOINT,
-                {
-                    method: "POST",
-
-                    headers: {
-                        "Accept": "application/json",
-                        "Content-Type": "application/json"
-                    },
-
-                    body: JSON.stringify({
-                        action: "repair"
-                    })
+                if (error.status !== 401) {
+                    throw error;
                 }
-            );
-
-            if (result.success !== true) {
-
-                throw new Error(
-                    result.message ||
-                    "Storage repair failed."
-                );
-
             }
 
-            debug(
-                "Storage repair succeeded.",
-                result
+            /*
+                STEP 2:
+                If a valid version 3 file already exists,
+                no new token or key is required.
+            */
+
+            if (existing && existing.exists) {
+
+                if (validateStorage(existing.storage)) {
+
+                    window.githubEncryptionReady = true;
+
+                    console.log(
+                        "Existing encrypted GitHub token file is valid."
+                    );
+
+                    return {
+                        success: true,
+                        exists: true,
+                        created: false,
+                        path: FILE_PATH
+                    };
+                }
+
+                console.warn(
+                    "Existing file is not a valid version 3 file. It will be replaced."
+                );
+            }
+
+            /*
+                STEP 3:
+                Request GitHub token.
+            */
+
+            const githubToken = requestGitHubToken();
+
+            /*
+                STEP 4:
+                Verify repository access.
+            */
+
+            await checkRepository(githubToken);
+
+            /*
+                STEP 5:
+                Recheck the file using authenticated access.
+            */
+
+            existing = await readStorageFile(githubToken);
+
+            /*
+                STEP 6:
+                Create and save encrypted storage.
+            */
+
+            const verification = await createGitHubTokenFile(
+                githubToken,
+                existing
             );
 
-            showAlert(
-                "REPAIR SUCCESSFUL",
-                "The Worker created and verified the encrypted " +
-                "storage file."
+            /*
+                STEP 7:
+                Mark storage as ready.
+            */
+
+            window.githubEncryptionReady = true;
+
+            console.log(
+                "Encrypted GitHub token file successfully created.",
+                verification
             );
 
-            await checkGitHubEncryptionFile();
+            return {
+                success: true,
+                exists: true,
+                created: true,
+                verified: true,
+                passwordRequired: false,
+                indexedDBRequired: false,
+                path: FILE_PATH
+            };
 
-            return true;
+        } catch (error) {
 
-        }
-        catch (error) {
+            window.githubEncryptionReady = false;
 
-            debug(
-                "Storage repair failed.",
+            console.error(
+                "GitHub encryption startup check failed:",
                 error
             );
 
-            showAlert(
-                "REPAIR FAILED",
+            alert(
+                "GITHUB STORAGE ERROR\n\n" +
                 error.message +
-                "\n\nCheck:\n" +
-                "- Worker administrator authentication\n" +
-                "- Administrator authorization\n" +
-                "- GitHub OAuth configuration, if enabled\n" +
-                "- GITHUB_TOKEN permissions\n" +
-                "- STORAGE_ENCRYPTION_KEY"
+                "\n\nStorage is not marked as ready."
             );
 
-            return false;
+            return null;
 
+        } finally {
+
+            checkInProgress = false;
         }
-
     }
 
-
     /* =====================================================
-       15. GET CURRENT STATUS
-    ===================================================== */
-
-    function getGitHubEncryptionStatus() {
-
-        return Object.assign({}, currentStatus);
-
-    }
-
-
-    /* =====================================================
-       16. GET READY STATE
-    ===================================================== */
-
-    function isGitHubEncryptionReady() {
-
-        return encryptionReady;
-
-    }
-
-
-    /* =====================================================
-       17. EXPORT PUBLIC FUNCTIONS
+       17. GLOBAL FUNCTIONS
     ===================================================== */
 
     window.checkGitHubEncryptionFile =
         checkGitHubEncryptionFile;
 
-    window.repairGitHubEncryptionStorage =
-        repairGitHubEncryptionStorage;
+    window.decryptGitHubTokenStorage =
+        decryptStorage;
 
-    window.getGitHubEncryptionStatus =
-        getGitHubEncryptionStatus;
-
-    window.isGitHubEncryptionReady =
-        isGitHubEncryptionReady;
-
+    window.validateGitHubTokenStorage =
+        validateStorage;
 
     /* =====================================================
        18. AUTOMATIC STARTUP
-    ===================================================== */
-
-    async function initialize() {
-
-        debug("====================================");
-
-        debug("GITHUB ENCRYPTION INITIALIZATION");
-
-        debug("====================================");
-
-        await checkGitHubEncryptionFile();
-
-    }
-
-
-    /* =====================================================
-       19. START WHEN PAGE IS READY
     ===================================================== */
 
     if (document.readyState === "loading") {
 
         document.addEventListener(
             "DOMContentLoaded",
-            initialize,
+            function () {
+                checkGitHubEncryptionFile();
+            },
             { once: true }
         );
 
-    }
-    else {
+    } else {
 
-        initialize();
-
+        checkGitHubEncryptionFile();
     }
 
 })();

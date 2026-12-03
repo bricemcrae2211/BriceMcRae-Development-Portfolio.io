@@ -16,10 +16,6 @@ import {
 } from "./signup-config.js";
 
 import {
-    requestGitHubToken
-} from "./signup-token-retriever.js";
-
-import {
     ACCOUNT_FIELDS,
     validateFileConfiguration,
     validateAccountObject,
@@ -36,6 +32,10 @@ import {
     isEncryptedPassword
 } from "./password-vault.js";
 
+import {
+    requestGitHubToken
+} from "./signup-token-retriever.js";
+
 
 /* =====================================================
    02. REGISTRATION TYPES
@@ -48,7 +48,7 @@ const REGISTRATION_TYPES = Object.freeze({
 
 
 /* =====================================================
-   03. GITHUB TOKEN
+   03. GITHUB TOKEN RETRIEVAL
 ===================================================== */
 
 async function getGitHubToken() {
@@ -60,11 +60,22 @@ async function getGitHubToken() {
         !token.trim()
     ) {
         throw new Error(
-            "GitHub access token is missing."
+            "GitHub token retriever returned an invalid token."
         );
     }
 
-    return token;
+    return token.trim();
+}
+
+
+/* =====================================================
+   03.1 CLEAR TOKEN
+===================================================== */
+
+export function clearGitHubToken() {
+
+    // Token is managed by signup-token-retriever.js.
+    // This module does not store a separate token copy.
 
 }
 
@@ -73,11 +84,11 @@ async function getGitHubToken() {
    04. REPAIR ACCOUNT FILE
 ===================================================== */
 
-async function runAccountFileRepair() {
+async function runAccountFileRepair(token) {
 
     validateFileConfiguration();
 
-    const result = await repairAccountFiles();
+    const result = await repairAccountFiles(token);
 
     if (
         !result ||
@@ -93,7 +104,6 @@ async function runAccountFileRepair() {
     }
 
     return result;
-
 }
 
 
@@ -103,13 +113,21 @@ async function runAccountFileRepair() {
 
 function getHeaders(token) {
 
+    if (
+        typeof token !== "string" ||
+        !token.trim()
+    ) {
+        throw new Error(
+            "GitHub authentication token is missing."
+        );
+    }
+
     return {
         Accept: GITHUB_ACCEPT_HEADER,
         Authorization: `Bearer ${token}`,
         "X-GitHub-Api-Version": GITHUB_API_VERSION,
         "Content-Type": "application/json"
     };
-
 }
 
 
@@ -131,7 +149,6 @@ function getURL(path, includeBranch = true) {
     return includeBranch
         ? `${url}?ref=${encodeURIComponent(BRANCH)}`
         : url;
-
 }
 
 
@@ -143,12 +160,24 @@ function encodeBase64(bytes) {
 
     let binary = "";
 
-    for (const byte of bytes) {
-        binary += String.fromCharCode(byte);
+    const chunkSize = 0x8000;
+
+    for (
+        let index = 0;
+        index < bytes.length;
+        index += chunkSize
+    ) {
+
+        const chunk = bytes.subarray(
+            index,
+            Math.min(index + chunkSize, bytes.length)
+        );
+
+        binary += String.fromCharCode(...chunk);
+
     }
 
     return btoa(binary);
-
 }
 
 
@@ -162,7 +191,6 @@ function decodeBase64(value) {
         binary,
         character => character.charCodeAt(0)
     );
-
 }
 
 
@@ -177,7 +205,6 @@ function encodeJSON(data) {
     );
 
     return encodeBase64(bytes);
-
 }
 
 
@@ -188,7 +215,6 @@ function decodeJSON(content) {
     return JSON.parse(
         new TextDecoder().decode(bytes)
     );
-
 }
 
 
@@ -211,7 +237,6 @@ function generateAccountId() {
         "_" +
         Math.random().toString(36).slice(2, 12)
     );
-
 }
 
 
@@ -231,7 +256,6 @@ function getRegistrationAdminStatus(registrationType) {
     }
 
     return registrationType === REGISTRATION_TYPES.ADMIN;
-
 }
 
 
@@ -295,7 +319,6 @@ function validateAccountFields(record) {
             "isAdmin must be either true or false."
         );
     }
-
 }
 
 
@@ -315,7 +338,6 @@ function validateEncryptedAccountPassword(record) {
     }
 
     return true;
-
 }
 
 
@@ -380,7 +402,6 @@ function createAccountRecord(
     validateAccountFields(record);
 
     return record;
-
 }
 
 
@@ -408,16 +429,11 @@ export async function decryptAccountPassword(
         encryptedPassword,
         token
     );
-
 }
 
 
 /* =====================================================
    15. VERIFY ACCOUNT PASSWORD
-
-   Uses AES-GCM decryption.
-
-   This replaces PBKDF2 verification.
 ===================================================== */
 
 export async function verifyAccountPassword(
@@ -452,7 +468,6 @@ export async function verifyAccountPassword(
         return false;
 
     }
-
 }
 
 
@@ -536,7 +551,6 @@ async function loadGitHubJSON(path, headers) {
         )
 
     };
-
 }
 
 
@@ -564,7 +578,6 @@ function validateCollection(accounts, label) {
     }
 
     return true;
-
 }
 
 
@@ -661,17 +674,11 @@ async function saveGitHubJSON(
     }
 
     return result;
-
 }
 
 
 /* =====================================================
    20. NORMALIZE EXISTING ACCOUNTS
-
-   AES-GCM passwords are preserved.
-
-   Legacy PBKDF2 hashes cannot be decrypted.
-   They are preserved and require password reset.
 ===================================================== */
 
 async function normalizeAccountRecords(accounts) {
@@ -711,7 +718,6 @@ async function normalizeAccountRecords(accounts) {
     }
 
     return normalized;
-
 }
 
 
@@ -721,9 +727,9 @@ async function normalizeAccountRecords(accounts) {
 
 export async function loadAccountFiles() {
 
-    const repair = await runAccountFileRepair();
-
     const token = await getGitHubToken();
+
+    const repair = await runAccountFileRepair(token);
 
     const headers = getHeaders(token);
 
@@ -822,11 +828,6 @@ export async function getAccountPassword(accountId) {
 
 /* =====================================================
    23. SAVE ACCOUNT FILE
-
-   AES-256-GCM ENCRYPTION
-
-   NORMAL = isAdmin false
-   ADMIN  = isAdmin true
 ===================================================== */
 
 export async function saveAccountFiles(
@@ -834,13 +835,15 @@ export async function saveAccountFiles(
     registrationType = REGISTRATION_TYPES.NORMAL
 ) {
 
-    const repair = await runAccountFileRepair();
+    const githubToken = await getGitHubToken();
+
+    const repair = await runAccountFileRepair(
+        githubToken
+    );
 
     const isAdmin = getRegistrationAdminStatus(
         registrationType
     );
-
-    const githubToken = await getGitHubToken();
 
     const headers = getHeaders(githubToken);
 
@@ -864,11 +867,6 @@ export async function saveAccountFiles(
         newAccount
     );
 
-
-    /* =============================================
-       ENCRYPT NEW PASSWORD
-    ============================================= */
-
     const encryptedPassword = await encryptPassword(
         newAccount.password,
         githubToken
@@ -879,11 +877,6 @@ export async function saveAccountFiles(
             "Password encryption failed."
         );
     }
-
-
-    /* =============================================
-       CREATE ACCOUNT RECORD
-    ============================================= */
 
     const accountRecord = {
 
@@ -910,11 +903,6 @@ export async function saveAccountFiles(
         "Account JSON"
     );
 
-
-    /* =============================================
-       SAVE ACCOUNT JSON
-    ============================================= */
-
     await saveGitHubJSON(
         ACCOUNT_PATH,
         accountRecords,
@@ -923,13 +911,9 @@ export async function saveAccountFiles(
         headers
     );
 
-
-    /* =============================================
-       VERIFY SAVED ACCOUNT
-    ============================================= */
-
     const verification = await verifyAccountFiles(
-        newAccount.accountId
+        newAccount.accountId,
+        githubToken
     );
 
     if (!verification.success) {
@@ -982,11 +966,13 @@ export async function saveAccountFiles(
    24. VERIFY ACCOUNT FILE
 ===================================================== */
 
-export async function verifyAccountFiles(accountId) {
+export async function verifyAccountFiles(
+    accountId,
+    suppliedToken = null
+) {
 
-    await runAccountFileRepair();
-
-    const githubToken = await getGitHubToken();
+    const githubToken =
+        suppliedToken || await getGitHubToken();
 
     const headers = getHeaders(githubToken);
 
@@ -1053,11 +1039,11 @@ export async function verifyAccountFiles(accountId) {
             };
         }
 
-    } catch (error) {
+    } catch {
 
         return {
             success: false,
-            message: "Password decryption failed: " + error.message
+            message: "Password decryption failed."
         };
 
     }
