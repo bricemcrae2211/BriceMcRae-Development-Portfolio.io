@@ -1,1 +1,25 @@
-
+{
+    "version": 2,
+    "algorithm": "AES-256-GCM",
+    "kdf": "PBKDF2-SHA256",
+    "iterations": 310000,
+    "encryptedPassword": {
+        "algorithm": "AES-256-GCM",
+        "iv": "ivIZLrlhoBcJnel8",
+        "ciphertext": "6769H5Wt7P2i7pzpklO0PsCGCBaa3wXVPunqGQ=="
+    },
+    "encryptedKey": {
+        "algorithm": "AES-256-GCM",
+        "kdf": "PBKDF2-SHA256",
+        "iterations": 310000,
+        "salt": "rysPe6t7MnFl/k5A2Brp4g==",
+        "iv": "PayOkrzZwhoatqFN",
+        "ciphertext": "DNyGcjPewbfjwKerRH3UHRmFXcgyY4xqOhPuUNHbmQWbx4283q3jSFDml9hvX4wV"
+    },
+    "encryptedToken": {
+        "algorithm": "AES-256-GCM",
+        "iv": "rIil7iHmjxdxwj0n",
+        "ciphertext": "uivoDcjNCwk3BwssFhkZKUUBdNOz5SNhYRHxFGcLP5oX1jD1BfgX/rwlYsRxGoXXPSolnrslbTG4CYeog2mwHIAnNyCo6ciPdiQUiZNDg7Sc7gwRxbL0kPEzUfQBa5s0pCv05SHA5R8DxQZnMw=="
+    },
+    "createdAt": "2026-12-03T01:38:53.291Z"
+}
