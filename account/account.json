@@ -13,6 +13,13 @@
             "email": "fasdas1@gmail.com",
             "password": "v1$n1V7jzM0NaVKTs7xFyI6hQ==$R1Ja2kBI4U49sMRv$5JB5RQCpH+DwQ/QF4TrWWQSz8u2Oqg==",
             "isAdmin": false
+        },
+        {
+            "accountId": "88877618-d28b-4a8e-94b2-000ba772b5d4",
+            "username": "dasdfas",
+            "email": "dasdfascrae1@gmail.com",
+            "password": "v1$AfQexXHo4ESI1zSteG57Jw==$OsV5AVN0ga2WcJu+$mCXb5RImJpeeop+OnlWO0ckyHbwix5Q=",
+            "isAdmin": false
         }
     ]
 }
