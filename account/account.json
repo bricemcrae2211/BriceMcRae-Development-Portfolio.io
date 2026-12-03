@@ -27,6 +27,13 @@
             "email": "Bafasfase1@gmail.com",
             "password": "v1$4liY9UIMDj2fzrOOYwBDyQ==$lOaZoKMFk8XZ5Ee+$twzL8gksv/+eHhOh+p4z+Gweb2BW2N6+",
             "isAdmin": false
+        },
+        {
+            "accountId": "a2d2f796-0cd8-4ba8-8c20-93d89e3672bb",
+            "username": "dsadasdas",
+            "email": "Brice.1@gmail.com",
+            "password": "v1$a6v7mXV293ohDIdtt5xCiA==$ZT1MpYU0xOpptUOH$/ajxmQXmD4FjMMO619Saap99PgPaMyhL3A==",
+            "isAdmin": false
         }
     ]
 }
