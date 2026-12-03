@@ -1,3 +1,11 @@
 {
-    "accounts": []
+    "accounts": [
+        {
+            "accountId": "9db2e6c7-f2f3-4505-9850-40f5b236ab49",
+            "username": "fasdfasd",
+            "email": "Brice'sPortfolioe1@gmail.com",
+            "password": "v1$SE9O8gSu80Ieo/4CMJiUEw==$w2B+A8SKd101NZPC$pd0Mt8eg8XWCCAwSm69pRshZ7McfsWIJw4IOQOZfZ/c=",
+            "isAdmin": false
+        }
+    ]
 }
