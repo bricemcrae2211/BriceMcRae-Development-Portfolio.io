@@ -20,6 +20,13 @@
             "email": "Brice'sPortfolio@gmail.com",
             "password": "v1$pUfm+vCIn95slCQLnfkxaA==$IETgkl4RK/PFkktq$MOCW0ARJLH3jGNljHiOejcidv5rWjUsEgxGDeBNNMlg=",
             "isAdmin": false
+        },
+        {
+            "accountId": "74184744-f280-43bf-841c-420c840933ce",
+            "username": "safasfas",
+            "email": "Bafasfase1@gmail.com",
+            "password": "v1$4liY9UIMDj2fzrOOYwBDyQ==$lOaZoKMFk8XZ5Ee+$twzL8gksv/+eHhOh+p4z+Gweb2BW2N6+",
+            "isAdmin": false
         }
     ]
 }
