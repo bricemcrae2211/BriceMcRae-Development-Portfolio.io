@@ -25,7 +25,7 @@
 
         accountButton.addEventListener("click", function () {
 
-            accountFrame.src = "../account/account.html";
+            accountFrame.src = "/01-Html's/Htmls/account/account.html";
 
             accountOverlay.hidden = false;
 

@@ -24,7 +24,7 @@
 
         overlayFrame.id = "accountOverlayFrame";
 
-        overlayFrame.src = "/Htmls/account/account-overlay.html";
+        overlayFrame.src = "account-overlay.html";
 
         overlayFrame.title = "Account Overlay";
 
