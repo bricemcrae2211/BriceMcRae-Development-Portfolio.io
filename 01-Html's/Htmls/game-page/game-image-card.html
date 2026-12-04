@@ -1,6 +1,7 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,154 +19,165 @@
             display: flex;
             flex-direction: column;
 
-            width: 100%;
-            min-width: 0;
+            width: max-content;
+            height: auto;
 
-            height: 100%;
+            max-width: 100%;
+
+            min-width: 0;
             min-height: 0;
+
+            margin: 0;
+            padding: 0;
+
+            align-items: flex-start;
+            align-self: flex-start;
 
             overflow: hidden;
 
             background: #171a23;
 
-            border: 1px solid rgba(255,255,255,0.10);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 10px;
 
-            border-radius: 14px;
-
-            box-shadow:
-                0 5px 18px rgba(0,0,0,0.25);
-
-            transition:
-                transform 0.25s ease,
-                border-color 0.25s ease,
-                box-shadow 0.25s ease;
+            box-shadow: 0 5px 18px rgba(0, 0, 0, 0.25);
         }
 
-        .screenshot-card:hover {
-            transform: translateY(-4px);
-
-            border-color: rgba(100,160,255,0.55);
-
-            box-shadow:
-                0 10px 28px rgba(0,0,0,0.4);
-        }
-
-        /* IMAGE AREA */
+        /* IMAGE CONTAINER */
 
         .screenshot-image-container {
+            display: block !important;
+
             position: relative;
 
-            width: 100%;
+            width: auto;
+            height: auto;
 
-            aspect-ratio: 16 / 9;
-
+            min-width: 0;
             min-height: 0;
 
-            overflow: hidden;
+            max-width: 100%;
 
-            background: #0c0e14;
+            flex: none;
+
+            align-self: flex-start;
+
+            margin: 0;
+            padding: 0;
+
+            line-height: 0;
+
+            overflow: visible;
         }
 
-        /* IMAGE */
+        /* ACTUAL IMAGE */
 
         .screenshot-image {
-            display: block;
+            display: block !important;
 
-            width: 100%;
-            height: 100%;
+            width: auto !important;
+            height: auto !important;
 
-            object-fit: cover;
-            object-position: center;
+            min-width: 0 !important;
+            min-height: 0 !important;
 
-            transition: transform 0.35s ease;
+            max-width: 100% !important;
+            max-height: none !important;
+
+            margin: 0;
+            padding: 0;
+
+            aspect-ratio: auto !important;
+
+            object-fit: initial !important;
+
+            vertical-align: top;
         }
 
-        .screenshot-card:hover .screenshot-image {
-            transform: scale(1.035);
+        /* HIDE EMPTY IMAGE CONTAINER */
+
+        .screenshot-image-container:has(.screenshot-image:not([src])),
+        .screenshot-image-container:has(.screenshot-image[src=""]) {
+            display: none !important;
         }
 
-        /* IMAGE LOADING / ERROR */
-
-        .screenshot-image-container.image-error::after {
-            content: "Image unavailable";
-
-            position: absolute;
-
-            inset: 0;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: center;
-
-            color: #9299aa;
-
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        /* DESCRIPTION AREA */
+        /* CARD CONTENT */
 
         .screenshot-card-content {
             display: flex;
-
             flex-direction: column;
 
-            flex: 1;
+            width: 100%;
+            height: auto;
 
             min-width: 0;
+            min-height: 0;
 
-            padding: 15px;
+            flex: none;
 
-            gap: 10px;
+            margin: 0;
+            padding: 6px 10px 8px;
+
+            gap: 3px;
         }
 
+        /* SCREENSHOT TITLE */
+
         .screenshot-card-heading {
+            display: block;
+
+            width: 100%;
+
             margin: 0;
+            padding: 0;
 
             color: #f3f5fa;
 
-            font-size: 15px;
-
+            font-size: 14px;
             font-weight: 700;
 
             line-height: 1.4;
         }
+
+        /* SCREENSHOT DESCRIPTION */
 
         .screenshot-description {
             display: block;
 
             width: 100%;
 
-            min-width: 0;
-
             margin: 0;
+            padding: 0;
 
             color: #aeb7c9;
 
             font-size: 12px;
 
-            line-height: 1.6;
+            line-height: 1.5;
 
             overflow-wrap: anywhere;
             word-break: break-word;
         }
 
-        .screenshot-description a {
-            color: #78aaff;
+        /* MISSING IMAGE PATH */
 
-            text-decoration: none;
+        .screenshot-image-path {
+            display: block;
 
+            width: 100%;
+
+            margin: 0;
+            padding: 10px;
+
+            color: #f3f5fa;
+            background: #0c0e14;
+
+            font-size: 12px;
+            line-height: 1.5;
+
+            white-space: pre-wrap;
             overflow-wrap: anywhere;
             word-break: break-word;
-
-            transition: color 0.2s ease;
-        }
-
-        .screenshot-description a:hover {
-            color: #b1d0ff;
-
-            text-decoration: underline;
         }
 
         /* RESPONSIVE */
@@ -173,22 +185,24 @@
         @media (max-width: 600px) {
 
             .screenshot-card-content {
-                padding: 12px;
+                padding: 6px 8px;
             }
 
             .screenshot-card-heading {
-                font-size: 14px;
+                font-size: 13px;
             }
 
+            .screenshot-description {
+                font-size: 11px;
+            }
         }
+
     </style>
 </head>
 
 <body>
 
     <article class="screenshot-card">
-
-        <!-- IMAGE INSIDE CARD -->
 
         <div class="screenshot-image-container">
 
@@ -201,8 +215,6 @@
             >
 
         </div>
-
-        <!-- CARD DESCRIPTION -->
 
         <div class="screenshot-card-content">
 
@@ -219,4 +231,5 @@
     </article>
 
 </body>
+
 </html>

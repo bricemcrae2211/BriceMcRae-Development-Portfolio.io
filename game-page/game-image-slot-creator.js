@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* =========================================================
@@ -65,11 +64,6 @@ export function createImageSlots({
 
     /* =====================================================
        FILTER SCREENSHOT ENTRIES
-
-       DESCRIPTION + PATH = SLOT
-       DESCRIPTION ONLY    = SLOT
-       PATH ONLY           = SLOT
-       NEITHER             = NO SLOT
     ===================================================== */
 
     const validEntries = entries.filter(information => {
@@ -105,7 +99,6 @@ export function createImageSlots({
         entries.length - validEntries.length
     );
 
-    // Do not create empty placeholder slots.
     if (validEntries.length === 0) {
         console.log(
             "[Image Slot Creator] No descriptions or image paths found. No slots created."
@@ -233,15 +226,12 @@ function injectStyles(settings) {
                 ${settings.GRID_COLUMNS},
                 minmax(0, 1fr)
             );
-            grid-auto-rows: minmax(
-                ${settings.MINIMUM_SLOT_HEIGHT}px,
-                auto
-            );
+            grid-auto-rows: auto;
             gap: ${settings.GRID_GAP}px;
             width: 100%;
             min-width: 0;
             height: auto !important;
-            min-height: 0;
+            min-height: 0 !important;
             max-height: none !important;
             align-items: stretch;
             box-sizing: border-box;
@@ -254,7 +244,7 @@ function injectStyles(settings) {
             flex-direction: column;
             width: 100% !important;
             height: auto !important;
-            min-height: ${settings.MINIMUM_SLOT_HEIGHT}px !important;
+            min-height: 0 !important;
             max-height: none !important;
             min-width: 0;
             align-items: stretch !important;
@@ -271,10 +261,10 @@ function injectStyles(settings) {
         .project-image-slot > .screenshot-card {
             position: relative !important;
             display: block !important;
-            flex: 1 1 auto;
+            flex: 0 1 auto;
             width: 100% !important;
             height: auto !important;
-            min-height: ${settings.MINIMUM_SLOT_HEIGHT}px !important;
+            min-height: 0 !important;
             max-height: none !important;
             min-width: 0;
             overflow: visible !important;
@@ -324,6 +314,7 @@ function injectStyles(settings) {
         .project-image-slot[data-slot-empty="false"] {
             border: 1px solid #444;
             height: auto !important;
+            min-height: 0 !important;
             max-height: none !important;
             overflow: visible !important;
         }
@@ -338,7 +329,7 @@ function injectStyles(settings) {
             position: relative !important;
             width: 100% !important;
             height: auto !important;
-            min-height: ${settings.MINIMUM_SLOT_HEIGHT}px !important;
+            min-height: 0 !important;
             max-height: none !important;
             overflow: visible !important;
             box-sizing: border-box;

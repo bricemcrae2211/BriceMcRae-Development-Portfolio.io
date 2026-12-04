@@ -7,26 +7,16 @@
    PURPOSE:
    01. Load game-image-card.html.
    02. Find every screenshot slot.
-   03. Insert one card into every slot.
-   04. Read the original screenshot path from project JSON.
-   05. Get the project folder name from each slot's jsonFolderPath.
-   06. Build the relative image path:
-       ../projects/PROJECT_FOLDER/ORIGINAL_IMAGE_PATH
-   07. Resolve that path from THIS JAVASCRIPT FILE.
-   08. Load the image into the existing screenshot IMG.
-   09. ALWAYS display the actual relative image path.
-   10. Display CANNOT FIND PHOTO if the image fails to load.
+   03. Create one card for every slot.
+   04. Insert the card into its existing slot.
+   05. Display the game title.
+   06. Wait for the screenshot image loader to process images.
 
-   IMPORTANT:
-   - Every card uses its own jsonFolderPath.
-   - Every card uses its own imageIndex.
-   - Card 1 uses screenshot path 1.
-   - Card 2 uses screenshot path 2.
-   - Card 3 uses screenshot path 3.
-   - Does not use the game title as a folder name.
-   - Does not replace the original JSON image path.
-   - Does not create another screenshot area.
-   - Image URL is resolved from this JS file.
+   DOES NOT:
+   - Read screenshot image paths.
+   - Build image paths.
+   - Load images.
+   - Change the JSON.
 ========================================================= */
 
 
@@ -40,75 +30,27 @@ const SLOT_SELECTOR =
 const CARD_SELECTOR =
     ".screenshot-card";
 
-const IMAGE_SELECTOR =
-    ".screenshot-image";
-
-const IMAGE_CONTAINER_SELECTOR =
-    ".screenshot-image-container";
-
 
 /* =========================================================
    SCRIPT LOCATION
-
-   ALL IMAGE URLS ARE RESOLVED FROM THIS FILE.
-
-   game-page/game-image-card-loader.js
-
-   ../projects/
-
-   HTML DOCUMENT LOCATION IS NOT USED.
 ========================================================= */
 
-function getScriptURL() {
+const CARD_LOADER_SCRIPT =
+    document.currentScript;
 
-    const scripts =
-        document.querySelectorAll("script");
-
-    for (const script of scripts) {
-
-        if (
-            script.src &&
-            script.src.includes("game-image-card-loader.js")
-        ) {
-
-            return new URL(script.src);
-        }
-    }
-
-    const currentScript =
-        document.currentScript;
-
-    if (
-        currentScript &&
-        currentScript.src
-    ) {
-
-        return new URL(currentScript.src);
-    }
-
-    console.error(
-        "[GameImageCardLoader] Could not find game-image-card-loader.js."
-    );
-
-    return new URL(
-        window.location.href
-    );
-}
-
-
-const SCRIPT_URL =
-    getScriptURL();
+const CARD_LOADER_URL =
+    CARD_LOADER_SCRIPT?.src
+        ? new URL(CARD_LOADER_SCRIPT.src)
+        : new URL(window.location.href);
 
 
 /* =========================================================
    CARD HTML LOCATION
-
-   Keep original card HTML location.
 ========================================================= */
 
 const CARD_HTML_URL = new URL(
     "../01-Html's/Htmls/game-page/game-image-card.html",
-    SCRIPT_URL
+    CARD_LOADER_URL
 ).href;
 
 
@@ -122,7 +64,7 @@ let cardHTMLLoaded = false;
 
 let cardHTMLLoadingPromise = null;
 
-let mutationObserver = null;
+let cardObserver = null;
 
 
 /* =========================================================
@@ -141,15 +83,13 @@ function getProjectJSON() {
             const project =
                 window.ProjectImageSlotCreator.getProject();
 
-            if (project) {
-                return project;
-            }
+            if (project) return project;
         }
 
     } catch (error) {
 
         console.warn(
-            "[GameImageCardLoader] ProjectImageSlotCreator read failed:",
+            "[GameImageCardLoader] ProjectImageSlotCreator:",
             error
         );
     }
@@ -173,7 +113,7 @@ function getProjectJSON() {
     } catch (error) {
 
         console.warn(
-            "[GameImageCardLoader] ProjectInformationLoader read failed:",
+            "[GameImageCardLoader] ProjectInformationLoader:",
             error
         );
     }
@@ -201,14 +141,12 @@ function waitForProjectInformation(timeout = 10000) {
             if (projectJSON) {
 
                 resolve(projectJSON);
-
                 return;
             }
 
             if (Date.now() - startTime >= timeout) {
 
                 resolve(null);
-
                 return;
             }
 
@@ -226,11 +164,7 @@ function waitForProjectInformation(timeout = 10000) {
 
 function getGameTitle(projectJSON) {
 
-    if (
-        !projectJSON ||
-        typeof projectJSON !== "object"
-    ) {
-
+    if (!projectJSON) {
         return "NO TITLE";
     }
 
@@ -260,252 +194,16 @@ function getGameTitle(projectJSON) {
 
 
 /* =========================================================
-   GET ORIGINAL IMAGE PATH FROM JSON ENTRY
-========================================================= */
-
-function getImagePath(entry) {
-
-    if (typeof entry === "string") {
-
-        return entry.trim();
-    }
-
-    if (
-        !entry ||
-        typeof entry !== "object"
-    ) {
-
-        return "";
-    }
-
-    const possiblePaths = [
-        entry.path,
-        entry.imagePath,
-        entry.image,
-        entry.src,
-        entry.url,
-        entry.filePath,
-        entry.file
-    ];
-
-    for (const path of possiblePaths) {
-
-        if (
-            typeof path === "string" &&
-            path.trim()
-        ) {
-
-            return path.trim();
-        }
-    }
-
-    return "";
-}
-
-
-/* =========================================================
-   GET PROJECT FOLDER NAME
-
-   Reads the folder path stored by THIS INDIVIDUAL SLOT.
-
-   Examples:
-   projects/asfas/
-   http://127.0.0.1:5500/site/projects/asfas/
-
-   Returns:
-   asfas
-
-   Each card gets its own folder name.
-========================================================= */
-
-function getProjectFolderName(slot) {
-
-    const folderPath = (
-        slot?.dataset?.jsonFolderPath || ""
-    )
-        .trim()
-        .replace(/\\/g, "/")
-        .split(/[?#]/)[0]
-        .replace(/\/+$/, "");
-
-    const folderParts = folderPath
-        .split("/")
-        .filter(Boolean);
-
-    return folderParts.length > 0
-        ? folderParts[folderParts.length - 1]
-        : "";
-}
-
-
-/* =========================================================
-   BUILD ACTUAL RELATIVE IMAGE PATH
-
-   REQUIRED FORMAT:
-   ../projects/PROJECT_FOLDER/IMAGE_PATH
-
-   Example:
-   ../projects/asfas/images/screenshots/screenshot_01.png
-
-   IMPORTANT:
-   The folder comes from this individual slot.
-   The image path comes from this card's JSON entry.
-========================================================= */
-
-function buildImagePath(slot, originalImagePath) {
-
-    const projectFolder =
-        getProjectFolderName(slot);
-
-    const imagePath = (
-        typeof originalImagePath === "string" &&
-        originalImagePath.trim()
-    )
-        ? originalImagePath
-            .trim()
-            .replace(/\\/g, "/")
-            .replace(/^\/+/, "")
-        : "";
-
-
-    if (!projectFolder) {
-
-        console.error(
-            "[GameImageCardLoader] Project folder name was not found.",
-            slot
-        );
-
-        return "";
-    }
-
-
-    if (!imagePath) {
-
-        console.error(
-            "[GameImageCardLoader] Original screenshot path was not found.",
-            slot
-        );
-
-        return "";
-    }
-
-
-    /* Remove leading relative directory markers. */
-
-    const normalizedImagePath =
-        imagePath.replace(/^(\.\.\/)+/, "");
-
-
-    /* Avoid adding the project folder twice. */
-
-    const projectPrefix =
-        "projects/" + projectFolder + "/";
-
-
-    let finalImagePath;
-
-
-    if (
-        normalizedImagePath.startsWith(projectPrefix)
-    ) {
-
-        finalImagePath =
-            "../" + normalizedImagePath;
-
-    } else if (
-        normalizedImagePath.startsWith(projectFolder + "/")
-    ) {
-
-        finalImagePath =
-            "../projects/" + normalizedImagePath;
-
-    } else {
-
-        finalImagePath =
-            "../projects/" +
-            projectFolder +
-            "/" +
-            normalizedImagePath;
-    }
-
-
-    console.log(
-        "[GameImageCardLoader] Relative image path:",
-        finalImagePath
-    );
-
-
-    return finalImagePath;
-}
-
-
-/* =========================================================
-   RESOLVE IMAGE PATH FROM THIS JAVASCRIPT FILE
-
-   This is the important URL correction.
-
-   The relative path remains:
-   ../projects/PROJECT_FOLDER/IMAGE_PATH
-
-   But the browser image URL is resolved against:
-   game-image-card-loader.js
-
-   NOT against the HTML document.
-========================================================= */
-
-function resolveImagePathFromScript(relativeImagePath) {
-
-    if (
-        typeof relativeImagePath !== "string" ||
-        !relativeImagePath.trim()
-    ) {
-
-        return "";
-    }
-
-    try {
-
-        const finalURL = new URL(
-            relativeImagePath,
-            SCRIPT_URL
-        );
-
-        console.log(
-            "[GameImageCardLoader] Image URL resolved from JS:",
-            finalURL.href
-        );
-
-        return finalURL.href;
-
-    } catch (error) {
-
-        console.error(
-            "[GameImageCardLoader] Could not resolve image path from JS:",
-            relativeImagePath,
-            error
-        );
-
-        return "";
-    }
-}
-
-
-/* =========================================================
    LOAD CARD HTML
 ========================================================= */
 
 async function loadCardHTML() {
 
-    if (
-        cardHTMLLoaded &&
-        cardDocument
-    ) {
-
+    if (cardHTMLLoaded && cardDocument) {
         return cardDocument;
     }
 
     if (cardHTMLLoadingPromise) {
-
         return cardHTMLLoadingPromise;
     }
 
@@ -532,25 +230,18 @@ async function loadCardHTML() {
             }
 
 
-            const html =
-                await response.text();
+            const html = await response.text();
 
-            const parser =
-                new DOMParser();
+            const parser = new DOMParser();
 
             const parsedDocument =
-                parser.parseFromString(
-                    html,
-                    "text/html"
-                );
+                parser.parseFromString(html, "text/html");
 
 
-            if (
-                !parsedDocument.querySelector(CARD_SELECTOR)
-            ) {
+            if (!parsedDocument.querySelector(CARD_SELECTOR)) {
 
                 throw new Error(
-                    "The .screenshot-card element was not found."
+                    ".screenshot-card was not found in game-image-card.html."
                 );
             }
 
@@ -614,10 +305,14 @@ async function loadCardHTML() {
             }
 
 
-            cardDocument =
-                parsedDocument;
+            cardDocument = parsedDocument;
 
             cardHTMLLoaded = true;
+
+            console.log(
+                "[GameImageCardLoader] Card HTML loaded:",
+                CARD_HTML_URL
+            );
 
             return cardDocument;
 
@@ -664,356 +359,29 @@ function createCardElement() {
 
 
 /* =========================================================
-   GET EXISTING IMAGE ELEMENT
+   FIND SCREENSHOT SLOTS
 ========================================================= */
 
-function getImageElement(card) {
+function getScreenshotSlots() {
 
-    if (!card) {
-        return null;
-    }
-
-    return card.querySelector(
-        IMAGE_SELECTOR
+    return Array.from(
+        document.querySelectorAll(SLOT_SELECTOR)
     );
-}
-
-
-/* =========================================================
-   DISPLAY IMAGE PATH
-
-   IMPORTANT:
-   Displays the relative path generated by buildImagePath().
-
-   This is kept exactly as your original path system.
-
-   It does not display a different path or use the HTML
-   document to construct the path.
-========================================================= */
-
-function displayImagePath(card, imagePath) {
-
-    const imageContainer =
-        card.querySelector(IMAGE_CONTAINER_SELECTOR);
-
-    if (!imageContainer) {
-
-        console.error(
-            "[GameImageCardLoader] Screenshot image container not found.",
-            card
-        );
-
-        return;
-    }
-
-
-    let pathElement =
-        imageContainer.querySelector(
-            ".screenshot-image-path"
-        );
-
-
-    if (!pathElement) {
-
-        pathElement =
-            document.createElement("pre");
-
-        pathElement.className =
-            "screenshot-image-path";
-
-        imageContainer.appendChild(pathElement);
-    }
-
-
-    pathElement.textContent =
-        imagePath || "NO IMAGE PATH FOUND";
-
-
-    pathElement.dataset.imagePath =
-        imagePath || "";
-}
-
-
-/* =========================================================
-   DISPLAY PHOTO STATUS
-
-   Uses the existing screenshot image area.
-========================================================= */
-
-function displayPhotoStatus(card, status) {
-
-    const imageContainer =
-        card.querySelector(IMAGE_CONTAINER_SELECTOR);
-
-    if (!imageContainer) {
-        return;
-    }
-
-
-    let statusElement =
-        imageContainer.querySelector(
-            ".screenshot-image-status"
-        );
-
-
-    if (!statusElement) {
-
-        statusElement =
-            document.createElement("div");
-
-        statusElement.className =
-            "screenshot-image-status";
-
-        imageContainer.appendChild(statusElement);
-    }
-
-
-    statusElement.textContent = status;
-
-    statusElement.dataset.status = status;
-}
-
-
-/* =========================================================
-   SET ACTUAL IMAGE SOURCE
-
-   01. Display the original relative path.
-   02. Resolve the image URL from this JS file.
-   03. Set the existing IMG src.
-   04. Keep the relative path visible if loading fails.
-========================================================= */
-
-function setScreenshotImage(card, relativeImagePath) {
-
-    const image =
-        getImageElement(card);
-
-    if (!image) {
-
-        console.error(
-            "[GameImageCardLoader] Existing .screenshot-image element was not found.",
-            card
-        );
-
-        return false;
-    }
-
-
-    /*
-       ALWAYS DISPLAY THE RELATIVE PATH FIRST.
-
-       This is the path produced by your original system.
-    */
-
-    displayImagePath(
-        card,
-        relativeImagePath
-    );
-
-
-    if (!relativeImagePath) {
-
-        image.removeAttribute("src");
-
-        image.alt = "CANNOT FIND PHOTO";
-
-        image.dataset.imagePathStatus = "missing";
-
-        displayPhotoStatus(
-            card,
-            "CANNOT FIND PHOTO"
-        );
-
-        return false;
-    }
-
-
-    /*
-       RESOLVE FROM THIS JAVASCRIPT FILE.
-
-       Do not assign the relative path directly to img.src,
-       because that would resolve against the HTML page.
-    */
-
-    const absoluteImageURL =
-        resolveImagePathFromScript(relativeImagePath);
-
-
-    if (!absoluteImageURL) {
-
-        image.removeAttribute("src");
-
-        image.dataset.imagePathStatus = "failed";
-
-        displayPhotoStatus(
-            card,
-            "CANNOT FIND PHOTO"
-        );
-
-        return false;
-    }
-
-
-    image.dataset.imagePath =
-        relativeImagePath;
-
-    image.dataset.imageURL =
-        absoluteImageURL;
-
-    image.dataset.imagePathStatus =
-        "loading";
-
-    image.alt =
-        "Game screenshot";
-
-
-    displayPhotoStatus(
-        card,
-        "LOADING PHOTO..."
-    );
-
-
-    /* HANDLE SUCCESSFUL IMAGE LOAD. */
-
-    image.onload = () => {
-
-        image.dataset.imagePathStatus =
-            "loaded";
-
-        displayPhotoStatus(
-            card,
-            "PHOTO FOUND"
-        );
-
-        console.log(
-            "[GameImageCardLoader] Screenshot loaded:",
-            absoluteImageURL
-        );
-    };
-
-
-    /* HANDLE FAILED IMAGE LOAD. */
-
-    image.onerror = () => {
-
-        image.dataset.imagePathStatus =
-            "failed";
-
-        displayPhotoStatus(
-            card,
-            "CANNOT FIND PHOTO"
-        );
-
-        /*
-           Keep the original relative path visible.
-        */
-
-        displayImagePath(
-            card,
-            relativeImagePath
-        );
-
-        console.error(
-            "[GameImageCardLoader] CANNOT FIND PHOTO:",
-            absoluteImageURL
-        );
-    };
-
-
-    /*
-       SET THE IMAGE SOURCE.
-
-       This URL was resolved from SCRIPT_URL.
-    */
-
-    image.src =
-        absoluteImageURL;
-
-    return true;
-}
-
-
-/* =========================================================
-   GET ORIGINAL SCREENSHOT ENTRY
-
-   Each card uses its own screenshot index.
-
-   Card 1 -> screenshots[0]
-   Card 2 -> screenshots[1]
-   Card 3 -> screenshots[2]
-
-   If the slot creator already supplied an original entry,
-   use that exact entry instead.
-========================================================= */
-
-function getScreenshotEntry(slot, projectJSON) {
-
-    const storedInformation =
-        slot?._projectImageInformation;
-
-
-    if (
-        storedInformation &&
-        storedInformation.originalEntry !== undefined
-    ) {
-
-        return storedInformation.originalEntry;
-    }
-
-
-    const imageIndex =
-        Number(slot?.dataset?.imageIndex);
-
-
-    const screenshots =
-        projectJSON?.projectImages?.screenshots;
-
-
-    if (
-        !Array.isArray(screenshots) ||
-        !Number.isInteger(imageIndex) ||
-        imageIndex < 0 ||
-        imageIndex >= screenshots.length
-    ) {
-
-        console.error(
-            "[GameImageCardLoader] Screenshot entry not found for this card:",
-            {
-                imageIndex,
-                slot
-            }
-        );
-
-        return null;
-    }
-
-
-    return screenshots[imageIndex];
 }
 
 
 /* =========================================================
    INSERT CARD INTO SLOT
-
-   Each card:
-   - Uses its own slot.
-   - Gets its own project folder.
-   - Gets its own screenshot index.
-   - Gets its own original JSON image path.
 ========================================================= */
 
 function insertCard(slot, projectJSON) {
 
-    if (!slot) {
-        return false;
-    }
-
-    if (!projectJSON) {
+    if (!slot || !projectJSON) {
         return false;
     }
 
 
-    /* FIND OR CREATE CARD. */
+    /* DO NOT INSERT A SECOND CARD. */
 
     let card =
         slot.querySelector(CARD_SELECTOR);
@@ -1021,15 +389,9 @@ function insertCard(slot, projectJSON) {
 
     if (!card) {
 
-        card =
-            createCardElement();
+        card = createCardElement();
 
         if (!card) {
-
-            console.error(
-                "[GameImageCardLoader] Could not create screenshot card."
-            );
-
             return false;
         }
 
@@ -1037,7 +399,7 @@ function insertCard(slot, projectJSON) {
     }
 
 
-    /* GET GAME TITLE. */
+    /* SET GAME TITLE. */
 
     const gameTitle =
         getGameTitle(projectJSON);
@@ -1056,72 +418,19 @@ function insertCard(slot, projectJSON) {
     }
 
 
-    /* GET THIS CARD'S ORIGINAL JSON SCREENSHOT ENTRY. */
-
-    const screenshotEntry =
-        getScreenshotEntry(
-            slot,
-            projectJSON
-        );
-
-
-    const originalImagePath =
-        getImagePath(screenshotEntry);
-
-
-    /*
-       GET THIS CARD'S PROJECT FOLDER.
-
-       Do not share the folder value between cards.
-    */
-
-    const projectFolder =
-        getProjectFolderName(slot);
-
-
-    /*
-       BUILD THIS CARD'S RELATIVE IMAGE PATH.
-
-       The original per-slot path system is preserved.
-    */
-
-    const finalImagePath =
-        buildImagePath(
-            slot,
-            originalImagePath
-        );
-
-
-    /*
-       LOAD THIS CARD'S IMAGE.
-
-       setScreenshotImage resolves the relative path
-       from game-image-card-loader.js.
-    */
-
-    setScreenshotImage(
-        card,
-        finalImagePath
-    );
-
-
-    /* UPDATE SLOT STATE. */
+    /* MARK CARD AS CREATED. */
 
     slot.dataset.cardLoaded = "true";
 
     slot.dataset.slotEmpty = "false";
 
 
-    /* DEBUG INFORMATION. */
-
     console.log(
-        "[GameImageCardLoader] Screenshot card processed:",
+        "[GameImageCardLoader] Card inserted:",
         {
-            cardIndex: slot.dataset.imageIndex,
-            projectFolder: projectFolder,
-            originalImagePath: originalImagePath,
-            relativeImagePath: finalImagePath,
-            resolvedImageURL: resolveImagePathFromScript(finalImagePath)
+            imageIndex: slot.dataset.imageIndex,
+            card: card,
+            slot: slot
         }
     );
 
@@ -1131,19 +440,7 @@ function insertCard(slot, projectJSON) {
 
 
 /* =========================================================
-   FIND ALL SCREENSHOT SLOTS
-========================================================= */
-
-function getScreenshotSlots() {
-
-    return Array.from(
-        document.querySelectorAll(SLOT_SELECTOR)
-    );
-}
-
-
-/* =========================================================
-   LOAD ALL SCREENSHOT CARDS
+   LOAD ALL CARDS
 ========================================================= */
 
 async function loadCards() {
@@ -1152,39 +449,21 @@ async function loadCards() {
 
         await loadCardHTML();
 
-
         const projectJSON =
             await waitForProjectInformation();
-
-
-        const slots =
-            getScreenshotSlots();
-
-
-        if (slots.length === 0) {
-
-            console.warn(
-                "[GameImageCardLoader] No screenshot slots found."
-            );
-
-            return;
-        }
-
 
         if (!projectJSON) {
 
             console.error(
-                "[GameImageCardLoader] Project JSON could not be found. Waiting for project information."
+                "[GameImageCardLoader] Project JSON not found."
             );
-
-            /*
-               Do not mark slots as loaded without JSON.
-               The observer or a later event can retry.
-            */
 
             return;
         }
 
+
+        const slots =
+            getScreenshotSlots();
 
         let insertedCount = 0;
 
@@ -1208,7 +487,7 @@ async function loadCards() {
             insertedCount,
             "of",
             slots.length,
-            "screenshot cards."
+            "cards."
         );
 
 
@@ -1228,42 +507,54 @@ async function loadCards() {
 
 async function handleNewSlots() {
 
-    const projectJSON =
-        getProjectJSON();
+    const slots = getScreenshotSlots();
+
+    const needsCards = slots.some(slot => {
+
+        return (
+            slot.dataset.cardLoaded !== "true" ||
+            !slot.querySelector(CARD_SELECTOR)
+        );
+    });
 
 
-    if (!projectJSON) {
+    if (!needsCards) {
         return;
     }
 
 
-    if (!cardHTMLLoaded) {
+    try {
 
-        try {
+        await loadCardHTML();
 
-            await loadCardHTML();
+        const projectJSON =
+            getProjectJSON();
 
-        } catch (error) {
-
+        if (!projectJSON) {
             return;
         }
-    }
 
 
-    for (const slot of getScreenshotSlots()) {
+        for (const slot of slots) {
 
-        if (
-            slot.dataset.cardLoaded === "true" &&
-            slot.querySelector(CARD_SELECTOR)
-        ) {
+            if (
+                slot.dataset.cardLoaded === "true" &&
+                slot.querySelector(CARD_SELECTOR)
+            ) {
+                continue;
+            }
 
-            continue;
+            insertCard(
+                slot,
+                projectJSON
+            );
         }
 
+    } catch (error) {
 
-        insertCard(
-            slot,
-            projectJSON
+        console.error(
+            "[GameImageCardLoader] New slot processing failed:",
+            error
         );
     }
 }
@@ -1275,32 +566,30 @@ async function handleNewSlots() {
 
 function startMutationObserver() {
 
-    if (mutationObserver) {
+    if (cardObserver) {
         return;
     }
 
 
-    mutationObserver =
-        new MutationObserver(() => {
+    cardObserver = new MutationObserver(() => {
 
-            const needsCards =
-                getScreenshotSlots().some(slot => {
+        const needsCards =
+            getScreenshotSlots().some(slot => {
 
-                    return (
-                        slot.dataset.cardLoaded !== "true" ||
-                        !slot.querySelector(CARD_SELECTOR)
-                    );
-                });
-
-
-            if (needsCards) {
-
-                handleNewSlots();
-            }
-        });
+                return (
+                    slot.dataset.cardLoaded !== "true" ||
+                    !slot.querySelector(CARD_SELECTOR)
+                );
+            });
 
 
-    mutationObserver.observe(
+        if (needsCards) {
+            handleNewSlots();
+        }
+    });
+
+
+    cardObserver.observe(
         document.body,
         {
             childList: true,
@@ -1318,7 +607,6 @@ document.addEventListener(
     "projectImageSlotsCreated",
     loadCards
 );
-
 
 window.addEventListener(
     "projectImageSlotsCreated",
@@ -1348,24 +636,12 @@ window.GameImageCardLoader = {
 
     getProjectJSON: getProjectJSON,
 
-    getProjectFolderName: getProjectFolderName,
-
-    buildImagePath: buildImagePath,
-
-    resolveImagePathFromScript: resolveImagePathFromScript,
-
-    setScreenshotImage: setScreenshotImage,
-
-    displayImagePath: displayImagePath,
-
-    displayPhotoStatus: displayPhotoStatus,
-
-    getScriptURL: function () {
-        return SCRIPT_URL.href;
-    },
-
     getCardHTMLURL: function () {
         return CARD_HTML_URL;
+    },
+
+    getScriptURL: function () {
+        return CARD_LOADER_URL.href;
     }
 };
 
@@ -1374,21 +650,22 @@ window.GameImageCardLoader = {
    INITIALIZE
 ========================================================= */
 
-function initialize() {
+function initializeGameImageCardLoader() {
 
     console.log(
         "[GameImageCardLoader] Initializing."
     );
 
     console.log(
-        "[GameImageCardLoader] Script location:",
-        SCRIPT_URL.href
+        "[GameImageCardLoader] Script:",
+        CARD_LOADER_URL.href
     );
 
     console.log(
-        "[GameImageCardLoader] Card HTML location:",
+        "[GameImageCardLoader] Card HTML:",
         CARD_HTML_URL
     );
+
 
     startMutationObserver();
 
@@ -1400,7 +677,7 @@ if (document.readyState === "loading") {
 
     document.addEventListener(
         "DOMContentLoaded",
-        initialize,
+        initializeGameImageCardLoader,
         {
             once: true
         }
@@ -1408,5 +685,5 @@ if (document.readyState === "loading") {
 
 } else {
 
-    initialize();
+    initializeGameImageCardLoader();
 }
