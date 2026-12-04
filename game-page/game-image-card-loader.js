@@ -6,17 +6,15 @@
 
    PURPOSE:
    01. Load game-image-card.html.
-   02. Find every screenshot slot.
-   03. Create one card for every slot.
-   04. Insert the card into its existing slot.
-   05. Display the game title.
-   06. Wait for the screenshot image loader to process images.
+   02. Find screenshot slots.
+   03. Clone the HTML card.
+   04. Insert one card into each slot.
 
    DOES NOT:
-   - Read screenshot image paths.
-   - Build image paths.
+   - Read JSON.
+   - Read image paths.
    - Load images.
-   - Change the JSON.
+   - Modify screenshot information.
 ========================================================= */
 
 
@@ -32,25 +30,17 @@ const CARD_SELECTOR =
 
 
 /* =========================================================
-   SCRIPT LOCATION
+   FILE LOCATIONS
 ========================================================= */
 
-const CARD_LOADER_SCRIPT =
-    document.currentScript;
-
-const CARD_LOADER_URL =
-    CARD_LOADER_SCRIPT?.src
-        ? new URL(CARD_LOADER_SCRIPT.src)
-        : new URL(window.location.href);
-
-
-/* =========================================================
-   CARD HTML LOCATION
-========================================================= */
+const SCRIPT_URL = new URL(
+    document.currentScript.src,
+    window.location.href
+);
 
 const CARD_HTML_URL = new URL(
     "../01-Html's/Htmls/game-page/game-image-card.html",
-    CARD_LOADER_URL
+    SCRIPT_URL
 ).href;
 
 
@@ -58,303 +48,115 @@ const CARD_HTML_URL = new URL(
    STATE
 ========================================================= */
 
-let cardDocument = null;
-
-let cardHTMLLoaded = false;
-
-let cardHTMLLoadingPromise = null;
-
-let cardObserver = null;
+let cardTemplate = null;
+let cardLoadingPromise = null;
 
 
 /* =========================================================
-   GET PROJECT JSON
-========================================================= */
-
-function getProjectJSON() {
-
-    try {
-
-        if (
-            window.ProjectImageSlotCreator &&
-            typeof window.ProjectImageSlotCreator.getProject === "function"
-        ) {
-
-            const project =
-                window.ProjectImageSlotCreator.getProject();
-
-            if (project) return project;
-        }
-
-    } catch (error) {
-
-        console.warn(
-            "[GameImageCardLoader] ProjectImageSlotCreator:",
-            error
-        );
-    }
-
-
-    try {
-
-        if (
-            window.ProjectInformationLoader &&
-            typeof window.ProjectInformationLoader.get === "function"
-        ) {
-
-            const information =
-                window.ProjectInformationLoader.get();
-
-            if (information?.projectJSON) {
-                return information.projectJSON;
-            }
-        }
-
-    } catch (error) {
-
-        console.warn(
-            "[GameImageCardLoader] ProjectInformationLoader:",
-            error
-        );
-    }
-
-
-    return null;
-}
-
-
-/* =========================================================
-   WAIT FOR PROJECT JSON
-========================================================= */
-
-function waitForProjectInformation(timeout = 10000) {
-
-    return new Promise(resolve => {
-
-        const startTime = Date.now();
-
-        function check() {
-
-            const projectJSON =
-                getProjectJSON();
-
-            if (projectJSON) {
-
-                resolve(projectJSON);
-                return;
-            }
-
-            if (Date.now() - startTime >= timeout) {
-
-                resolve(null);
-                return;
-            }
-
-            setTimeout(check, 100);
-        }
-
-        check();
-    });
-}
-
-
-/* =========================================================
-   GET GAME TITLE
-========================================================= */
-
-function getGameTitle(projectJSON) {
-
-    if (!projectJSON) {
-        return "NO TITLE";
-    }
-
-    const titles = [
-        projectJSON.projectName,
-        projectJSON.gameTitle,
-        projectJSON.title,
-        projectJSON.name,
-        projectJSON.project?.projectName,
-        projectJSON.project?.title,
-        projectJSON.project?.name
-    ];
-
-    for (const title of titles) {
-
-        if (
-            typeof title === "string" &&
-            title.trim()
-        ) {
-
-            return title.trim();
-        }
-    }
-
-    return "NO TITLE";
-}
-
-
-/* =========================================================
-   LOAD CARD HTML
+   LOAD HTML CARD
 ========================================================= */
 
 async function loadCardHTML() {
 
-    if (cardHTMLLoaded && cardDocument) {
-        return cardDocument;
+    if (cardTemplate) {
+        return cardTemplate;
     }
 
-    if (cardHTMLLoadingPromise) {
-        return cardHTMLLoadingPromise;
+    if (cardLoadingPromise) {
+        return cardLoadingPromise;
     }
 
+    cardLoadingPromise = (async () => {
 
-    cardHTMLLoadingPromise = (async () => {
+        const response = await fetch(
+            CARD_HTML_URL,
+            {
+                method: "GET",
+                cache: "no-cache"
+            }
+        );
 
-        try {
-
-            const response = await fetch(
-                CARD_HTML_URL,
-                {
-                    method: "GET",
-                    cache: "no-store"
-                }
+        if (!response.ok) {
+            throw new Error(
+                "Failed to load game-image-card.html: HTTP " +
+                response.status
             );
-
-
-            if (!response.ok) {
-
-                throw new Error(
-                    "Could not load game-image-card.html. HTTP " +
-                    response.status
-                );
-            }
-
-
-            const html = await response.text();
-
-            const parser = new DOMParser();
-
-            const parsedDocument =
-                parser.parseFromString(html, "text/html");
-
-
-            if (!parsedDocument.querySelector(CARD_SELECTOR)) {
-
-                throw new Error(
-                    ".screenshot-card was not found in game-image-card.html."
-                );
-            }
-
-
-            /* LOAD LINKED STYLESHEETS */
-
-            const stylesheetLinks =
-                parsedDocument.querySelectorAll(
-                    'link[rel="stylesheet"]'
-                );
-
-
-            for (const link of stylesheetLinks) {
-
-                const stylesheetURL = new URL(
-                    link.getAttribute("href"),
-                    CARD_HTML_URL
-                ).href;
-
-
-                const alreadyLoaded =
-                    Array.from(
-                        document.querySelectorAll(
-                            'link[rel="stylesheet"]'
-                        )
-                    ).some(existing => {
-
-                        return existing.href === stylesheetURL;
-                    });
-
-
-                if (!alreadyLoaded) {
-
-                    const newLink =
-                        document.createElement("link");
-
-                    newLink.rel = "stylesheet";
-
-                    newLink.href = stylesheetURL;
-
-                    document.head.appendChild(newLink);
-                }
-            }
-
-
-            /* LOAD EMBEDDED STYLES */
-
-            const styles =
-                parsedDocument.querySelectorAll("style");
-
-
-            for (const style of styles) {
-
-                const newStyle =
-                    document.createElement("style");
-
-                newStyle.textContent =
-                    style.textContent;
-
-                document.head.appendChild(newStyle);
-            }
-
-
-            cardDocument = parsedDocument;
-
-            cardHTMLLoaded = true;
-
-            console.log(
-                "[GameImageCardLoader] Card HTML loaded:",
-                CARD_HTML_URL
-            );
-
-            return cardDocument;
-
-        } catch (error) {
-
-            console.error(
-                "[GameImageCardLoader] Card HTML loading failed:",
-                error
-            );
-
-            cardDocument = null;
-
-            cardHTMLLoaded = false;
-
-            throw error;
-
-        } finally {
-
-            cardHTMLLoadingPromise = null;
         }
+
+        const html = await response.text();
+
+        const parser = new DOMParser();
+
+        const parsedDocument = parser.parseFromString(
+            html,
+            "text/html"
+        );
+
+        const template = parsedDocument.querySelector(
+            CARD_SELECTOR
+        );
+
+        if (!template) {
+            throw new Error(
+                ".screenshot-card was not found in game-image-card.html."
+            );
+        }
+
+        /* Load the template's linked stylesheets. */
+
+        for (const link of parsedDocument.querySelectorAll(
+            'link[rel="stylesheet"]'
+        )) {
+
+            const stylesheetURL = new URL(
+                link.getAttribute("href"),
+                CARD_HTML_URL
+            ).href;
+
+            const alreadyLoaded = Array.from(
+                document.querySelectorAll(
+                    'link[rel="stylesheet"]'
+                )
+            ).some(existing => existing.href === stylesheetURL);
+
+            if (!alreadyLoaded) {
+
+                const stylesheet = document.createElement("link");
+
+                stylesheet.rel = "stylesheet";
+                stylesheet.href = stylesheetURL;
+
+                document.head.appendChild(stylesheet);
+            }
+        }
+
+        /* Copy embedded styles. */
+
+        for (const style of parsedDocument.querySelectorAll("style")) {
+
+            const newStyle = document.createElement("style");
+
+            newStyle.textContent = style.textContent;
+
+            document.head.appendChild(newStyle);
+        }
+
+        cardTemplate = template;
+
+        console.log(
+            "[GameImageCardLoader] HTML card loaded:",
+            CARD_HTML_URL
+        );
+
+        return cardTemplate;
 
     })();
 
-
-    return cardHTMLLoadingPromise;
-}
-
-
-/* =========================================================
-   CREATE CARD
-========================================================= */
-
-function createCardElement() {
-
-    const templateCard =
-        cardDocument?.querySelector(CARD_SELECTOR);
-
-    if (!templateCard) {
-        return null;
+    try {
+        return await cardLoadingPromise;
+    } finally {
+        cardLoadingPromise = null;
     }
-
-    return templateCard.cloneNode(true);
 }
 
 
@@ -374,73 +176,45 @@ function getScreenshotSlots() {
    INSERT CARD INTO SLOT
 ========================================================= */
 
-function insertCard(slot, projectJSON) {
+function insertCard(slot) {
 
-    if (!slot || !projectJSON) {
+    if (!slot) {
         return false;
     }
 
+    /* Do not insert a duplicate card. */
 
-    /* DO NOT INSERT A SECOND CARD. */
+    if (slot.querySelector(CARD_SELECTOR)) {
 
-    let card =
-        slot.querySelector(CARD_SELECTOR);
+        slot.dataset.cardLoaded = "true";
 
-
-    if (!card) {
-
-        card = createCardElement();
-
-        if (!card) {
-            return false;
-        }
-
-        slot.appendChild(card);
+        return false;
     }
 
+    /* Clone the HTML card. */
 
-    /* SET GAME TITLE. */
+    const card = cardTemplate.cloneNode(true);
 
-    const gameTitle =
-        getGameTitle(projectJSON);
+    /* Insert the card into its existing slot. */
 
+    slot.appendChild(card);
 
-    const titleElement =
-        card.querySelector(
-            "[data-screenshot-title], .screenshot-title"
-        );
-
-
-    if (titleElement) {
-
-        titleElement.textContent =
-            gameTitle;
-    }
-
-
-    /* MARK CARD AS CREATED. */
+    /* Mark the slot as filled. */
 
     slot.dataset.cardLoaded = "true";
-
     slot.dataset.slotEmpty = "false";
-
 
     console.log(
         "[GameImageCardLoader] Card inserted:",
-        {
-            imageIndex: slot.dataset.imageIndex,
-            card: card,
-            slot: slot
-        }
+        slot
     );
-
 
     return true;
 }
 
 
 /* =========================================================
-   LOAD ALL CARDS
+   LOAD CARDS INTO ALL SLOTS
 ========================================================= */
 
 async function loadCards() {
@@ -449,52 +223,29 @@ async function loadCards() {
 
         await loadCardHTML();
 
-        const projectJSON =
-            await waitForProjectInformation();
-
-        if (!projectJSON) {
-
-            console.error(
-                "[GameImageCardLoader] Project JSON not found."
-            );
-
-            return;
-        }
-
-
-        const slots =
-            getScreenshotSlots();
+        const slots = getScreenshotSlots();
 
         let insertedCount = 0;
 
-
         for (const slot of slots) {
 
-            if (
-                insertCard(
-                    slot,
-                    projectJSON
-                )
-            ) {
-
+            if (insertCard(slot)) {
                 insertedCount++;
             }
         }
 
-
         console.log(
             "[GameImageCardLoader] Finished:",
             insertedCount,
-            "of",
+            "cards inserted into",
             slots.length,
-            "cards."
+            "slots."
         );
-
 
     } catch (error) {
 
         console.error(
-            "[GameImageCardLoader] Loading failed:",
+            "[GameImageCardLoader] Failed:",
             error
         );
     }
@@ -502,94 +253,31 @@ async function loadCards() {
 
 
 /* =========================================================
-   HANDLE NEW SLOTS
+   WATCH FOR NEW SCREENSHOT SLOTS
 ========================================================= */
 
-async function handleNewSlots() {
+let slotObserver = null;
 
-    const slots = getScreenshotSlots();
+function startObserver() {
 
-    const needsCards = slots.some(slot => {
-
-        return (
-            slot.dataset.cardLoaded !== "true" ||
-            !slot.querySelector(CARD_SELECTOR)
-        );
-    });
-
-
-    if (!needsCards) {
+    if (slotObserver || !document.body) {
         return;
     }
 
+    slotObserver = new MutationObserver(() => {
 
-    try {
+        const needsCards = getScreenshotSlots().some(slot => {
 
-        await loadCardHTML();
+            return !slot.querySelector(CARD_SELECTOR);
 
-        const projectJSON =
-            getProjectJSON();
-
-        if (!projectJSON) {
-            return;
-        }
-
-
-        for (const slot of slots) {
-
-            if (
-                slot.dataset.cardLoaded === "true" &&
-                slot.querySelector(CARD_SELECTOR)
-            ) {
-                continue;
-            }
-
-            insertCard(
-                slot,
-                projectJSON
-            );
-        }
-
-    } catch (error) {
-
-        console.error(
-            "[GameImageCardLoader] New slot processing failed:",
-            error
-        );
-    }
-}
-
-
-/* =========================================================
-   WATCH FOR NEW SLOTS
-========================================================= */
-
-function startMutationObserver() {
-
-    if (cardObserver) {
-        return;
-    }
-
-
-    cardObserver = new MutationObserver(() => {
-
-        const needsCards =
-            getScreenshotSlots().some(slot => {
-
-                return (
-                    slot.dataset.cardLoaded !== "true" ||
-                    !slot.querySelector(CARD_SELECTOR)
-                );
-            });
-
+        });
 
         if (needsCards) {
-            handleNewSlots();
+            loadCards();
         }
     });
 
-
-    cardObserver.observe(
+    slotObserver.observe(
         document.body,
         {
             childList: true,
@@ -600,15 +288,10 @@ function startMutationObserver() {
 
 
 /* =========================================================
-   SLOT CREATOR EVENTS
+   SLOT CREATOR EVENT
 ========================================================= */
 
 document.addEventListener(
-    "projectImageSlotsCreated",
-    loadCards
-);
-
-window.addEventListener(
     "projectImageSlotsCreated",
     loadCards
 );
@@ -622,27 +305,12 @@ window.GameImageCardLoader = {
 
     load: loadCards,
 
-    reload: async function () {
-
-        getScreenshotSlots().forEach(slot => {
-
-            delete slot.dataset.cardLoaded;
-        });
-
-        await loadCards();
-    },
-
     getSlots: getScreenshotSlots,
-
-    getProjectJSON: getProjectJSON,
 
     getCardHTMLURL: function () {
         return CARD_HTML_URL;
-    },
-
-    getScriptURL: function () {
-        return CARD_LOADER_URL.href;
     }
+
 };
 
 
@@ -650,40 +318,23 @@ window.GameImageCardLoader = {
    INITIALIZE
 ========================================================= */
 
-function initializeGameImageCardLoader() {
+function initialize() {
 
-    console.log(
-        "[GameImageCardLoader] Initializing."
-    );
-
-    console.log(
-        "[GameImageCardLoader] Script:",
-        CARD_LOADER_URL.href
-    );
-
-    console.log(
-        "[GameImageCardLoader] Card HTML:",
-        CARD_HTML_URL
-    );
-
-
-    startMutationObserver();
+    startObserver();
 
     loadCards();
-}
 
+}
 
 if (document.readyState === "loading") {
 
     document.addEventListener(
         "DOMContentLoaded",
-        initializeGameImageCardLoader,
-        {
-            once: true
-        }
+        initialize,
+        { once: true }
     );
 
 } else {
 
-    initializeGameImageCardLoader();
+    initialize();
 }
