@@ -11,6 +11,16 @@
       "path": "videos/demo-reel/qable-sample-1080p-10s.mp4",
       "mimeType": "video/mp4",
       "format": "MP4",
+      "isMainVideo": false
+    },
+    {
+      "title": "Demo Reel",
+      "category": "GAME DEVELOPMENT & PROGRAMMING",
+      "description": "A showcase of my development work, technical skills, and creative projects.",
+      "filename": "demo-reel.mp4",
+      "path": "videos/demo-reel/demo-reel.mp4",
+      "mimeType": "video/mp4",
+      "format": "MP4",
       "isMainVideo": true
     }
   ]
