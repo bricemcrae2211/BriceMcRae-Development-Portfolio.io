@@ -725,7 +725,8 @@
             {
                 type: "project-demo-reel-height",
                 height: Math.ceil(
-                    document.documentElement.scrollHeight
+                    document.querySelector(".demo-reel-page")?.scrollHeight ||
+                    document.body.scrollHeight
                 )
             },
             window.location.origin

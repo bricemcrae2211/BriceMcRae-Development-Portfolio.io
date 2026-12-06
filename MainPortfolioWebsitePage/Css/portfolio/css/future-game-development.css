@@ -3,7 +3,7 @@
    FUTURE GAME DEVELOPMENT
 ===================================== */
 
-/* #portfolioMainContentContainer .future-game-development {
+#portfolioMainContentContainer .future-game-development {
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -12,4 +12,4 @@
     border-radius: 8px;
 
     background: #1b1b1b;
-} */
+}

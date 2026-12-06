@@ -1,0 +1,241 @@
+
+/* =========================================
+   GENERAL SECTION STYLING
+========================================= */
+
+#projectsSectionContainer,
+#addProjectContainer,
+.page-section,
+.future-game-development,
+.demo-reel-container,
+.demo-upload-container,
+.about-me,
+.contact,
+.additional-information {
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    height: auto;
+    min-height: 0;
+    max-height: none;
+
+    padding: 25px;
+
+    background: #1b1b1b;
+
+    border: 1px solid #333333;
+    border-radius: 8px;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   SECTION SPACING
+========================================= */
+
+#projectsSectionContainer,
+#addProjectContainer,
+.page-section,
+.future-game-development,
+.demo-reel-container,
+.demo-upload-container,
+.information-sections,
+.about-me,
+.contact,
+.additional-information {
+
+    margin-bottom: 30px;
+
+}
+
+
+/* =========================================
+   SECTION TITLES
+========================================= */
+
+.section-title {
+
+    margin-bottom: 18px;
+
+    color: #00aaff;
+
+    font-size: 26px;
+    font-weight: bold;
+
+}
+
+
+/* =========================================
+   PROJECT AREA
+   Height follows its contents
+========================================= */
+
+#projectsSectionContainer,
+#projectsSection,
+#projectDirectory,
+#projectCardsContainer {
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   PROJECT GROUP
+   Each group grows to fit its children
+========================================= */
+
+.projectGroup {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: stretch;
+
+    width: 100%;
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   PROJECT CARD SLOT
+========================================= */
+
+.projectCardSlot {
+
+    width: 100%;
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    flex: 0 0 auto;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   PROJECT CARD IFRAME
+   Preserve its dynamically assigned height
+========================================= */
+
+.projectCardFrame {
+
+    display: block;
+
+    width: 100%;
+
+    min-height: 0;
+
+    max-width: 100%;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   PROJECT DEBUG SLOT
+========================================= */
+
+.projectDebugSlot {
+
+    width: 100%;
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    flex: 0 0 auto;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   DEBUG INFORMATION
+========================================= */
+
+.projectJsonOutput,
+[data-project-debug-area] {
+
+    display: block;
+
+    width: 100%;
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    box-sizing: border-box;
+
+}
+
+
+/* =========================================
+   JSON CONTENT
+========================================= */
+
+.projectJsonOutput pre,
+[data-project-debug-area] pre {
+
+    display: block;
+
+    width: 100%;
+
+    height: auto !important;
+
+    min-height: 0 !important;
+
+    max-height: none !important;
+
+    box-sizing: border-box;
+
+    overflow-x: auto;
+
+    overflow-y: visible;
+
+}
+
+
+/* =========================================
+   PROJECT AREA OVERFLOW
+========================================= */
+
+#projectsSectionContainer,
+#projectsSection,
+#projectDirectory,
+#projectCardsContainer,
+.projectGroup {
+
+    overflow: visible !important;
+
+}

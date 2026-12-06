@@ -1,0 +1,144 @@
+
+<button
+    type="button"
+    class="text-edit-pencil-button"
+    data-text-edit-control="true"
+    aria-label="Edit text"
+    title="Edit text"
+    onclick="
+        const pencil = this;
+        const slot = pencil.parentElement;
+
+        slot.dispatchEvent(new CustomEvent('textEditPencilClicked', {
+            bubbles: true,
+            detail: { slot: slot }
+        }));
+
+        const controls = document.createElement('span');
+        controls.className = 'text-edit-action-buttons';
+
+        function createAction(symbol, className, label, eventName) {
+
+            const buttonSlot = document.createElement('span');
+            buttonSlot.className = 'text-edit-action-slot';
+
+            const button = document.createElement('button');
+
+            button.type = 'button';
+            button.className = className;
+            button.textContent = symbol;
+            button.setAttribute('aria-label', label);
+            button.title = label;
+
+            button.addEventListener('click', function () {
+
+                slot.dispatchEvent(new CustomEvent(eventName, {
+                    bubbles: true,
+                    detail: { slot: slot }
+                }));
+
+                controls.replaceWith(pencil);
+
+                slot.style.width = '14px';
+                slot.style.minWidth = '14px';
+            });
+
+            buttonSlot.appendChild(button);
+
+            return buttonSlot;
+        }
+
+        controls.appendChild(
+            createAction(
+                '✓',
+                'text-edit-check-button',
+                'Confirm',
+                'textEditConfirmClicked'
+            )
+        );
+
+        controls.appendChild(
+            createAction(
+                '✕',
+                'text-edit-cancel-button',
+                'Cancel',
+                'textEditCancelClicked'
+            )
+        );
+
+        slot.style.width = '29px';
+        slot.style.minWidth = '29px';
+
+        pencil.replaceWith(controls);
+    "
+>
+    <span aria-hidden="true">✎</span>
+</button>
+
+<style>
+    .text-edit-pencil-button,
+    .text-edit-action-slot button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 100%;
+        height: 100%;
+
+        min-width: 0;
+        min-height: 0;
+
+        margin: 0;
+        padding: 0;
+
+        box-sizing: border-box;
+
+        border: 1px solid #777;
+        border-radius: 3px;
+
+        background: #ffffff;
+        color: #222222;
+
+        font-family: Arial, sans-serif;
+        font-size: 12px;
+        line-height: 1;
+
+        cursor: pointer;
+        overflow: hidden;
+    }
+
+    .text-edit-action-buttons {
+        display: flex;
+        align-items: stretch;
+
+        width: 29px;
+        height: 14px;
+
+        gap: 1px;
+    }
+
+    .text-edit-action-slot {
+        display: inline-block;
+
+        width: 14px;
+        height: 14px;
+
+        min-width: 14px;
+        min-height: 14px;
+
+        flex: 0 0 14px;
+    }
+
+    .text-edit-action-slot button {
+        width: 100%;
+        height: 100%;
+    }
+
+    .text-edit-check-button {
+        color: #16803c !important;
+    }
+
+    .text-edit-cancel-button {
+        color: #c62828 !important;
+    }
+</style>

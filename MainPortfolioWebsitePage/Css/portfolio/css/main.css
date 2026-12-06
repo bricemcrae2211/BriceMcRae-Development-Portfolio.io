@@ -128,7 +128,7 @@ img {
    05. MAIN CONTENT
 ===================================== */
 
-/* #portfolioMainContentContainer {
+#portfolioMainContentContainer {
     grid-column: 2;
 
     display: block;
@@ -145,7 +145,7 @@ img {
 #portfolioMainContentContainer > * {
     max-width: 100%;
     min-width: 0;
-} */
+}
 
 
 /* =====================================
@@ -361,14 +361,14 @@ img {
         grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     }
 
-    /* #portfolioMainContentContainer {
+    #portfolioMainContentContainer {
         grid-column: 1;
 
         width: 100%;
         max-width: 100%;
 
         padding: 12px;
-    } */
+    }
 
 }
 
@@ -379,10 +379,10 @@ img {
 
 @media (max-width: 600px) {
 
-    /* #portfolioMainContentContainer {
+    #portfolioMainContentContainer {
         width: 100%;
         max-width: 100%;
         min-width: 0;
-    } */
+    }
 
 }

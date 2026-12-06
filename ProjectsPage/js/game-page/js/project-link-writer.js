@@ -179,229 +179,217 @@
        CHECK VALID URL
     ===================================================== */
 
-    function isValidURL(value) {
-
-        if (
-            typeof value !== "string" ||
-            !value.trim()
-        ) {
-
-            return false;
-
+    function normalizeURL(value) {
+        if (typeof value !== "string" || !value.trim()) {
+            return null;
         }
 
-
         try {
-
             const url = new URL(value.trim());
 
-            return (
-                url.protocol === "http:" ||
-                url.protocol === "https:"
-            );
+            if (
+                (url.protocol !== "http:" && url.protocol !== "https:") ||
+                !url.hostname
+            ) {
+                return null;
+            }
 
-        } catch (error) {
+            return url.href;
+        } catch {
+            return null;
+        }
+    }
 
-            return false;
+    function getValues(source, key) {
+        const value = source?.[key];
 
+        if (value === undefined || value === null) {
+            return [];
         }
 
+        return Array.isArray(value) ? value : [value];
     }
 
 
     /* =====================================================
-       GET URL DISPLAY TITLE
-    ===================================================== */
-
-    function getLinkTitle(value) {
-
-        try {
-
-            const url = new URL(value);
-
-            return url.hostname.replace(/^www\./i, "");
-
-        } catch (error) {
-
-            return value;
-
-        }
-
-    }
-
-
-    /* =====================================================
-       FIND ALL PROJECT LINKS
-
-       SEARCHES THE ENTIRE PROJECT JSON.
-
-       THE FIRST PROPERTY NAME CONTAINING A URL
-       BECOMES THE GROUP TITLE.
-
-       NESTED OBJECTS AND ARRAYS KEEP THAT
-       ORIGINAL FIRST PROPERTY NAME.
+       FIND LINKS FROM THE PROJECT'S LINK FIELDS ONLY
     ===================================================== */
 
     function findProjectLinks(project) {
-
         const linkGroups = [];
         const groupLookup = new Map();
-        const visited = new WeakSet();
+        const seenLinks = new Set();
+        const platforms = [
+            ["github", "GitHub"],
+            ["linkedin", "LinkedIn"],
+            ["steam", "Steam"],
+            ["facebook", "Facebook"],
+            ["youtube", "YouTube"],
+            ["discord", "Discord"],
+            ["instagram", "Instagram"],
+            ["twitter", "X / Twitter"],
+            ["twitch", "Twitch"],
+            ["reddit", "Reddit"],
+            ["itchio", "itch.io"],
+            ["artstation", "ArtStation"],
+            ["behance", "Behance"]
+        ];
+        const legacyPlatformKeys = {
+            githubLink: "github",
+            storeLink: "itchio",
+            steamLink: "steam",
+            facebookLink: "facebook",
+            youtubeLink: "youtube",
+            discordLink: "discord",
+            instagramLink: "instagram",
+            twitterLink: "twitter",
+            twitchLink: "twitch",
+            redditLink: "reddit",
+            itchioLink: "itchio",
+            artstationLink: "artstation",
+            behanceLink: "behance",
+            linkedinLink: "linkedin"
+        };
 
+        function addLink(groupTitle, linkTitle, value) {
+            const url = normalizeURL(value);
 
-        /* =================================================
-           ADD LINK
-        ================================================= */
-
-        function addLink(parentName, url) {
-
-            if (!parentName) {
+            if (!url) {
                 return;
             }
 
+            let title = String(linkTitle || "").trim();
 
-            const title = parentName;
+            if (!title) {
+                try {
+                    title = new URL(url).hostname.replace(/^www\./i, "");
+                } catch {
+                    return;
+                }
+            }
 
+            const key = `${url}\u0000${title.toLocaleLowerCase()}`;
 
-            if (!groupLookup.has(title)) {
+            if (seenLinks.has(key)) {
+                return;
+            }
 
-                const group = {
+            seenLinks.add(key);
 
-                    title: title,
+            const groupName = String(groupTitle || title).trim() || title;
+            let group = groupLookup.get(groupName);
 
-                    links: []
-
-                };
-
-                groupLookup.set(title, group);
-
+            if (!group) {
+                group = { title: groupName, links: [] };
+                groupLookup.set(groupName, group);
                 linkGroups.push(group);
-
             }
 
-
-            const group = groupLookup.get(title);
-
-
-            if (!group.links.includes(url)) {
-
-                group.links.push(url);
-
-            }
-
+            group.links.push({ title, url });
         }
 
-
-        /* =================================================
-           SCAN EVERY VALUE
-        ================================================= */
-
-        function scanValue(value, parentName) {
-
-            if (
-                value === null ||
-                value === undefined
-            ) {
-
+        function addSource(source) {
+            if (!source || typeof source !== "object" || Array.isArray(source)) {
                 return;
-
             }
 
+            platforms.forEach(([prefix, platformTitle]) => {
+                const titles = getValues(source, `${prefix}Title[]`)
+                    .concat(getValues(source, `${prefix}Title`));
+                const urls = getValues(source, `${prefix}URL[]`)
+                    .concat(getValues(source, `${prefix}URL`));
 
-            /* ---------------------------------------------
-               URL STRING
-            --------------------------------------------- */
-
-            if (typeof value === "string") {
-
-                const url = value.trim();
-
-                if (isValidURL(url)) {
-
-                    addLink(
-                        parentName,
-                        url
-                    );
-
-                }
-
-                return;
-
-            }
-
-
-            /* ---------------------------------------------
-               IGNORE OTHER VALUE TYPES
-            --------------------------------------------- */
-
-            if (typeof value !== "object") {
-
-                return;
-
-            }
-
-
-            /* ---------------------------------------------
-               PREVENT REPEATED OBJECT SCANNING
-            --------------------------------------------- */
-
-            if (visited.has(value)) {
-
-                return;
-
-            }
-
-            visited.add(value);
-
-
-            /* ---------------------------------------------
-               SCAN ARRAYS
-            --------------------------------------------- */
-
-            if (Array.isArray(value)) {
-
-                value.forEach(item => {
-
-                    scanValue(
-                        item,
-                        parentName
-                    );
-
+                Object.entries(legacyPlatformKeys).forEach(([key, legacyPrefix]) => {
+                    if (legacyPrefix === prefix) {
+                        urls.push(...getValues(source, key));
+                    }
                 });
 
-                return;
-
-            }
-
-
-            /* ---------------------------------------------
-               SCAN OBJECT PROPERTIES
-            --------------------------------------------- */
-
-            Object.keys(value).forEach(key => {
-
-                scanValue(
-
-                    value[key],
-
-                    parentName || key
-
-                );
-
+                urls.forEach((url, index) => {
+                    addLink(
+                        platformTitle,
+                        titles[index] || platformTitle,
+                        url
+                    );
+                });
             });
 
+            const mainTitles = getValues(source, "customLinkTitle[]");
+            const mainURLTitles = getValues(source, "customLinkURLTitle[]");
+            const mainURLs = getValues(source, "customLinkURL[]");
+
+            mainURLs.forEach((url, index) => {
+                const groupTitle = mainTitles[index] || "Custom Links";
+                addLink(
+                    groupTitle,
+                    mainURLTitles[index] || groupTitle,
+                    url
+                );
+            });
+
+            const additionalTitles = getValues(
+                source,
+                "customLinkSecondTitle[]"
+            );
+            const additionalURLTitles = getValues(
+                source,
+                "customLinkSecondURLTitle[]"
+            );
+            const additionalURLs = getValues(
+                source,
+                "customLinkSecondURL[]"
+            );
+
+            additionalURLs.forEach((url, index) => {
+                const groupTitle =
+                    additionalTitles[index] ||
+                    mainTitles[index] ||
+                    "Custom Links";
+                addLink(
+                    groupTitle,
+                    additionalURLTitles[index] || groupTitle,
+                    url
+                );
+            });
+
+            const externalLinks = Array.isArray(source.externalLinks)
+                ? source.externalLinks
+                : [];
+
+            externalLinks.forEach(link => {
+                if (!link || typeof link !== "object") {
+                    return;
+                }
+
+                const title = String(
+                    link.title ||
+                    link.name ||
+                    link.type ||
+                    ""
+                ).trim();
+                addLink(title || "External Links", title, link.url);
+            });
+
+            const namedURLFields = [
+                ["websiteURL[]", "Website"],
+                ["websiteURL", "Website"],
+                ["projectURL[]", "Project Website"],
+                ["projectURL", "Project Website"],
+                ["gameURL[]", "Game Website"],
+                ["gameURL", "Game Website"]
+            ];
+
+            namedURLFields.forEach(([key, title]) => {
+                getValues(source, key).forEach(url => {
+                    addLink(title, title, url);
+                });
+            });
         }
 
-
-        /* =================================================
-           START SEARCH AT PROJECT ROOT
-        ================================================= */
-
-        scanValue(project, null);
-
+        addSource(project);
+        addSource(project.formFields);
 
         return linkGroups;
-
     }
 
 
@@ -491,7 +479,7 @@
             "project-link-list";
 
 
-        group.links.forEach(url => {
+        group.links.forEach(item => {
 
             const listItem =
                 document.createElement("li");
@@ -500,10 +488,9 @@
                 document.createElement("a");
 
 
-            link.href = url;
-
-            link.textContent =
-                getLinkTitle(url);
+            link.href = item.url;
+            link.textContent = item.title;
+            link.title = item.title;
 
             link.target = "_blank";
 

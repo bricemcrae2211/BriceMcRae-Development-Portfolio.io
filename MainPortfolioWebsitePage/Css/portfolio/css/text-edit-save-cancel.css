@@ -1,0 +1,104 @@
+
+/* =========================================================
+   TEXT EDIT SAVE AND CANCEL BUTTONS
+   ========================================================= */
+
+#toolbarSaveTextButton,
+#toolbarCancelTextButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 90px;
+    min-height: 36px;
+
+    padding: 8px 16px;
+
+    border: 1px solid transparent;
+    border-radius: 5px;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+
+    line-height: 1;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.15s ease;
+}
+
+/* SAVE BUTTON */
+
+#toolbarSaveTextButton {
+    color: #ffffff;
+    background-color: #218838;
+    border-color: #1e7e34;
+}
+
+#toolbarSaveTextButton:hover {
+    background-color: #1b702e;
+    border-color: #155d27;
+}
+
+#toolbarSaveTextButton:active {
+    transform: scale(0.96);
+}
+
+/* CANCEL BUTTON */
+
+#toolbarCancelTextButton {
+    color: #ffffff;
+    background-color: #c82333;
+    border-color: #bd2130;
+}
+
+#toolbarCancelTextButton:hover {
+    background-color: #a71d2a;
+    border-color: #921925;
+}
+
+#toolbarCancelTextButton:active {
+    transform: scale(0.96);
+}
+
+/* KEYBOARD FOCUS */
+
+#toolbarSaveTextButton:focus-visible,
+#toolbarCancelTextButton:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+}
+
+/* HIDDEN STATE */
+
+#toolbarSaveTextButton[hidden],
+#toolbarCancelTextButton[hidden] {
+    display: none !important;
+}
+
+/* DISABLED STATE */
+
+#toolbarSaveTextButton:disabled,
+#toolbarCancelTextButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* SMALL SCREENS */
+
+@media (max-width: 500px) {
+    #toolbarSaveTextButton,
+    #toolbarCancelTextButton {
+        min-width: 70px;
+        min-height: 34px;
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+}

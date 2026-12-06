@@ -1,0 +1,69 @@
+.text-edit-button {
+    --text-edit-button-background: #f4c542;
+    --text-edit-button-color: #172033;
+    --text-edit-button-border: #172033;
+    --text-edit-button-radius: 50%;
+}
+
+.text-edit-toggle-floating,
+#toolbarEditTextButton.text-edit-toggle-on {
+    background: var(--text-edit-button-background, #f4c542);
+    color: var(--text-edit-button-color, #172033);
+}
+
+.text-edit-toggle-floating {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 2147483000;
+    padding: 0.65rem 0.9rem;
+    border: 1px solid #172033;
+    border-radius: 0.5rem;
+    font: inherit;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+    cursor: pointer;
+}
+
+.text-edit-pencil {
+    position: fixed;
+    z-index: 2147483001;
+    display: grid;
+    width: 1.875rem;
+    height: 1.875rem;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--text-edit-button-border, #172033);
+    border-radius: var(--text-edit-button-radius, 50%);
+    background: var(--text-edit-button-background, #f4c542);
+    color: var(--text-edit-button-color, #172033);
+    font-size: 1.1rem;
+    line-height: 1;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+    cursor: pointer;
+}
+
+.text-edit-status {
+    position: fixed;
+    z-index: 2147483002;
+    bottom: 1rem;
+    left: 50%;
+    max-width: min(90vw, 36rem);
+    padding: 0.65rem 0.9rem;
+    transform: translateX(-50%);
+    border-radius: 0.5rem;
+    background: #173c2b;
+    color: #fff;
+    font: inherit;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.text-edit-status-error {
+    background: #8d2424;
+}
+
+.text-edit-toggle-floating[hidden],
+.text-edit-pencil[hidden],
+.text-edit-status[hidden] {
+    display: none !important;
+}

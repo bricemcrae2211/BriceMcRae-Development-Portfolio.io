@@ -208,8 +208,7 @@
             heading: "19. My Contributions",
             fields: [
                 ["contributions", "My Contributions"],
-                ["individualResponsibilities", "Individual Responsibilities"],
-                ["developmentCredits", "Development Credits"]
+                ["individualResponsibilities", "Individual Responsibilities"]
             ]
         },
 
@@ -263,6 +262,26 @@
                 ["minimumRequirements", "Minimum Requirements"],
                 ["recommendedRequirements", "Recommended Requirements"],
                 ["platforms", "Supported Platforms"]
+            ]
+        },
+
+        {
+            id: "credits",
+            heading: "27. Credits",
+            fields: [
+                ["credits", "Project Credits"],
+                ["developmentCredits", "Development Credits"],
+                ["musicCredits", "Music Credits"],
+                ["assetCredits", "Asset Credits"]
+            ]
+        },
+
+        {
+            id: "additional",
+            heading: "31. Additional Information",
+            fields: [
+                ["additionalInformation", "Additional Information"],
+                ["additionalNotes", "Additional Notes"]
             ]
         }
 
@@ -913,11 +932,10 @@
             const fieldName = field[0];
             const fieldLabel = field[1];
 
-            const value =
-                getProjectValue(
-                    project,
-                    fieldName
-                );
+            const value = getFirstProjectValue(
+                project,
+                [fieldName]
+            );
 
             writeSectionField(
                 container,
@@ -934,7 +952,7 @@
 
 
     /* =====================================================
-       WRITE ALL 24 GAME SECTIONS
+       WRITE ALL GAME SECTIONS
     ===================================================== */
 
     function writeAllGameSections() {
@@ -986,7 +1004,9 @@
         console.log(
             "GAME INFORMATION WRITER:",
             completedSections,
-            "of 24 sections written."
+            "of",
+            SECTION_DEFINITIONS.length,
+            "sections written."
         );
 
         console.log(
@@ -997,7 +1017,7 @@
             )
         );
 
-        return completedSections === 24;
+        return completedSections === SECTION_DEFINITIONS.length;
 
     }
 
@@ -1042,7 +1062,7 @@
             }
 
             console.log(
-                "GAME INFORMATION WRITER: All 24 sections loaded successfully."
+                "GAME INFORMATION WRITER: All sections loaded successfully."
             );
 
             return;
@@ -1066,7 +1086,7 @@
             );
 
             console.log(
-                "All 24 sections loaded:",
+                "All sections loaded:",
                 areAllSectionsLoaded()
             );
 

@@ -143,6 +143,27 @@
         frame.title = "Project videos";
         frame.loading = "lazy";
 
+        function fitFrameToContent() {
+            const content = frame.contentDocument?.querySelector(
+                ".demo-reel-page"
+            );
+
+            if (!content) {
+                return;
+            }
+
+            const contentHeight = Math.ceil(content.scrollHeight);
+
+            if (!Number.isFinite(contentHeight) || contentHeight <= 0) {
+                return;
+            }
+
+            const height = Math.min(12000, contentHeight);
+            if (Math.abs(frame.getBoundingClientRect().height - height) > 1) {
+                frame.style.height = `${height}px`;
+            }
+        }
+
         const demoReelURL = new URL(
             "../../../MainPortfolioWebsitePage/Htmls/demo/demo-reel.html",
             document.baseURI
@@ -156,6 +177,7 @@
 
         frame.addEventListener("load", function () {
             status.hidden = true;
+            fitFrameToContent();
         });
 
         frame.addEventListener("error", function () {
@@ -174,14 +196,23 @@
 
             const requestedHeight = Number(event.data.height);
 
-            if (!Number.isFinite(requestedHeight)) {
+            if (!Number.isFinite(requestedHeight) || requestedHeight <= 0) {
                 return;
             }
 
             frame.style.height =
-                Math.min(12000, Math.max(420, Math.ceil(requestedHeight))) +
+                Math.min(12000, Math.ceil(requestedHeight)) +
                 "px";
         });
+
+        window.addEventListener("resize", fitFrameToContent);
+
+        if (typeof ResizeObserver !== "undefined") {
+            const frameResizeObserver = new ResizeObserver(
+                fitFrameToContent
+            );
+            frameResizeObserver.observe(frame);
+        }
 
         section.dataset.demoReelLoaded = "true";
         section.append(status, frame);

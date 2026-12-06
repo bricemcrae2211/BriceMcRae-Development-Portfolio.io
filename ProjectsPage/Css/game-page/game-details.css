@@ -956,6 +956,176 @@ img {
    LINKS AND DOWNLOADS
 ========================================= */
 
+.generated-project-links {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.project-link-group {
+    min-width: 0;
+}
+
+.project-link-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.project-link-list li {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.project-link-list a {
+    display: inline-flex;
+    max-width: 100%;
+    padding: 0.6rem 0.85rem;
+    color: #66caff;
+    background: #172635;
+    border: 1px solid #285775;
+    border-radius: 5px;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+}
+
+.project-link-list a:hover {
+    color: #ffffff;
+    background: #155a91;
+    border-color: #66caff;
+}
+
+.project-link-list a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.project-downloads {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.project-downloads-empty,
+.project-downloads-status {
+    color: #b7c1d1;
+    overflow-wrap: anywhere;
+}
+
+.project-download-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1rem;
+    background: #171717;
+    border: 1px solid #383838;
+    border-radius: 6px;
+}
+
+.project-download-information {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-download-information h3 {
+    margin: 0;
+    color: #eeeeee;
+    font-size: clamp(0.9rem, 1.1vw, 1.1rem);
+}
+
+.project-download-size {
+    margin: 0.35rem 0 0;
+    color: #aaaaaa;
+    font-size: 0.85rem;
+}
+
+.project-download-link {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0.6rem 0.9rem;
+    color: #ffffff;
+    background: #155a91;
+    border: 1px solid #207bbd;
+    border-radius: 5px;
+}
+
+.project-download-link:hover {
+    background: #1b70ae;
+}
+
+.project-download-link:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.project-documents {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.project-documents-empty,
+.project-documents-status {
+    color: #b7c1d1;
+    overflow-wrap: anywhere;
+}
+
+.project-document-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1rem;
+    background: #171717;
+    border: 1px solid #383838;
+    border-radius: 6px;
+}
+
+.project-document-information {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-document-information h3 {
+    margin: 0;
+    color: #eeeeee;
+    font-size: clamp(0.9rem, 1.1vw, 1.1rem);
+}
+
+.project-document-type {
+    margin: 0.35rem 0 0;
+    color: #aaaaaa;
+    font-size: 0.85rem;
+}
+
+.project-document-link {
+    display: inline-flex;
+    flex: 0 0 auto;
+    padding: 0.6rem 0.9rem;
+    color: #ffffff;
+    background: #155a91;
+    border: 1px solid #207bbd;
+    border-radius: 5px;
+}
+
+.project-document-link:hover {
+    background: #1b70ae;
+}
+
+.project-document-link:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
 .game-link-list,
 .game-download-list {
     display: grid;
@@ -1040,6 +1210,143 @@ img {
     color: #999999;
 
     font-size: clamp(10px, 0.8vw, 14px);
+}
+
+.project-ratings {
+    display: grid;
+    justify-items: start;
+    gap: 1rem;
+}
+
+.game-section .project-rating-account,
+.game-section .project-rating-status {
+    margin: 0;
+}
+
+.project-rating-account,
+.project-rating-status,
+.project-rating-dialog-status {
+    color: #b7c1d1;
+    overflow-wrap: anywhere;
+}
+
+.project-rating-button,
+.project-rating-submit,
+.project-rating-close {
+    padding: 0.65rem 1rem;
+    color: #ffffff;
+    background: #155a91;
+    border: 1px solid #207bbd;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.project-rating-button:hover,
+.project-rating-submit:hover {
+    background: #1b70ae;
+}
+
+.project-rating-button:focus-visible,
+.project-rating-submit:focus-visible,
+.project-rating-close:focus-visible,
+.project-rating-option input:focus-visible + span {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+}
+
+.project-rating-dialog {
+    width: min(440px, calc(100vw - 2rem));
+    max-width: none;
+    padding: 0;
+    color: #eeeeee;
+    background: #1b1b1b;
+    border: 1px solid #53647d;
+    border-radius: 8px;
+    box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
+}
+
+.project-rating-dialog::backdrop {
+    background: rgb(0 0 0 / 72%);
+    backdrop-filter: blur(3px);
+}
+
+.project-rating-dialog-form {
+    display: grid;
+    gap: 1.2rem;
+    padding: clamp(1rem, 4vw, 1.5rem);
+}
+
+.project-rating-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.project-rating-dialog-header h3 {
+    margin: 0;
+}
+
+.project-rating-close {
+    padding: 0.15rem 0.65rem;
+    background: #292929;
+    border-color: #555555;
+    font-size: 1.5rem;
+    line-height: 1.2;
+}
+
+.project-rating-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.project-rating-fieldset legend {
+    margin-bottom: 0.75rem;
+    color: #cccccc;
+}
+
+.project-rating-options {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+}
+
+.project-rating-option {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.5rem 0.2rem;
+    color: #a7a7a7;
+    background: #252525;
+    border: 1px solid #444444;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: clamp(0.65rem, 2.5vw, 0.85rem);
+}
+
+.project-rating-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.project-rating-option input:checked + span {
+    color: #f4c542;
+}
+
+.project-rating-options span {
+    white-space: nowrap;
+}
+
+.project-rating-submit:disabled,
+.project-rating-close:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }
 
 .review-list {
