@@ -1,0 +1,8 @@
+{
+    "version": 1,
+    "pages": {
+        "Htmls/portfolio/portfolio.html": {
+            "section:nth-of-type(1) > p:nth-of-type(1)": "\n            Thanks for sgfasgasfasupporting independent game development.\n        "
+        }
+    }
+}
