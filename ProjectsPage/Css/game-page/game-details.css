@@ -278,6 +278,79 @@ img {
     height: auto;
 }
 
+.ad-box {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    overflow: hidden;
+    border: 1px solid #53647d;
+    border-radius: 6px;
+    background: #151922;
+}
+
+.ad-link {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+.ad-image {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+
+.ad-slot-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: #aeb8c7;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-align: center;
+}
+
+.ad-caption {
+    margin: 0.35rem 0 0;
+    color: #b7c1d1;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.ad-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px dashed #71829a;
+    border-radius: 6px;
+    background: #151922;
+    color: #c5ceda;
+    text-align: center;
+}
+
+.side-ad .vertical-ad-slot .ad-placeholder {
+    min-height: clamp(150px, 22vw, 320px);
+    max-height: 360px;
+}
+
+.game-section-ad-slot {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+}
+
+.game-section-ad-slot .ad-placeholder {
+    min-height: clamp(120px, 18vw, 240px);
+    max-height: 320px;
+}
+
 
 /* =========================================
    MAIN PAGE

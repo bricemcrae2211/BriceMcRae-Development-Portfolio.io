@@ -116,6 +116,34 @@
 
         }
 
+        function createSectionAdSlot(sectionCount) {
+            const slot = document.createElement("div");
+            slot.id = `gameSectionAd${sectionCount}`;
+            slot.className =
+                "advertisement-slot horizontal-ad-slot game-section-ad-slot";
+            slot.dataset.adOrientation = "horizontal";
+            slot.setAttribute(
+                "aria-label",
+                `Horizontal advertisement after section ${sectionCount}`
+            );
+            slot.setAttribute("aria-live", "polite");
+
+            const label = document.createElement("span");
+            label.className = "ad-slot-label";
+            label.textContent = "ADVERTISEMENT";
+
+            const box = document.createElement("div");
+            box.className = "ad-box ad-placeholder";
+            box.textContent = "Not filled";
+
+            const caption = document.createElement("p");
+            caption.className = "ad-caption";
+            caption.textContent = "Horizontal ad placement.";
+
+            slot.append(label, box, caption);
+            return slot;
+        }
+
         /* =====================================================
         LOAD ALL 33 SECTIONS
         ===================================================== */
@@ -160,10 +188,15 @@
 
                 container.replaceChildren();
 
-                loadedSections.forEach(section => {
-
+                loadedSections.forEach((section, index) => {
                     container.appendChild(section);
 
+                    const sectionCount = index + 1;
+                    if (sectionCount % 6 === 0) {
+                        container.appendChild(
+                            createSectionAdSlot(sectionCount)
+                        );
+                    }
                 });
 
                 /* =============================================

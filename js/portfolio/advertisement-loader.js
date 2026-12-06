@@ -418,4 +418,9 @@
     } else {
         startAdvertisementLoader();
     }
+
+    window.addEventListener(
+        "gameSectionsLoaded",
+        startAdvertisementLoader
+    );
 })();
