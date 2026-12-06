@@ -57,6 +57,11 @@ body {
     overflow-x: hidden;
 }
 
+body {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
 
 /* =====================================
    02. GLOBAL IMAGE ELEMENTS
@@ -77,9 +82,9 @@ img {
 /* =====================================
    03. MAIN PAGE LAYOUT
 
-   LEFT ADS:      7%
-   MAIN CONTENT: 86%
-   RIGHT ADS:     7%
+   LEFT ADS:      UP TO 220PX
+   MAIN CONTENT: REMAINING SPACE
+   RIGHT ADS:     UP TO 220PX
 ===================================== */
 
 .page-layout {
@@ -90,9 +95,9 @@ img {
     min-width: 0;
 
     grid-template-columns:
-        minmax(0, 7fr)
-        minmax(0, 86fr)
-        minmax(0, 7fr);
+        minmax(100px, 180px)
+        minmax(0, 1fr)
+        minmax(100px, 180px);
 
     align-items: stretch;
 
@@ -115,7 +120,7 @@ img {
 
     padding: 8px;
 
-    overflow: hidden;
+    overflow: visible;
 }
 
 
@@ -156,7 +161,7 @@ img {
 
     padding: 8px;
 
-    overflow: hidden;
+    overflow: visible;
 }
 
 
@@ -176,7 +181,7 @@ img {
 
     gap: 20px;
 
-    overflow: hidden;
+    overflow: visible;
 }
 
 
@@ -190,6 +195,11 @@ img {
     width: 100%;
     max-width: 100%;
     min-width: 0;
+    height: auto;
+}
+
+.advertisement-slot[hidden] {
+    display: none !important;
 }
 
 
@@ -198,25 +208,121 @@ img {
 ===================================== */
 
 .ad-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
+    display: block;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-
-    height: 200px;
-
-    padding: 5px;
-
-    color: #eeeeee;
-    background: #151515;
-
-    border: 1px solid #444444;
+    height: auto;
+    border: 1px solid #53647d;
     border-radius: 6px;
-
+    background: #151922;
     overflow: hidden;
+}
+
+.ad-link {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+}
+
+.ad-image {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+
+.header-ad-section {
+    width: 100%;
+    max-width: none;
+    margin: clamp(1rem, 3vw, 2rem) auto;
+    padding-inline: clamp(0.75rem, 3vw, 2rem);
+    text-align: center;
+}
+
+.header-ad-section .advertisement-slot {
+    width: 100%;
+}
+
+.header-ad-section .ad-box {
+    padding: 0;
+    background: #151922;
+    border: 1px solid #53647d;
+}
+
+.header-ad-section .ad-image {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.ad-slot-heading {
+    margin-bottom: 0.75rem;
+}
+
+.ad-slot-heading h2 {
+    margin: 0.25rem 0;
+}
+
+.ad-placement-label {
+    margin: 0;
+    color: #aeb8c7;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+}
+
+.ad-slot-caption {
+    margin: 0.65rem 0 0;
+    color: #aeb8c7;
+    font-size: 0.85rem;
+}
+
+.ad-slot-label {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: #aeb8c7;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-align: center;
+}
+
+.ad-caption {
+    margin: 0.35rem 0 0;
+    color: #b7c1d1;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.ad-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px dashed #71829a;
+    border-radius: 6px;
+    background: #151922;
+    color: #c5ceda;
+    text-align: center;
+}
+
+.horizontal-ad-slot .ad-placeholder {
+    min-height: clamp(120px, 18vw, 260px);
+    max-height: 400px;
+}
+
+.vertical-ad-slot .ad-placeholder {
+    min-height: 220px;
+    max-height: 360px;
+}
+
+.ad-link:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
 }
 
 
@@ -231,10 +337,28 @@ img {
             minmax(0, 1fr);
     }
 
+    .page-layout > main {
+        grid-row: 1;
+    }
+
     .side-ad,
     .side-ad-left,
     .side-ad-right {
-        display: none;
+        display: block;
+        grid-column: 1;
+    }
+
+    .side-ad-left {
+        grid-row: 2;
+    }
+
+    .side-ad-right {
+        grid-row: 3;
+    }
+
+    .side-ad .advertisement-loader {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     }
 
     /* #portfolioMainContentContainer {

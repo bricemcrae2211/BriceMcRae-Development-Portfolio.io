@@ -6,7 +6,7 @@
 ===================================================== */
 
 const FILE_URL = new URL(
-    "../../../../ENCdata/github-token.enc",
+    "../../../ENCdata/github-token.enc",
     import.meta.url
 );
 

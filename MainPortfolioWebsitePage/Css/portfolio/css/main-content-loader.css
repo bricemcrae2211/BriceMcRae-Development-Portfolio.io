@@ -460,9 +460,9 @@ header {
     padding: 0;
 
     grid-template-columns:
-        minmax(0, 7%)
-        minmax(0, 86%)
-        minmax(0, 7%);
+        minmax(100px, 180px)
+        minmax(0, 1fr)
+        minmax(100px, 180px);
 
     align-items: stretch;
     gap: 0;
@@ -553,7 +553,7 @@ header {
 
     gap: 20px;
 
-    overflow: hidden;
+    overflow: visible;
     overflow-wrap: anywhere;
 }
 
@@ -598,14 +598,14 @@ header {
     max-width: 100%;
     min-width: 0;
 
-    height: clamp(120px, 20vw, 260px);
+    height: auto;
 
     margin: 0;
     padding: 5px;
 
-    background: #151515;
+    background: #151922;
 
-    border: 1px solid #444444;
+    border: 1px solid #53647d;
     border-radius: 6px;
 
     overflow: hidden;
@@ -621,11 +621,92 @@ header {
     max-width: 100%;
     min-width: 0;
 
-    height: 200px;
+    height: auto;
 
-    padding: 4px;
+    padding: 0;
 
-    overflow: hidden;
+    overflow: visible;
+}
+
+.side-ad .ad-image {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+}
+
+.header-ad-section {
+    width: 100%;
+    max-width: none;
+    margin: clamp(1rem, 3vw, 2rem) auto;
+    padding-inline: clamp(0.75rem, 3vw, 2rem);
+    text-align: center;
+}
+
+.header-ad-section .advertisement-slot {
+    width: 100%;
+}
+
+.header-ad-section .ad-box {
+    padding: 0;
+    background: #151922;
+    border: 1px solid #53647d;
+}
+
+.header-ad-section .ad-image {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+.ad-slot-heading {
+    margin-bottom: 0.75rem;
+    text-align: center;
+}
+
+.ad-slot-heading h2 {
+    margin: 0.25rem 0;
+}
+
+.ad-placement-label,
+.ad-slot-label {
+    margin: 0;
+    color: #cccccc;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+}
+
+.ad-slot-caption,
+.ad-caption {
+    margin: 0.5rem 0 0;
+    color: #cccccc;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: center;
+}
+
+.ad-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px dashed #71829a;
+    border-radius: 6px;
+    background: #151922;
+    color: #c5ceda;
+    text-align: center;
+}
+
+.horizontal-ad-slot .ad-placeholder {
+    min-height: clamp(120px, 18vw, 260px);
+    max-height: 400px;
+}
+
+.vertical-ad-slot .ad-placeholder {
+    min-height: 220px;
+    max-height: 360px;
 }
 
 
@@ -1310,10 +1391,30 @@ select:focus-visible {
             minmax(0, 1fr);
     }
 
+    .page-layout > main {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
     .side-ad,
     .side-ad-left,
     .side-ad-right {
-        display: none;
+        display: block;
+        grid-column: 1;
+    }
+
+    .side-ad-left {
+        grid-row: 2;
+    }
+
+    .side-ad-right {
+        grid-row: 3;
+    }
+
+    .side-ad .advertisement-loader {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 1rem;
     }
 
     .page-layout > main {

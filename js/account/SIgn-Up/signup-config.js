@@ -26,7 +26,7 @@ export const ACCOUNT_PATH =
 ===================================================== */
 
 export const TOKEN_FILE_PATH =
-    "4ENCdata/github-token.enc";
+    "ENCdata/github-token.enc";
 
 export const TOKEN_RAW_URL =
     `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${TOKEN_FILE_PATH}`;

@@ -222,16 +222,10 @@ img {
 
     margin: 0;
 
-    /*
-       Left advertisement: 12%
-       Main content: 76%
-       Right advertisement: 12%
-    */
-
     grid-template-columns:
-        minmax(0, 12%)
-        minmax(0, 76%)
-        minmax(0, 12%);
+        minmax(120px, 220px)
+        minmax(0, 1fr)
+        minmax(120px, 220px);
 
     align-items: stretch;
 
@@ -266,39 +260,22 @@ img {
 }
 
 .advertisement-slot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
+    display: block;
     width: 100%;
     min-width: 0;
+    height: auto;
+}
 
-    /*
-       Advertisement height scales with screen height.
-    */
-
-    min-height: 15vh;
-
-    padding: 0.7vw;
-
-    color: #777777;
-    background: #1b1b1b;
-
-    border: 1px dashed #444444;
-    border-radius: 6px;
-
-    font-size: clamp(9px, 0.7vw, 12px);
-    text-align: center;
-
-    overflow: hidden;
+.advertisement-slot[hidden] {
+    display: none !important;
 }
 
 .advertisement-slot img,
 .advertisement-slot iframe {
     display: block;
-
     width: 100%;
     max-width: 100%;
+    height: auto;
 }
 
 
@@ -1176,9 +1153,9 @@ img {
 
     .page-layout {
         grid-template-columns:
-            minmax(0, 7%)
-            minmax(0, 96%)
-            minmax(0, 7%);
+            minmax(120px, 220px)
+            minmax(0, 1fr)
+            minmax(120px, 220px);
     }
 
     .game-layout {

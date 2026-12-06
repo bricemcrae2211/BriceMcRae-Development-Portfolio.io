@@ -69,7 +69,8 @@
 }
 
 #toolbarAddProjectButton:disabled,
-#toolbarUploadVideoButton:disabled {
+#toolbarUploadVideoButton:disabled,
+#toolbarManageAdsButton:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -178,6 +179,11 @@
 #toolbarUploadVideoButton {
     background: #16436d;
     border-color: #286397;
+}
+
+#toolbarManageAdsButton {
+    background: #51377b;
+    border-color: #7456a0;
 }
 
 #toolbarDebugButton {

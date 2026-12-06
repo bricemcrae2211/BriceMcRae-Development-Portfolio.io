@@ -1,65 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ad Space</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            width: 100%;
-            padding: 30px 20px;
-            font-family: Arial, sans-serif;
-            background: transparent;
-        }
-
-        .ad-box {
-            width: 100%;
-            max-width: 940px;
-            height: 300px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #151515;
-            border: 1px solid #444;
-            border-radius: 8px;
-        }
-
-        .ad-placeholder {
-            width: 250px;
-            height: 150px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            color: #777;
-            font-size: 14px;
-            text-align: center;
-        }
-
-        @media (max-width: 600px) {
-            body {
-                padding: 20px 12px;
-            }
-
-            .ad-box {
-                height: 250px;
-            }
-        }
-    </style>
+    <meta name="description" content="Manage portfolio advertisements">
+    <title>Advertisement Manager | Brice McRae</title>
+    <link rel="stylesheet" href="../../Css/advertisements/ad-uploader.css">
+    <script src="../../../js/account/account-status.js" defer></script>
+    <script type="module" src="../../js/advertisement-uploader.js"></script>
 </head>
-
 <body>
-    <div class="ad-box">
-        <div class="ad-placeholder">Ad Space</div>
-    </div>
-</body>
+    <header class="page-header">
+        <a class="back-link" href="../portfolio/portfolio.html#top">Back to portfolio</a>
+        <h1>Advertisement Manager</h1>
+        <p>Upload responsive horizontal header ads or vertical sidebar ads and manage their destination links.</p>
+        <p class="storage-location">Horizontal and vertical images are saved in <code>advertisements/banners/</code>; ad links and image paths are stored in <code>advertisements/ads.json</code>.</p>
+    </header>
 
+    <main>
+        <p id="pageStatus" class="status" role="status" aria-live="polite">
+            Checking administrator access...
+        </p>
+
+        <section id="accessDenied" class="panel" hidden>
+            <h2>Administrator access required</h2>
+            <p id="accessMessage">Sign in as an administrator and enable admin mode to manage advertisements.</p>
+            <a class="button-link" href="../portfolio/portfolio.html">Return to the portfolio</a>
+        </section>
+
+        <div id="adsAdminPanel" hidden>
+            <section class="panel ad-section">
+                <h2>Add an advertisement</h2>
+                <p>Choose a landscape image for the horizontal header placement or a portrait image for a vertical sidebar placement.</p>
+
+                <form id="adUploadForm">
+                    <label for="adOrientation">Ad placement</label>
+                    <select id="adOrientation" name="orientation">
+                        <option value="horizontal">Horizontal header banner</option>
+                        <option value="vertical">Vertical sidebar banner</option>
+                    </select>
+
+                    <label for="adImage">Ad image</label>
+                    <input
+                        id="adImage"
+                        name="image"
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        required>
+                    <small>
+                        Horizontal width-to-height ratios and vertical
+                        height-to-width ratios must be 1.05:1 to 10:1.
+                        Portrait banners such as 100 × 500 or 100 × 800 work.
+                        Maximum dimensions: 1920 × 1080 horizontal or
+                        1080 × 1920 vertical. Maximum file size: 10 MB.
+                    </small>
+
+                    <div id="adPreview" class="preview" hidden>
+                        <img id="adPreviewImage" alt="Selected banner preview">
+                        <p id="adImageDimensions"></p>
+                    </div>
+
+                    <label for="adLink">Destination link</label>
+                    <input
+                        id="adLink"
+                        name="link"
+                        type="text"
+                        inputmode="url"
+                        autocomplete="url"
+                        placeholder="https://example.com or MainPortfolioWebsitePage/..."
+                        required>
+
+                    <label for="adAlt">Banner text shown below the image and used as its accessible description</label>
+                    <input
+                        id="adAlt"
+                        name="alt"
+                        type="text"
+                        maxlength="180"
+                        placeholder="Enter short text to show below this banner">
+
+                    <p id="formStatus" class="status" role="status" aria-live="polite"></p>
+
+                    <button id="uploadAdButton" type="submit" disabled>
+                        Upload ad
+                    </button>
+                </form>
+            </section>
+
+            <section class="panel ad-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Ad placements</h2>
+                        <p>The portfolio has one horizontal header placement and six vertical sidebar placements. Ads are selected randomly from the matching orientation.</p>
+                    </div>
+                    <button id="refreshAdsButton" type="button">Refresh list</button>
+                </div>
+
+                <div id="configuredAds" class="ad-placement-groups" aria-live="polite">
+                    <section>
+                        <h3>Horizontal header placements</h3>
+                        <ul id="horizontalAdsList" class="ad-list"></ul>
+                    </section>
+                    <section>
+                        <h3>Vertical sidebar placements</h3>
+                        <ul id="verticalAdsList" class="ad-list"></ul>
+                    </section>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
 </html>
-   

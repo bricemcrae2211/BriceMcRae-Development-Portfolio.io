@@ -224,6 +224,7 @@ window.ProjectLoader = (() => {
                         file =>
                             file &&
                             file.type === "file" &&
+                            file.path &&
                             /\.json$/i.test(file.name || "")
                     );
 

@@ -34,7 +34,7 @@
 
 import {
     requestGitHubToken
-} from "../account/SIgn-Up/signup-token-retriever.js";
+} from "../../../js/account/SIgn-Up/signup-token-retriever.js";
 
 
 (() => {

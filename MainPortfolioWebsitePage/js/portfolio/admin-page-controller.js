@@ -43,6 +43,9 @@
         const uploadVideoButton =
             document.getElementById("toolbarUploadVideoButton");
 
+        const manageAdsButton =
+            document.getElementById("toolbarManageAdsButton");
+
         const debugDisableButton =
             document.getElementById("debugDisableButton");
 
@@ -91,21 +94,16 @@
         function updateAdminActionButtons() {
 
             const enabled = isAdminEnabled();
-            const addProjectContainer =
-                getAddProjectContainer();
-            const demoReelUploadContainer =
-                getDemoReelUploadContainer();
-
             if (addProjectButton) {
-                addProjectButton.disabled =
-                    !enabled ||
-                    !addProjectContainer?.querySelector("#projectForm");
+                addProjectButton.disabled = !enabled;
             }
 
             if (uploadVideoButton) {
-                uploadVideoButton.disabled =
-                    !enabled ||
-                    !demoReelUploadContainer?.querySelector("#uploadButton");
+                uploadVideoButton.disabled = !enabled;
+            }
+
+            if (manageAdsButton) {
+                manageAdsButton.disabled = !enabled;
             }
 
         }
@@ -422,6 +420,20 @@
                 }
             );
 
+        }
+
+        if (manageAdsButton) {
+            manageAdsButton.addEventListener(
+                "click",
+                function () {
+                    if (!isAdminEnabled()) {
+                        return;
+                    }
+
+                    window.location.href =
+                        "../portfoliomain/ads.html";
+                }
+            );
         }
 
         /* =====================================
