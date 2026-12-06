@@ -1,1581 +1,1581 @@
 
-// "use strict";
+"use strict";
 
-// (function () {
+(function () {
 
-//     /* =====================================================
-//        01. CONFIGURATION
-//     ===================================================== */
+    /* =====================================================
+       01. CONFIGURATION
+    ===================================================== */
 
-//     const OWNER = "bricemcrae2211";
+    const OWNER = "bricemcrae2211";
 
-//     const REPOSITORY =
-//         "BriceMcRae-Development-Portfolio.io";
+    const REPOSITORY =
+        "BriceMcRae-Development-Portfolio.io";
 
-//     const BRANCH = "main";
+    const BRANCH = "main";
 
-//     const API =
-//         "https://api.github.com/repos/" +
-//         OWNER + "/" + REPOSITORY;
+    const API =
+        "https://api.github.com/repos/" +
+        OWNER + "/" + REPOSITORY;
 
-//     const GITHUB_BASE =
-//         "https://github.com/" +
-//         OWNER + "/" +
-//         REPOSITORY +
-//         "/tree/" + BRANCH + "/";
+    const GITHUB_BASE =
+        "https://github.com/" +
+        OWNER + "/" +
+        REPOSITORY +
+        "/tree/" + BRANCH + "/";
 
-//     const FILE_PATH =
-//         "4ENCdata/github-token.enc";
+    const FILE_PATH =
+        "4ENCdata/github-token.enc";
 
-//     const RAW_FILE_URL =
-//         "https://raw.githubusercontent.com/" +
-//         OWNER + "/" +
-//         REPOSITORY + "/" +
-//         BRANCH + "/" +
-//         FILE_PATH;
+    const RAW_FILE_URL =
+        "https://raw.githubusercontent.com/" +
+        OWNER + "/" +
+        REPOSITORY + "/" +
+        BRANCH + "/" +
+        FILE_PATH;
 
 
-//     /* =====================================================
-//        02. ENCRYPTION SETTINGS
-//     ===================================================== */
+    /* =====================================================
+       02. ENCRYPTION SETTINGS
+    ===================================================== */
 
-//     const ITERATIONS = 310000;
+    const ITERATIONS = 310000;
 
-//     const KEY_LENGTH = 32;
-//     const SALT_LENGTH = 16;
-//     const IV_LENGTH = 12;
-//     const GCM_TAG_LENGTH = 16;
+    const KEY_LENGTH = 32;
+    const SALT_LENGTH = 16;
+    const IV_LENGTH = 12;
+    const GCM_TAG_LENGTH = 16;
 
 
-//     /* =====================================================
-//        03. INDEXEDDB SETTINGS
-//     ===================================================== */
+    /* =====================================================
+       03. INDEXEDDB SETTINGS
+    ===================================================== */
 
-//     const DATABASE_NAME =
-//         "GitHubEncryptionDatabase";
+    const DATABASE_NAME =
+        "GitHubEncryptionDatabase";
 
-//     const DATABASE_VERSION = 1;
+    const DATABASE_VERSION = 1;
 
-//     const OBJECT_STORE =
-//         "encryptionKeys";
+    const OBJECT_STORE =
+        "encryptionKeys";
 
-//     const DEVICE_KEY_NAME =
-//         "github-password-device-key";
+    const DEVICE_KEY_NAME =
+        "github-password-device-key";
 
 
-//     /* =====================================================
-//        04. GENERAL HELPERS
-//     ===================================================== */
+    /* =====================================================
+       04. GENERAL HELPERS
+    ===================================================== */
 
-//     function encodeGitHubPath(path) {
+    function encodeGitHubPath(path) {
 
-//         return path
-//             .split("/")
-//             .map(encodeURIComponent)
-//             .join("/");
+        return path
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/");
 
-//     }
+    }
 
-//     function sleep(milliseconds) {
+    function sleep(milliseconds) {
 
-//         return new Promise(function (resolve) {
-//             setTimeout(resolve, milliseconds);
-//         });
+        return new Promise(function (resolve) {
+            setTimeout(resolve, milliseconds);
+        });
 
-//     }
+    }
 
-//     function createError(message, status) {
+    function createError(message, status) {
 
-//         const error = new Error(message);
+        const error = new Error(message);
 
-//         error.status = status || 0;
+        error.status = status || 0;
 
-//         return error;
+        return error;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        05. GITHUB REQUEST
-//     ===================================================== */
+    /* =====================================================
+       05. GITHUB REQUEST
+    ===================================================== */
 
-//     async function githubRequest(
-//         url,
-//         token,
-//         options = {},
-//         operation = "GitHub request"
-//     ) {
+    async function githubRequest(
+        url,
+        token,
+        options = {},
+        operation = "GitHub request"
+    ) {
 
-//         let response;
+        let response;
 
-//         try {
+        try {
 
-//             response = await fetch(url, {
+            response = await fetch(url, {
 
-//                 ...options,
+                ...options,
 
-//                 headers: {
+                headers: {
 
-//                     "Authorization": "Bearer " + token,
+                    "Authorization": "Bearer " + token,
 
-//                     "Accept":
-//                         "application/vnd.github+json",
+                    "Accept":
+                        "application/vnd.github+json",
 
-//                     "X-GitHub-Api-Version":
-//                         "2022-11-28",
+                    "X-GitHub-Api-Version":
+                        "2022-11-28",
 
-//                     "Content-Type":
-//                         "application/json"
+                    "Content-Type":
+                        "application/json"
 
-//                 }
+                }
 
-//             });
+            });
 
-//         } catch (error) {
+        } catch (error) {
 
-//             throw createError(
-//                 operation + ": " + error.message
-//             );
+            throw createError(
+                operation + ": " + error.message
+            );
 
-//         }
+        }
 
-//         const responseText =
-//             await response.text();
+        const responseText =
+            await response.text();
 
-//         let data = {};
+        let data = {};
 
-//         try {
+        try {
 
-//             data = responseText
-//                 ? JSON.parse(responseText)
-//                 : {};
+            data = responseText
+                ? JSON.parse(responseText)
+                : {};
 
-//         } catch {
+        } catch {
 
-//             data = {
-//                 message: responseText
-//             };
+            data = {
+                message: responseText
+            };
 
-//         }
+        }
 
-//         if (!response.ok) {
+        if (!response.ok) {
 
-//             throw createError(
+            throw createError(
 
-//                 operation +
-//                 "\nHTTP: " + response.status +
-//                 "\nGitHub: " +
-//                 (data.message || response.statusText) +
-//                 "\nDetails: " +
-//                 JSON.stringify(data.errors || []),
+                operation +
+                "\nHTTP: " + response.status +
+                "\nGitHub: " +
+                (data.message || response.statusText) +
+                "\nDetails: " +
+                JSON.stringify(data.errors || []),
 
-//                 response.status
+                response.status
 
-//             );
+            );
 
-//         }
+        }
 
-//         return data;
+        return data;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        06. BASE64 DECODING
-//     ===================================================== */
+    /* =====================================================
+       06. BASE64 DECODING
+    ===================================================== */
 
-//     function decodeBase64(value) {
+    function decodeBase64(value) {
 
-//         if (
-//             typeof value !== "string" ||
-//             !value ||
-//             value.length % 4 !== 0 ||
-//             !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
-//         ) {
+        if (
+            typeof value !== "string" ||
+            !value ||
+            value.length % 4 !== 0 ||
+            !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
+        ) {
 
-//             throw new Error(
-//                 "Invalid Base64 encryption data."
-//             );
+            throw new Error(
+                "Invalid Base64 encryption data."
+            );
 
-//         }
+        }
 
-//         const binary = atob(value);
+        const binary = atob(value);
 
-//         const bytes =
-//             new Uint8Array(binary.length);
+        const bytes =
+            new Uint8Array(binary.length);
 
-//         for (let i = 0; i < binary.length; i++) {
+        for (let i = 0; i < binary.length; i++) {
 
-//             bytes[i] = binary.charCodeAt(i);
+            bytes[i] = binary.charCodeAt(i);
 
-//         }
+        }
 
-//         return bytes;
+        return bytes;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        07. BASE64 ENCODING
-//     ===================================================== */
+    /* =====================================================
+       07. BASE64 ENCODING
+    ===================================================== */
 
-//     function encodeBase64(bytes) {
+    function encodeBase64(bytes) {
 
-//         let binary = "";
+        let binary = "";
 
-//         for (const byte of bytes) {
+        for (const byte of bytes) {
 
-//             binary += String.fromCharCode(byte);
+            binary += String.fromCharCode(byte);
 
-//         }
+        }
 
-//         return btoa(binary);
+        return btoa(binary);
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        08. OPEN INDEXEDDB
-//     ===================================================== */
+    /* =====================================================
+       08. OPEN INDEXEDDB
+    ===================================================== */
 
-//     function openDeviceDatabase() {
+    function openDeviceDatabase() {
 
-//         return new Promise(function (resolve, reject) {
+        return new Promise(function (resolve, reject) {
 
-//             const request = indexedDB.open(
-//                 DATABASE_NAME,
-//                 DATABASE_VERSION
-//             );
+            const request = indexedDB.open(
+                DATABASE_NAME,
+                DATABASE_VERSION
+            );
 
-//             request.onupgradeneeded = function () {
+            request.onupgradeneeded = function () {
 
-//                 const database = request.result;
+                const database = request.result;
 
-//                 if (
-//                     !database.objectStoreNames.contains(
-//                         OBJECT_STORE
-//                     )
-//                 ) {
+                if (
+                    !database.objectStoreNames.contains(
+                        OBJECT_STORE
+                    )
+                ) {
 
-//                     database.createObjectStore(
-//                         OBJECT_STORE
-//                     );
+                    database.createObjectStore(
+                        OBJECT_STORE
+                    );
 
-//                 }
+                }
 
-//             };
+            };
 
-//             request.onsuccess = function () {
+            request.onsuccess = function () {
 
-//                 resolve(request.result);
+                resolve(request.result);
 
-//             };
+            };
 
-//             request.onerror = function () {
+            request.onerror = function () {
 
-//                 reject(request.error);
+                reject(request.error);
 
-//             };
+            };
 
-//         });
+        });
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        09. GET SAVED DEVICE RECOVERY KEY
-//     ===================================================== */
+    /* =====================================================
+       09. GET SAVED DEVICE RECOVERY KEY
+    ===================================================== */
 
-//     async function getDeviceKey() {
+    async function getDeviceKey() {
 
-//         const database =
-//             await openDeviceDatabase();
+        const database =
+            await openDeviceDatabase();
 
-//         return new Promise(function (resolve, reject) {
+        return new Promise(function (resolve, reject) {
 
-//             const transaction =
-//                 database.transaction(
-//                     OBJECT_STORE,
-//                     "readonly"
-//                 );
+            const transaction =
+                database.transaction(
+                    OBJECT_STORE,
+                    "readonly"
+                );
 
-//             const request = transaction
-//                 .objectStore(OBJECT_STORE)
-//                 .get(DEVICE_KEY_NAME);
+            const request = transaction
+                .objectStore(OBJECT_STORE)
+                .get(DEVICE_KEY_NAME);
 
-//             request.onsuccess = function () {
+            request.onsuccess = function () {
 
-//                 const key = request.result || null;
+                const key = request.result || null;
 
-//                 database.close();
+                database.close();
 
-//                 if (!key) {
+                if (!key) {
 
-//                     reject(
-//                         new Error(
-//                             "Saved IndexedDB recovery key not found. " +
-//                             "The encryption controller must first " +
-//                             "save the recovery key in this browser origin."
-//                         )
-//                     );
+                    reject(
+                        new Error(
+                            "Saved IndexedDB recovery key not found. " +
+                            "The encryption controller must first " +
+                            "save the recovery key in this browser origin."
+                        )
+                    );
 
-//                     return;
+                    return;
 
-//                 }
+                }
 
-//                 resolve(key);
+                resolve(key);
 
-//             };
+            };
 
-//             request.onerror = function () {
+            request.onerror = function () {
 
-//                 database.close();
+                database.close();
 
-//                 reject(request.error);
+                reject(request.error);
 
-//             };
+            };
 
-//         });
+        });
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        10. DOWNLOAD ENCRYPTED GITHUB CREDENTIALS
-//     ===================================================== */
+    /* =====================================================
+       10. DOWNLOAD ENCRYPTED GITHUB CREDENTIALS
+    ===================================================== */
 
-//     async function loadEncryptedStorage() {
+    async function loadEncryptedStorage() {
 
-//         const response = await fetch(
-//             RAW_FILE_URL,
-//             {
-//                 method: "GET",
-//                 cache: "no-store"
-//             }
-//         );
+        const response = await fetch(
+            RAW_FILE_URL,
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
 
-//         if (!response.ok) {
+        if (!response.ok) {
 
-//             throw new Error(
-//                 "Could not load encrypted credential file.\n" +
-//                 "File: " + FILE_PATH +
-//                 "\nHTTP: " + response.status
-//             );
+            throw new Error(
+                "Could not load encrypted credential file.\n" +
+                "File: " + FILE_PATH +
+                "\nHTTP: " + response.status
+            );
 
-//         }
+        }
 
-//         const storage = await response.json();
+        const storage = await response.json();
 
-//         if (
-//             !storage ||
-//             typeof storage !== "object" ||
-//             Array.isArray(storage)
-//         ) {
+        if (
+            !storage ||
+            typeof storage !== "object" ||
+            Array.isArray(storage)
+        ) {
 
-//             throw new Error(
-//                 "Encrypted credential JSON is invalid."
-//             );
+            throw new Error(
+                "Encrypted credential JSON is invalid."
+            );
 
-//         }
+        }
 
-//         return storage;
+        return storage;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        11. VALIDATE ENCRYPTED STORAGE
-//     ===================================================== */
+    /* =====================================================
+       11. VALIDATE ENCRYPTED STORAGE
+    ===================================================== */
 
-//     function validateStorage(storage) {
+    function validateStorage(storage) {
 
-//         const requiredFields = [
+        const requiredFields = [
 
-//             "version",
-//             "algorithm",
-//             "kdf",
-//             "iterations",
-//             "encryptedPassword",
-//             "encryptedKey",
-//             "encryptedToken",
-//             "createdAt"
+            "version",
+            "algorithm",
+            "kdf",
+            "iterations",
+            "encryptedPassword",
+            "encryptedKey",
+            "encryptedToken",
+            "createdAt"
 
-//         ];
+        ];
 
-//         for (const field of requiredFields) {
+        for (const field of requiredFields) {
 
-//             if (
-//                 !Object.prototype.hasOwnProperty.call(
-//                     storage,
-//                     field
-//                 )
-//             ) {
+            if (
+                !Object.prototype.hasOwnProperty.call(
+                    storage,
+                    field
+                )
+            ) {
 
-//                 throw new Error(
-//                     "Missing encrypted credential field: " +
-//                     field
-//                 );
+                throw new Error(
+                    "Missing encrypted credential field: " +
+                    field
+                );
 
-//             }
+            }
 
-//         }
+        }
 
-//         if (
-//             storage.version !== 2 ||
-//             storage.algorithm !== "AES-256-GCM" ||
-//             storage.kdf !== "PBKDF2-SHA256" ||
-//             storage.iterations !== ITERATIONS
-//         ) {
+        if (
+            storage.version !== 2 ||
+            storage.algorithm !== "AES-256-GCM" ||
+            storage.kdf !== "PBKDF2-SHA256" ||
+            storage.iterations !== ITERATIONS
+        ) {
 
-//             throw new Error(
-//                 "Unsupported encryption configuration."
-//             );
+            throw new Error(
+                "Unsupported encryption configuration."
+            );
 
-//         }
+        }
 
-//         const encryptedPassword =
-//             storage.encryptedPassword;
+        const encryptedPassword =
+            storage.encryptedPassword;
 
-//         const encryptedKey =
-//             storage.encryptedKey;
+        const encryptedKey =
+            storage.encryptedKey;
 
-//         const encryptedToken =
-//             storage.encryptedToken;
+        const encryptedToken =
+            storage.encryptedToken;
 
-//         if (
-//             !encryptedPassword ||
-//             encryptedPassword.algorithm !== "AES-256-GCM"
-//         ) {
+        if (
+            !encryptedPassword ||
+            encryptedPassword.algorithm !== "AES-256-GCM"
+        ) {
 
-//             throw new Error(
-//                 "Encrypted password information is invalid."
-//             );
+            throw new Error(
+                "Encrypted password information is invalid."
+            );
 
-//         }
+        }
 
-//         if (
-//             !encryptedKey ||
-//             encryptedKey.algorithm !== "AES-256-GCM" ||
-//             encryptedKey.kdf !== "PBKDF2-SHA256" ||
-//             encryptedKey.iterations !== ITERATIONS
-//         ) {
+        if (
+            !encryptedKey ||
+            encryptedKey.algorithm !== "AES-256-GCM" ||
+            encryptedKey.kdf !== "PBKDF2-SHA256" ||
+            encryptedKey.iterations !== ITERATIONS
+        ) {
 
-//             throw new Error(
-//                 "Encrypted AES key information is invalid."
-//             );
+            throw new Error(
+                "Encrypted AES key information is invalid."
+            );
 
-//         }
+        }
 
-//         if (
-//             !encryptedToken ||
-//             encryptedToken.algorithm !== "AES-256-GCM"
-//         ) {
+        if (
+            !encryptedToken ||
+            encryptedToken.algorithm !== "AES-256-GCM"
+        ) {
 
-//             throw new Error(
-//                 "Encrypted GitHub token information is invalid."
-//             );
+            throw new Error(
+                "Encrypted GitHub token information is invalid."
+            );
 
-//         }
+        }
 
-//         const passwordIV =
-//             decodeBase64(encryptedPassword.iv);
+        const passwordIV =
+            decodeBase64(encryptedPassword.iv);
 
-//         const passwordCiphertext =
-//             decodeBase64(encryptedPassword.ciphertext);
+        const passwordCiphertext =
+            decodeBase64(encryptedPassword.ciphertext);
 
-//         const salt =
-//             decodeBase64(encryptedKey.salt);
+        const salt =
+            decodeBase64(encryptedKey.salt);
 
-//         const keyIV =
-//             decodeBase64(encryptedKey.iv);
+        const keyIV =
+            decodeBase64(encryptedKey.iv);
 
-//         const keyCiphertext =
-//             decodeBase64(encryptedKey.ciphertext);
+        const keyCiphertext =
+            decodeBase64(encryptedKey.ciphertext);
 
-//         const tokenIV =
-//             decodeBase64(encryptedToken.iv);
+        const tokenIV =
+            decodeBase64(encryptedToken.iv);
 
-//         const tokenCiphertext =
-//             decodeBase64(encryptedToken.ciphertext);
+        const tokenCiphertext =
+            decodeBase64(encryptedToken.ciphertext);
 
-//         if (
-//             passwordIV.length !== IV_LENGTH ||
-//             passwordCiphertext.length <= GCM_TAG_LENGTH
-//         ) {
+        if (
+            passwordIV.length !== IV_LENGTH ||
+            passwordCiphertext.length <= GCM_TAG_LENGTH
+        ) {
 
-//             throw new Error(
-//                 "Invalid encrypted password lengths."
-//             );
+            throw new Error(
+                "Invalid encrypted password lengths."
+            );
 
-//         }
+        }
 
-//         if (
-//             salt.length !== SALT_LENGTH ||
-//             keyIV.length !== IV_LENGTH ||
-//             keyCiphertext.length !==
-//                 KEY_LENGTH + GCM_TAG_LENGTH
-//         ) {
+        if (
+            salt.length !== SALT_LENGTH ||
+            keyIV.length !== IV_LENGTH ||
+            keyCiphertext.length !==
+                KEY_LENGTH + GCM_TAG_LENGTH
+        ) {
 
-//             throw new Error(
-//                 "Invalid encrypted AES key lengths."
-//             );
+            throw new Error(
+                "Invalid encrypted AES key lengths."
+            );
 
-//         }
+        }
 
-//         if (
-//             tokenIV.length !== IV_LENGTH ||
-//             tokenCiphertext.length <= GCM_TAG_LENGTH
-//         ) {
+        if (
+            tokenIV.length !== IV_LENGTH ||
+            tokenCiphertext.length <= GCM_TAG_LENGTH
+        ) {
 
-//             throw new Error(
-//                 "Invalid encrypted token lengths."
-//             );
+            throw new Error(
+                "Invalid encrypted token lengths."
+            );
 
-//         }
+        }
 
-//         return true;
+        return true;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        12. DECRYPT SAVED ENCRYPTION PASSWORD
-//     ===================================================== */
+    /* =====================================================
+       12. DECRYPT SAVED ENCRYPTION PASSWORD
+    ===================================================== */
 
-//     async function decryptPassword(
-//         encryptedPassword,
-//         deviceKey
-//     ) {
+    async function decryptPassword(
+        encryptedPassword,
+        deviceKey
+    ) {
 
-//         const decrypted =
-//             await crypto.subtle.decrypt(
+        const decrypted =
+            await crypto.subtle.decrypt(
 
-//                 {
-//                     name: "AES-GCM",
+                {
+                    name: "AES-GCM",
 
-//                     iv: decodeBase64(
-//                         encryptedPassword.iv
-//                     )
-//                 },
+                    iv: decodeBase64(
+                        encryptedPassword.iv
+                    )
+                },
 
-//                 deviceKey,
+                deviceKey,
 
-//                 decodeBase64(
-//                     encryptedPassword.ciphertext
-//                 )
+                decodeBase64(
+                    encryptedPassword.ciphertext
+                )
 
-//             );
+            );
 
-//         return new TextDecoder().decode(
-//             decrypted
-//         );
+        return new TextDecoder().decode(
+            decrypted
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        13. DERIVE PASSWORD KEY
-//     ===================================================== */
+    /* =====================================================
+       13. DERIVE PASSWORD KEY
+    ===================================================== */
 
-//     async function derivePasswordKey(
-//         password,
-//         salt
-//     ) {
+    async function derivePasswordKey(
+        password,
+        salt
+    ) {
 
-//         const material =
-//             await crypto.subtle.importKey(
+        const material =
+            await crypto.subtle.importKey(
 
-//                 "raw",
+                "raw",
 
-//                 new TextEncoder().encode(password),
+                new TextEncoder().encode(password),
 
-//                 "PBKDF2",
+                "PBKDF2",
 
-//                 false,
+                false,
 
-//                 ["deriveKey"]
+                ["deriveKey"]
 
-//             );
+            );
 
-//         return crypto.subtle.deriveKey(
+        return crypto.subtle.deriveKey(
 
-//             {
-//                 name: "PBKDF2",
+            {
+                name: "PBKDF2",
 
-//                 salt: salt,
+                salt: salt,
 
-//                 iterations: ITERATIONS,
+                iterations: ITERATIONS,
 
-//                 hash: "SHA-256"
-//             },
+                hash: "SHA-256"
+            },
 
-//             material,
+            material,
 
-//             {
-//                 name: "AES-GCM",
+            {
+                name: "AES-GCM",
 
-//                 length: 256
-//             },
+                length: 256
+            },
 
-//             false,
+            false,
 
-//             ["decrypt"]
+            ["decrypt"]
 
-//         );
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        14. DECRYPT AES-256 KEY
-//     ===================================================== */
+    /* =====================================================
+       14. DECRYPT AES-256 KEY
+    ===================================================== */
 
-//     async function decryptAESKey(
-//         encryptedKey,
-//         password
-//     ) {
+    async function decryptAESKey(
+        encryptedKey,
+        password
+    ) {
 
-//         const passwordKey =
-//             await derivePasswordKey(
+        const passwordKey =
+            await derivePasswordKey(
 
-//                 password,
+                password,
 
-//                 decodeBase64(
-//                     encryptedKey.salt
-//                 )
+                decodeBase64(
+                    encryptedKey.salt
+                )
 
-//             );
+            );
 
-//         const decrypted =
-//             await crypto.subtle.decrypt(
+        const decrypted =
+            await crypto.subtle.decrypt(
 
-//                 {
-//                     name: "AES-GCM",
+                {
+                    name: "AES-GCM",
 
-//                     iv: decodeBase64(
-//                         encryptedKey.iv
-//                     )
-//                 },
+                    iv: decodeBase64(
+                        encryptedKey.iv
+                    )
+                },
 
-//                 passwordKey,
+                passwordKey,
 
-//                 decodeBase64(
-//                     encryptedKey.ciphertext
-//                 )
+                decodeBase64(
+                    encryptedKey.ciphertext
+                )
 
-//             );
+            );
 
-//         const keyBytes =
-//             new Uint8Array(decrypted);
+        const keyBytes =
+            new Uint8Array(decrypted);
 
-//         if (keyBytes.length !== KEY_LENGTH) {
+        if (keyBytes.length !== KEY_LENGTH) {
 
-//             throw new Error(
-//                 "Decrypted AES-256 key has an invalid length."
-//             );
+            throw new Error(
+                "Decrypted AES-256 key has an invalid length."
+            );
 
-//         }
+        }
 
-//         return keyBytes;
+        return keyBytes;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        15. DECRYPT GITHUB TOKEN
-//     ===================================================== */
+    /* =====================================================
+       15. DECRYPT GITHUB TOKEN
+    ===================================================== */
 
-//     async function decryptGitHubToken(
-//         encryptedToken,
-//         aesKeyBytes
-//     ) {
+    async function decryptGitHubToken(
+        encryptedToken,
+        aesKeyBytes
+    ) {
 
-//         const aesKey =
-//             await crypto.subtle.importKey(
+        const aesKey =
+            await crypto.subtle.importKey(
 
-//                 "raw",
+                "raw",
 
-//                 aesKeyBytes,
+                aesKeyBytes,
 
-//                 {
-//                     name: "AES-GCM"
-//                 },
+                {
+                    name: "AES-GCM"
+                },
 
-//                 false,
+                false,
 
-//                 ["decrypt"]
+                ["decrypt"]
 
-//             );
+            );
 
-//         const decrypted =
-//             await crypto.subtle.decrypt(
+        const decrypted =
+            await crypto.subtle.decrypt(
 
-//                 {
-//                     name: "AES-GCM",
+                {
+                    name: "AES-GCM",
 
-//                     iv: decodeBase64(
-//                         encryptedToken.iv
-//                     )
-//                 },
+                    iv: decodeBase64(
+                        encryptedToken.iv
+                    )
+                },
 
-//                 aesKey,
+                aesKey,
 
-//                 decodeBase64(
-//                     encryptedToken.ciphertext
-//                 )
+                decodeBase64(
+                    encryptedToken.ciphertext
+                )
 
-//             );
+            );
 
-//         return new TextDecoder().decode(
-//             decrypted
-//         );
+        return new TextDecoder().decode(
+            decrypted
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        16. AUTOMATIC CREDENTIAL DECRYPTION
+    /* =====================================================
+       16. AUTOMATIC CREDENTIAL DECRYPTION
 
-//        PASSWORD:
-//        Retrieved through IndexedDB recovery key.
+       PASSWORD:
+       Retrieved through IndexedDB recovery key.
 
-//        AES KEY:
-//        Decrypted using recovered password.
+       AES KEY:
+       Decrypted using recovered password.
 
-//        TOKEN:
-//        Decrypted using AES-256 key.
-//     ===================================================== */
+       TOKEN:
+       Decrypted using AES-256 key.
+    ===================================================== */
 
-//     async function getGitHubToken() {
+    async function getGitHubToken() {
 
-//         const storage =
-//             await loadEncryptedStorage();
+        const storage =
+            await loadEncryptedStorage();
 
-//         validateStorage(storage);
+        validateStorage(storage);
 
-//         const deviceKey =
-//             await getDeviceKey();
+        const deviceKey =
+            await getDeviceKey();
 
-//         const password =
-//             await decryptPassword(
-//                 storage.encryptedPassword,
-//                 deviceKey
-//             );
+        const password =
+            await decryptPassword(
+                storage.encryptedPassword,
+                deviceKey
+            );
 
-//         if (!password) {
+        if (!password) {
 
-//             throw new Error(
-//                 "Recovered encryption password is empty."
-//             );
+            throw new Error(
+                "Recovered encryption password is empty."
+            );
 
-//         }
+        }
 
-//         const aesKey =
-//             await decryptAESKey(
-//                 storage.encryptedKey,
-//                 password
-//             );
+        const aesKey =
+            await decryptAESKey(
+                storage.encryptedKey,
+                password
+            );
 
-//         const token =
-//             await decryptGitHubToken(
-//                 storage.encryptedToken,
-//                 aesKey
-//             );
+        const token =
+            await decryptGitHubToken(
+                storage.encryptedToken,
+                aesKey
+            );
 
-//         if (!token || !token.trim()) {
+        if (!token || !token.trim()) {
 
-//             throw new Error(
-//                 "Decrypted GitHub token is empty."
-//             );
+            throw new Error(
+                "Decrypted GitHub token is empty."
+            );
 
-//         }
+        }
 
-//         return token.trim();
+        return token.trim();
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        17. GET PROJECT FILES
+    /* =====================================================
+       17. GET PROJECT FILES
 
-//        Traverses Git trees without recursive tree limits.
-//     ===================================================== */
+       Traverses Git trees without recursive tree limits.
+    ===================================================== */
 
-//     async function getProjectFiles(folderPath, token) {
+    async function getProjectFiles(folderPath, token) {
 
-//         const branch = await githubRequest(
+        const branch = await githubRequest(
 
-//             API + "/git/ref/heads/" +
-//             encodeURIComponent(BRANCH),
+            API + "/git/ref/heads/" +
+            encodeURIComponent(BRANCH),
 
-//             token,
+            token,
 
-//             {},
+            {},
 
-//             "READ BRANCH"
+            "READ BRANCH"
 
-//         );
+        );
 
-//         const commit = await githubRequest(
+        const commit = await githubRequest(
 
-//             API + "/git/commits/" +
-//             branch.object.sha,
+            API + "/git/commits/" +
+            branch.object.sha,
 
-//             token,
+            token,
 
-//             {},
+            {},
 
-//             "READ LATEST COMMIT"
+            "READ LATEST COMMIT"
 
-//         );
+        );
 
-//         const segments =
-//             folderPath.split("/");
+        const segments =
+            folderPath.split("/");
 
-//         let currentTreeSHA =
-//             commit.tree.sha;
+        let currentTreeSHA =
+            commit.tree.sha;
 
-//         // Navigate to the requested project directory.
+        // Navigate to the requested project directory.
 
-//         for (const segment of segments) {
+        for (const segment of segments) {
 
-//             const currentTree =
-//                 await githubRequest(
+            const currentTree =
+                await githubRequest(
 
-//                     API + "/git/trees/" +
-//                     currentTreeSHA,
+                    API + "/git/trees/" +
+                    currentTreeSHA,
 
-//                     token,
+                    token,
 
-//                     {},
+                    {},
 
-//                     "FIND PROJECT DIRECTORY: " + segment
+                    "FIND PROJECT DIRECTORY: " + segment
 
-//                 );
+                );
 
-//             const directory =
-//                 currentTree.tree.find(function (item) {
+            const directory =
+                currentTree.tree.find(function (item) {
 
-//                     return (
-//                         item.type === "tree" &&
-//                         item.path === segment
-//                     );
+                    return (
+                        item.type === "tree" &&
+                        item.path === segment
+                    );
 
-//                 });
+                });
 
-//             if (!directory) {
+            if (!directory) {
 
-//                 throw new Error(
-//                     "PROJECT DIRECTORY NOT FOUND:\n" +
-//                     folderPath
-//                 );
+                throw new Error(
+                    "PROJECT DIRECTORY NOT FOUND:\n" +
+                    folderPath
+                );
 
-//             }
+            }
 
-//             currentTreeSHA = directory.sha;
+            currentTreeSHA = directory.sha;
 
-//         }
+        }
 
-//         // Recursively collect all files.
+        // Recursively collect all files.
 
-//         const files = [];
+        const files = [];
 
-//         async function collectFiles(treeSHA, currentPath) {
+        async function collectFiles(treeSHA, currentPath) {
 
-//             const tree =
-//                 await githubRequest(
+            const tree =
+                await githubRequest(
 
-//                     API + "/git/trees/" + treeSHA,
+                    API + "/git/trees/" + treeSHA,
 
-//                     token,
+                    token,
 
-//                     {},
+                    {},
 
-//                     "READ PROJECT SUBDIRECTORY: " +
-//                     currentPath
+                    "READ PROJECT SUBDIRECTORY: " +
+                    currentPath
 
-//                 );
+                );
 
-//             if (tree.truncated) {
+            if (tree.truncated) {
 
-//                 throw new Error(
-//                     "GitHub returned an incomplete directory tree:\n" +
-//                     currentPath
-//                 );
+                throw new Error(
+                    "GitHub returned an incomplete directory tree:\n" +
+                    currentPath
+                );
 
-//             }
+            }
 
-//             for (const item of tree.tree) {
+            for (const item of tree.tree) {
 
-//                 const itemPath =
-//                     currentPath + "/" + item.path;
+                const itemPath =
+                    currentPath + "/" + item.path;
 
-//                 if (item.type === "blob") {
+                if (item.type === "blob") {
 
-//                     files.push({
-//                         path: itemPath
-//                     });
+                    files.push({
+                        path: itemPath
+                    });
 
-//                 } else if (item.type === "tree") {
+                } else if (item.type === "tree") {
 
-//                     await collectFiles(
-//                         item.sha,
-//                         itemPath
-//                     );
+                    await collectFiles(
+                        item.sha,
+                        itemPath
+                    );
 
-//                 } else if (item.type === "commit") {
+                } else if (item.type === "commit") {
 
-//                     throw new Error(
-//                         "Project contains a Git submodule that " +
-//                         "cannot be deleted as an ordinary file:\n" +
-//                         itemPath
-//                     );
+                    throw new Error(
+                        "Project contains a Git submodule that " +
+                        "cannot be deleted as an ordinary file:\n" +
+                        itemPath
+                    );
 
-//                 }
+                }
 
-//             }
+            }
 
-//         }
+        }
 
-//         await collectFiles(
-//             currentTreeSHA,
-//             folderPath
-//         );
+        await collectFiles(
+            currentTreeSHA,
+            folderPath
+        );
 
-//         if (files.length === 0) {
+        if (files.length === 0) {
 
-//             throw new Error(
-//                 "No files were found inside:\n" +
-//                 folderPath
-//             );
+            throw new Error(
+                "No files were found inside:\n" +
+                folderPath
+            );
 
-//         }
+        }
 
-//         return files;
+        return files;
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        18. GET CURRENT FILE SHA
-//     ===================================================== */
+    /* =====================================================
+       18. GET CURRENT FILE SHA
+    ===================================================== */
 
-//     async function getCurrentFileSHA(
-//         filePath,
-//         token
-//     ) {
+    async function getCurrentFileSHA(
+        filePath,
+        token
+    ) {
 
-//         return githubRequest(
+        return githubRequest(
 
-//             API + "/contents/" +
-//             encodeGitHubPath(filePath) +
-//             "?ref=" + encodeURIComponent(BRANCH),
+            API + "/contents/" +
+            encodeGitHubPath(filePath) +
+            "?ref=" + encodeURIComponent(BRANCH),
 
-//             token,
+            token,
 
-//             {},
+            {},
 
-//             "READ FILE SHA: " + filePath
+            "READ FILE SHA: " + filePath
 
-//         );
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        19. DELETE INDIVIDUAL FILE
-//     ===================================================== */
+    /* =====================================================
+       19. DELETE INDIVIDUAL FILE
+    ===================================================== */
 
-//     async function deleteFile(file, token) {
+    async function deleteFile(file, token) {
 
-//         let lastError = null;
+        let lastError = null;
 
-//         for (let attempt = 1; attempt <= 3; attempt++) {
+        for (let attempt = 1; attempt <= 3; attempt++) {
 
-//             try {
+            try {
 
-//                 // Always retrieve the latest SHA.
+                // Always retrieve the latest SHA.
 
-//                 const currentFile =
-//                     await getCurrentFileSHA(
-//                         file.path,
-//                         token
-//                     );
+                const currentFile =
+                    await getCurrentFileSHA(
+                        file.path,
+                        token
+                    );
 
-//                 if (!currentFile.sha) {
+                if (!currentFile.sha) {
 
-//                     throw new Error(
-//                         "GitHub did not return the file SHA."
-//                     );
+                    throw new Error(
+                        "GitHub did not return the file SHA."
+                    );
 
-//                 }
+                }
 
-//                 await githubRequest(
+                await githubRequest(
 
-//                     API + "/contents/" +
-//                     encodeGitHubPath(file.path),
+                    API + "/contents/" +
+                    encodeGitHubPath(file.path),
 
-//                     token,
+                    token,
 
-//                     {
-//                         method: "DELETE",
+                    {
+                        method: "DELETE",
 
-//                         body: JSON.stringify({
+                        body: JSON.stringify({
 
-//                             message:
-//                                 "Delete project file: " +
-//                                 file.path,
+                            message:
+                                "Delete project file: " +
+                                file.path,
 
-//                             sha: currentFile.sha,
+                            sha: currentFile.sha,
 
-//                             branch: BRANCH
+                            branch: BRANCH
 
-//                         })
-//                     },
+                        })
+                    },
 
-//                     "DELETE FILE: " + file.path
+                    "DELETE FILE: " + file.path
 
-//                 );
+                );
 
-//                 return true;
+                return true;
 
-//             } catch (error) {
+            } catch (error) {
 
-//                 lastError = error;
+                lastError = error;
 
-//                 // Check whether the file was already deleted.
+                // Check whether the file was already deleted.
 
-//                 if (error.status === 404) {
-//                     return true;
-//                 }
+                if (error.status === 404) {
+                    return true;
+                }
 
-//                 // Check whether a failed request nevertheless
-//                 // resulted in the file being removed.
+                // Check whether a failed request nevertheless
+                // resulted in the file being removed.
 
-//                 try {
+                try {
 
-//                     await getCurrentFileSHA(
-//                         file.path,
-//                         token
-//                     );
+                    await getCurrentFileSHA(
+                        file.path,
+                        token
+                    );
 
-//                 } catch (checkError) {
+                } catch (checkError) {
 
-//                     if (checkError.status === 404) {
-//                         return true;
-//                     }
+                    if (checkError.status === 404) {
+                        return true;
+                    }
 
-//                 }
+                }
 
-//                 if (attempt < 3) {
+                if (attempt < 3) {
 
-//                     await sleep(500 * attempt);
+                    await sleep(500 * attempt);
 
-//                 }
+                }
 
-//             }
+            }
 
-//         }
+        }
 
-//         throw new Error(
-//             file.path +
-//             "\n" +
-//             (lastError?.message ||
-//                 "GitHub could not delete this file.")
-//         );
+        throw new Error(
+            file.path +
+            "\n" +
+            (lastError?.message ||
+                "GitHub could not delete this file.")
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        20. DELETE COMPLETE PROJECT FOLDER
-//     ===================================================== */
+    /* =====================================================
+       20. DELETE COMPLETE PROJECT FOLDER
+    ===================================================== */
 
-//     async function deleteProjectFolder(
-//         folderPath,
-//         token
-//     ) {
+    async function deleteProjectFolder(
+        folderPath,
+        token
+    ) {
 
-//         const files =
-//             await getProjectFiles(
-//                 folderPath,
-//                 token
-//             );
+        const files =
+            await getProjectFiles(
+                folderPath,
+                token
+            );
 
-//         let deletedCount = 0;
+        let deletedCount = 0;
 
-//         const failedFiles = [];
+        const failedFiles = [];
 
-//         for (const file of files) {
+        for (const file of files) {
 
-//             try {
+            try {
 
-//                 await deleteFile(
-//                     file,
-//                     token
-//                 );
+                await deleteFile(
+                    file,
+                    token
+                );
 
-//                 deletedCount++;
+                deletedCount++;
 
-//                 console.log(
-//                     "[PROJECT DELETE] Deleted:",
-//                     file.path
-//                 );
+                console.log(
+                    "[PROJECT DELETE] Deleted:",
+                    file.path
+                );
 
-//             } catch (error) {
+            } catch (error) {
 
-//                 failedFiles.push({
+                failedFiles.push({
 
-//                     path: file.path,
+                    path: file.path,
 
-//                     reason: error.message
+                    reason: error.message
 
-//                 });
+                });
 
-//                 console.error(
-//                     "[PROJECT DELETE] Failed:",
-//                     file.path,
-//                     error
-//                 );
+                console.error(
+                    "[PROJECT DELETE] Failed:",
+                    file.path,
+                    error
+                );
 
-//             }
+            }
 
-//         }
+        }
 
-//         return {
+        return {
 
-//             deletedCount: deletedCount,
+            deletedCount: deletedCount,
 
-//             totalFiles: files.length,
+            totalFiles: files.length,
 
-//             failedFiles: failedFiles
+            failedFiles: failedFiles
 
-//         };
+        };
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        21. OPEN GITHUB WEBSITE
-//     ===================================================== */
+    /* =====================================================
+       21. OPEN GITHUB WEBSITE
+    ===================================================== */
 
-//     function openProjectFolder(
-//         folderPath,
-//         fallbackTab
-//     ) {
+    function openProjectFolder(
+        folderPath,
+        fallbackTab
+    ) {
 
-//         const url =
-//             GITHUB_BASE +
-//             encodeGitHubPath(folderPath);
+        const url =
+            GITHUB_BASE +
+            encodeGitHubPath(folderPath);
 
-//         try {
+        try {
 
-//             if (fallbackTab && !fallbackTab.closed) {
+            if (fallbackTab && !fallbackTab.closed) {
 
-//                 fallbackTab.location.replace(url);
+                fallbackTab.location.replace(url);
 
-//                 return {
-//                     success: true,
-//                     url: url
-//                 };
+                return {
+                    success: true,
+                    url: url
+                };
 
-//             }
+            }
 
-//             const opened =
-//                 window.open(url, "_blank");
+            const opened =
+                window.open(url, "_blank");
 
-//             if (opened) {
+            if (opened) {
 
-//                 return {
-//                     success: true,
-//                     url: url
-//                 };
+                return {
+                    success: true,
+                    url: url
+                };
 
-//             }
+            }
 
-//             return {
+            return {
 
-//                 success: false,
+                success: false,
 
-//                 reason:
-//                     "The browser blocked the GitHub website tab.",
+                reason:
+                    "The browser blocked the GitHub website tab.",
 
-//                 url: url
+                url: url
 
-//             };
+            };
 
-//         } catch (error) {
+        } catch (error) {
 
-//             return {
+            return {
 
-//                 success: false,
+                success: false,
 
-//                 reason: error.message,
+                reason: error.message,
 
-//                 url: url
+                url: url
 
-//             };
+            };
 
-//         }
+        }
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        22. FAILURE REPORT
-//     ===================================================== */
+    /* =====================================================
+       22. FAILURE REPORT
+    ===================================================== */
 
-//     function showFailure(
-//         folderPath,
-//         result,
-//         opening
-//     ) {
+    function showFailure(
+        folderPath,
+        result,
+        opening
+    ) {
 
-//         let message =
+        let message =
 
-//             "PROJECT DELETION INCOMPLETE\n\n" +
+            "PROJECT DELETION INCOMPLETE\n\n" +
 
-//             "FOLDER:\n" +
-//             folderPath +
+            "FOLDER:\n" +
+            folderPath +
 
-//             "\n\nFILES DELETED:\n" +
-//             result.deletedCount +
-//             " / " +
-//             result.totalFiles +
+            "\n\nFILES DELETED:\n" +
+            result.deletedCount +
+            " / " +
+            result.totalFiles +
 
-//             "\n\nFAILED FILES:\n";
+            "\n\nFAILED FILES:\n";
 
-//         result.failedFiles.forEach(function (file, index) {
+        result.failedFiles.forEach(function (file, index) {
 
-//             message +=
+            message +=
 
-//                 "\n" +
-//                 (index + 1) +
-//                 ". " +
-//                 file.path +
+                "\n" +
+                (index + 1) +
+                ". " +
+                file.path +
 
-//                 "\nREASON:\n" +
-//                 file.reason +
+                "\nREASON:\n" +
+                file.reason +
 
-//                 "\n";
+                "\n";
 
-//         });
+        });
 
-//         if (opening.success) {
+        if (opening.success) {
 
-//             message +=
-//                 "\nGitHub project folder opened in a new tab.";
+            message +=
+                "\nGitHub project folder opened in a new tab.";
 
-//         } else {
+        } else {
 
-//             message +=
+            message +=
 
-//                 "\nCOULD NOT OPEN GITHUB WEBSITE:\n" +
-//                 opening.reason +
+                "\nCOULD NOT OPEN GITHUB WEBSITE:\n" +
+                opening.reason +
 
-//                 "\n\nOPEN THIS URL MANUALLY:\n" +
-//                 opening.url;
+                "\n\nOPEN THIS URL MANUALLY:\n" +
+                opening.url;
 
-//         }
+        }
 
-//         alert(message);
+        alert(message);
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        23. INITIALIZE DELETE BUTTON
-//     ===================================================== */
+    /* =====================================================
+       23. INITIALIZE DELETE BUTTON
+    ===================================================== */
 
-//     function initialize() {
+    function initialize() {
 
-//         document.addEventListener(
-//             "click",
-//             async function (event) {
+        document.addEventListener(
+            "click",
+            async function (event) {
 
-//                 const button =
-//                     event.target.closest(
-//                         "[data-delete-project-button]"
-//                     );
+                const button =
+                    event.target.closest(
+                        "[data-delete-project-button]"
+                    );
 
-//                 if (!button) return;
+                if (!button) return;
 
-//                 const projectGroup =
-//                     window.frameElement?.closest(
-//                         ".projectGroup"
-//                     );
+                const projectGroup =
+                    window.frameElement?.closest(
+                        ".projectGroup"
+                    );
 
-//                 if (!projectGroup) {
+                if (!projectGroup) {
 
-//                     alert(
-//                         "PROJECT CARD NOT FOUND.\n\n" +
-//                         "Could not identify the clicked project."
-//                     );
+                    alert(
+                        "PROJECT CARD NOT FOUND.\n\n" +
+                        "Could not identify the clicked project."
+                    );
 
-//                     return;
+                    return;
 
-//                 }
+                }
 
-//                 const jsonPath =
-//                     projectGroup.dataset.projectPath;
+                const jsonPath =
+                    projectGroup.dataset.projectPath;
 
-//                 if (!jsonPath) {
+                if (!jsonPath) {
 
-//                     alert(
-//                         "PROJECT PATH NOT FOUND.\n\n" +
-//                         "Missing data-project-path."
-//                     );
+                    alert(
+                        "PROJECT PATH NOT FOUND.\n\n" +
+                        "Missing data-project-path."
+                    );
 
-//                     return;
+                    return;
 
-//                 }
+                }
 
-//                 const path = jsonPath
-//                     .trim()
-//                     .replace(/\\/g, "/")
-//                     .replace(/^\/+/, "")
-//                     .replace(/\/+/g, "/");
+                const path = jsonPath
+                    .trim()
+                    .replace(/\\/g, "/")
+                    .replace(/^\/+/, "")
+                    .replace(/\/+/g, "/");
 
-//                 if (
-//                     !path.startsWith("projects/") ||
-//                     !path.toLowerCase().endsWith(".json")
-//                 ) {
+                if (
+                    !path.startsWith("projects/") ||
+                    !path.toLowerCase().endsWith(".json")
+                ) {
 
-//                     alert(
-//                         "INVALID PROJECT PATH:\n\n" +
-//                         path
-//                     );
+                    alert(
+                        "INVALID PROJECT PATH:\n\n" +
+                        path
+                    );
 
-//                     return;
+                    return;
 
-//                 }
+                }
 
-//                 // Remove the JSON filename to get its folder.
+                // Remove the JSON filename to get its folder.
 
-//                 const pathParts =
-//                     path.split("/");
+                const pathParts =
+                    path.split("/");
 
-//                 pathParts.pop();
+                pathParts.pop();
 
-//                 const folderPath =
-//                     pathParts.join("/");
+                const folderPath =
+                    pathParts.join("/");
 
-//                 const folderURL =
-//                     GITHUB_BASE +
-//                     encodeGitHubPath(folderPath);
+                const folderURL =
+                    GITHUB_BASE +
+                    encodeGitHubPath(folderPath);
 
 
-//                 /* =========================================
-//                    ONE DELETION CONFIRMATION
-//                 ========================================= */
+                /* =========================================
+                   ONE DELETION CONFIRMATION
+                ========================================= */
 
-//                 if (!confirm(
+                if (!confirm(
 
-//                     "ARE YOU SURE YOU WANT TO DELETE THIS PROJECT?\n\n" +
+                    "ARE YOU SURE YOU WANT TO DELETE THIS PROJECT?\n\n" +
 
-//                     folderPath +
+                    folderPath +
 
-//                     "\n\nALL FILES AND SUBFOLDERS WILL BE DELETED."
+                    "\n\nALL FILES AND SUBFOLDERS WILL BE DELETED."
 
-//                 )) {
+                )) {
 
-//                     return;
+                    return;
 
-//                 }
+                }
 
 
-//                 /* =========================================
-//                    PREPARE FALLBACK WEBSITE TAB
+                /* =========================================
+                   PREPARE FALLBACK WEBSITE TAB
 
-//                    Open before asynchronous operations.
-//                 ========================================= */
+                   Open before asynchronous operations.
+                ========================================= */
 
-//                 let fallbackTab = null;
+                let fallbackTab = null;
 
-//                 try {
+                try {
 
-//                     fallbackTab =
-//                         window.open("about:blank", "_blank");
+                    fallbackTab =
+                        window.open("about:blank", "_blank");
 
-//                     if (fallbackTab) {
+                    if (fallbackTab) {
 
-//                         fallbackTab.document.title =
-//                             "Project deletion";
+                        fallbackTab.document.title =
+                            "Project deletion";
 
-//                         fallbackTab.document.body.textContent =
-//                             "Processing project deletion...";
+                        fallbackTab.document.body.textContent =
+                            "Processing project deletion...";
 
-//                     }
+                    }
 
-//                 } catch (error) {
+                } catch (error) {
 
-//                     console.warn(
-//                         "[PROJECT DELETE] Popup:",
-//                         error
-//                     );
+                    console.warn(
+                        "[PROJECT DELETE] Popup:",
+                        error
+                    );
 
-//                 }
+                }
 
 
-//                 button.disabled = true;
+                button.disabled = true;
 
 
-//                 try {
+                try {
 
-//                     /* =====================================
-//                        AUTOMATIC CREDENTIAL DECRYPTION
-//                     ===================================== */
+                    /* =====================================
+                       AUTOMATIC CREDENTIAL DECRYPTION
+                    ===================================== */
 
-//                     const token =
-//                         await getGitHubToken();
+                    const token =
+                        await getGitHubToken();
 
 
-//                     /* =====================================
-//                        DELETE PROJECT FILES
-//                     ===================================== */
+                    /* =====================================
+                       DELETE PROJECT FILES
+                    ===================================== */
 
-//                     const result =
-//                         await deleteProjectFolder(
-//                             folderPath,
-//                             token
-//                         );
+                    const result =
+                        await deleteProjectFolder(
+                            folderPath,
+                            token
+                        );
 
 
-//                     /* =====================================
-//                        CHECK DELETION RESULT
-//                     ===================================== */
+                    /* =====================================
+                       CHECK DELETION RESULT
+                    ===================================== */
 
-//                     if (result.failedFiles.length > 0) {
+                    if (result.failedFiles.length > 0) {
 
-//                         const opening =
-//                             openProjectFolder(
-//                                 folderPath,
-//                                 fallbackTab
-//                             );
+                        const opening =
+                            openProjectFolder(
+                                folderPath,
+                                fallbackTab
+                            );
 
-//                         showFailure(
-//                             folderPath,
-//                             result,
-//                             opening
-//                         );
+                        showFailure(
+                            folderPath,
+                            result,
+                            opening
+                        );
 
-//                         return;
+                        return;
 
-//                     }
+                    }
 
 
-//                     /* =====================================
-//                        SUCCESS
-//                     ===================================== */
+                    /* =====================================
+                       SUCCESS
+                    ===================================== */
 
-//                     if (
-//                         fallbackTab &&
-//                         !fallbackTab.closed
-//                     ) {
+                    if (
+                        fallbackTab &&
+                        !fallbackTab.closed
+                    ) {
 
-//                         fallbackTab.close();
+                        fallbackTab.close();
 
-//                     }
+                    }
 
-//                     console.log(
-//                         "[PROJECT DELETE] SUCCESS:",
-//                         folderPath,
-//                         result.deletedCount,
-//                         "files deleted."
-//                     );
+                    console.log(
+                        "[PROJECT DELETE] SUCCESS:",
+                        folderPath,
+                        result.deletedCount,
+                        "files deleted."
+                    );
 
-//                     projectGroup.remove();
+                    projectGroup.remove();
 
 
-//                 } catch (error) {
+                } catch (error) {
 
-//                     console.error(
-//                         "[PROJECT DELETE FAILURE]",
-//                         error
-//                     );
+                    console.error(
+                        "[PROJECT DELETE FAILURE]",
+                        error
+                    );
 
-//                     const opening =
-//                         openProjectFolder(
-//                             folderPath,
-//                             fallbackTab
-//                         );
+                    const opening =
+                        openProjectFolder(
+                            folderPath,
+                            fallbackTab
+                        );
 
-//                     let message =
+                    let message =
 
-//                         "PROJECT DELETION FAILED\n\n" +
+                        "PROJECT DELETION FAILED\n\n" +
 
-//                         "FOLDER:\n" +
-//                         folderPath +
+                        "FOLDER:\n" +
+                        folderPath +
 
-//                         "\n\nREASON:\n" +
-//                         error.message +
+                        "\n\nREASON:\n" +
+                        error.message +
 
-//                         "\n\nGITHUB WEBSITE:\n" +
-//                         folderURL;
+                        "\n\nGITHUB WEBSITE:\n" +
+                        folderURL;
 
-//                     if (opening.success) {
+                    if (opening.success) {
 
-//                         message +=
-//                             "\n\nGitHub folder opened.";
+                        message +=
+                            "\n\nGitHub folder opened.";
 
-//                     } else {
+                    } else {
 
-//                         message +=
+                        message +=
 
-//                             "\n\nCOULD NOT OPEN WEBSITE:\n" +
-//                             opening.reason +
+                            "\n\nCOULD NOT OPEN WEBSITE:\n" +
+                            opening.reason +
 
-//                             "\n\nOPEN THIS URL MANUALLY:\n" +
-//                             opening.url;
+                            "\n\nOPEN THIS URL MANUALLY:\n" +
+                            opening.url;
 
-//                     }
+                    }
 
-//                     alert(message);
+                    alert(message);
 
-//                 } finally {
+                } finally {
 
-//                     button.disabled = false;
+                    button.disabled = false;
 
-//                 }
+                }
 
-//             }
-//         );
+            }
+        );
 
-//         console.log(
-//             "[PROJECT DELETE] Automatic encrypted credential " +
-//             "decryption and folder deletion initialized."
-//         );
+        console.log(
+            "[PROJECT DELETE] Automatic encrypted credential " +
+            "decryption and folder deletion initialized."
+        );
 
-//     }
+    }
 
 
-//     /* =====================================================
-//        24. START
-//     ===================================================== */
+    /* =====================================================
+       24. START
+    ===================================================== */
 
-//     if (!window.crypto || !crypto.subtle) {
+    if (!window.crypto || !crypto.subtle) {
 
-//         console.error(
-//             "[PROJECT DELETE] Web Crypto unavailable. " +
-//             "Use HTTPS or localhost."
-//         );
+        console.error(
+            "[PROJECT DELETE] Web Crypto unavailable. " +
+            "Use HTTPS or localhost."
+        );
 
-//         return;
+        return;
 
-//     }
+    }
 
-//     if (document.readyState === "loading") {
+    if (document.readyState === "loading") {
 
-//         document.addEventListener(
-//             "DOMContentLoaded",
-//             initialize,
-//             { once: true }
-//         );
+        document.addEventListener(
+            "DOMContentLoaded",
+            initialize,
+            { once: true }
+        );
 
-//     } else {
+    } else {
 
-//         initialize();
+        initialize();
 
-//     }
+    }
 
-// })();
+})();

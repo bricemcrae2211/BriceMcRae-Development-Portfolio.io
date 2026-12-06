@@ -13,11 +13,11 @@ import {
 const REPOSITORY_ROOT = new URL("../../", import.meta.url);
 
 const LOCAL_FILE_URL = new URL(
-    "data/textedit/overrides.json",
+    "ENCdata/textedit/overrides.json",
     REPOSITORY_ROOT
 );
 
-const FILE_PATH = "data/textedit/overrides.json";
+const FILE_PATH = "ENCdata/textedit/overrides.json";
 
 let overrides = { version: 1, pages: {} };
 let overridesLoaded = false;
