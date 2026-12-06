@@ -1,0 +1,264 @@
+
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   MAIN CSS
+
+   RESPONSIBILITIES:
+   - Global reset
+   - Page background
+   - Main page layout
+   - Advertisement placement
+   - Advertisement spacing
+   - Responsive layout
+
+   DOES NOT CONTROL:
+   - ANY BUTTONS
+   - HEADER
+   - ACCOUNT BUTTONS
+   - ADMIN BUTTONS
+   - COVER
+   - NAVIGATION
+   - FOOTER
+   - ACCOUNT OVERLAY
+===================================== */
+
+
+/* =====================================
+   01. GLOBAL RESET
+===================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    width: 100%;
+    min-height: 100%;
+
+    scroll-behavior: smooth;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    min-height: 100vh;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+
+    color: #eeeeee;
+    background: #111111;
+
+    overflow-x: hidden;
+}
+
+
+/* =====================================
+   02. GLOBAL IMAGE ELEMENTS
+===================================== */
+
+img,
+video,
+iframe {
+    max-width: 100%;
+}
+
+img {
+    display: block;
+    height: auto;
+}
+
+
+/* =====================================
+   03. MAIN PAGE LAYOUT
+
+   LEFT ADS:      7%
+   MAIN CONTENT: 86%
+   RIGHT ADS:     7%
+===================================== */
+
+.page-layout {
+    display: grid;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    grid-template-columns:
+        minmax(0, 7fr)
+        minmax(0, 86fr)
+        minmax(0, 7fr);
+
+    align-items: stretch;
+
+    gap: 0;
+
+    flex: 1 0 auto;
+}
+
+
+/* =====================================
+   04. LEFT ADVERTISEMENT COLUMN
+===================================== */
+
+.side-ad-left {
+    grid-column: 1;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    padding: 8px;
+
+    overflow: hidden;
+}
+
+
+/* =====================================
+   05. MAIN CONTENT
+===================================== */
+
+/* #portfolioMainContentContainer {
+    grid-column: 2;
+
+    display: block;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    padding: clamp(12px, 2vw, 30px);
+
+    overflow-wrap: anywhere;
+}
+
+#portfolioMainContentContainer > * {
+    max-width: 100%;
+    min-width: 0;
+} */
+
+
+/* =====================================
+   06. RIGHT ADVERTISEMENT COLUMN
+===================================== */
+
+.side-ad-right {
+    grid-column: 3;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    padding: 8px;
+
+    overflow: hidden;
+}
+
+
+/* =====================================
+   07. ADVERTISEMENT LOADERS
+===================================== */
+
+.side-ad .advertisement-loader {
+    display: flex;
+    flex-direction: column;
+
+    align-items: stretch;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    gap: 20px;
+
+    overflow: hidden;
+}
+
+
+/* =====================================
+   08. ADVERTISEMENT SLOTS
+===================================== */
+
+.advertisement-slot {
+    display: block;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+
+/* =====================================
+   09. ADVERTISEMENT BOXES
+===================================== */
+
+.ad-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    height: 200px;
+
+    padding: 5px;
+
+    color: #eeeeee;
+    background: #151515;
+
+    border: 1px solid #444444;
+    border-radius: 6px;
+
+    overflow: hidden;
+}
+
+
+/* =====================================
+   10. RESPONSIVE LAYOUT
+===================================== */
+
+@media (max-width: 800px) {
+
+    .page-layout {
+        grid-template-columns:
+            minmax(0, 1fr);
+    }
+
+    .side-ad,
+    .side-ad-left,
+    .side-ad-right {
+        display: none;
+    }
+
+    /* #portfolioMainContentContainer {
+        grid-column: 1;
+
+        width: 100%;
+        max-width: 100%;
+
+        padding: 12px;
+    } */
+
+}
+
+
+/* =====================================
+   11. SMALL SCREEN LAYOUT
+===================================== */
+
+@media (max-width: 600px) {
+
+    /* #portfolioMainContentContainer {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    } */
+
+}

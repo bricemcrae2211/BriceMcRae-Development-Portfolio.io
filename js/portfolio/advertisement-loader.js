@@ -1,4 +1,6 @@
 
+"use strict";
+
 /*
 ==================================================
 BRICE MCRAE PORTFOLIO
@@ -6,321 +8,372 @@ ADVERTISEMENT LOADER
 ==================================================
 */
 
-// IMPORTANT:
-// Capture the script URL immediately.
-// document.currentScript can be null inside
-// a DOMContentLoaded callback.
+(function () {
 
-const advertisementScriptURL = document.currentScript
-    ? document.currentScript.src
-    : null;
+    /* ==============================================
+       01. CONFIGURATION
+    ============================================== */
+
+    const TEMPLATE_FOLDER = "advertisements";
+
+    const TEMPLATE_FILENAME =
+        "advertisement-template.html";
+
+    const MAX_SEARCH_LEVELS = 12;
 
 
-document.addEventListener("DOMContentLoaded", async function () {
+    /* ==============================================
+       02. GET CURRENT PAGE LOCATION
+    ============================================== */
 
-    /*
-    ==============================================
-    1. FIND ADVERTISEMENT SLOTS
-    ==============================================
-    */
-
-    const advertisementSlots = document.querySelectorAll(
-        ".advertisement-slot"
+    const pageURL = new URL(
+        window.location.href
     );
 
-    if (advertisementSlots.length === 0) {
+    const pageDirectory = new URL(
+        ".",
+        pageURL
+    );
 
-        console.error(
-            "[ADVERTISEMENT ERROR] No advertisement slots found."
+
+    /* ==============================================
+       03. FIND ADVERTISEMENT TEMPLATE
+    ============================================== */
+
+    async function findAdvertisementTemplate() {
+
+        let searchDirectory = new URL(
+            pageDirectory.href
         );
 
-        return;
-    }
+        const checkedLocations = [];
+
+        for (
+            let level = 0;
+            level < MAX_SEARCH_LEVELS;
+            level++
+        ) {
+
+            const candidateURL = new URL(
+                TEMPLATE_FOLDER +
+                "/" +
+                TEMPLATE_FILENAME,
+                searchDirectory
+            );
+
+            checkedLocations.push(
+                candidateURL.href
+            );
+
+            console.log(
+                "[ADVERTISEMENT SEARCH] Checking:",
+                candidateURL.href
+            );
 
 
-    /*
-    ==============================================
-    2. CHECK SCRIPT LOCATION
-    ==============================================
-    */
+            try {
 
-    if (!advertisementScriptURL) {
+                const response = await fetch(
+                    candidateURL.href,
+                    {
+                        method: "GET",
+                        cache: "no-store"
+                    }
+                );
 
-        showError(
-            "Could not determine the advertisement-loader.js location.",
-            "SCRIPT LOCATION ERROR"
-        );
+                if (response.ok) {
 
-        return;
-    }
+                    const html = await response.text();
 
+                    if (!html.trim()) {
 
-    /*
-    ==============================================
-    3. BUILD TEMPLATE URL
-    ==============================================
-    */
+                        throw new Error(
+                            "Template file is empty: " +
+                            candidateURL.href
+                        );
 
-    const templateURL = new URL(
-        "../../advertisements/advertisement-template.html",
-        advertisementScriptURL
-    );
+                    }
 
+                    return {
+                        url: candidateURL,
+                        html: html
+                    };
 
-    console.log(
-        "[ADVERTISEMENT] Template URL:",
-        templateURL.href
-    );
+                }
 
-    console.log(
-        "[ADVERTISEMENT] Slots found:",
-        advertisementSlots.length
-    );
+            } catch (error) {
 
+                if (
+                    error.message.startsWith(
+                        "Template file is empty:"
+                    )
+                ) {
+                    throw error;
+                }
 
-    /*
-    ==============================================
-    4. DISPLAY LOADING MESSAGE
-    ==============================================
-    */
-
-    advertisementSlots.forEach(function (slot) {
-
-        slot.textContent = "Loading advertisement...";
-
-    });
-
-
-    /*
-    ==============================================
-    5. LOAD ADVERTISEMENT TEMPLATE
-    ==============================================
-    */
-
-    try {
-
-        const response = await fetch(templateURL.href, {
-            method: "GET",
-            cache: "no-store"
-        });
-
-
-        /*
-        ==========================================
-        CHECK HTTP RESPONSE
-        ==========================================
-        */
-
-        if (!response.ok) {
-
-            let reason = "";
-
-            if (response.status === 404) {
-
-                reason = "The advertisement template file was not found (HTTP 404). Check the folder and filename.";
-
-            } else if (response.status === 403) {
-
-                reason = "The server denied access to the advertisement template (HTTP 403).";
-
-            } else if (response.status === 500) {
-
-                reason = "The server encountered an internal error (HTTP 500).";
-
-            } else {
-
-                reason =
-                    "The server returned HTTP " +
-                    response.status +
-                    " " +
-                    response.statusText;
+                console.warn(
+                    "[ADVERTISEMENT SEARCH] Request failed:",
+                    candidateURL.href,
+                    error
+                );
 
             }
 
-            throw new Error(reason);
 
-        }
+            /* ======================================
+               04. MOVE ONE DIRECTORY UP
+            ====================================== */
 
-
-        /*
-        ==========================================
-        6. READ TEMPLATE HTML
-        ==========================================
-        */
-
-        const html = await response.text();
-
-
-        if (!html.trim()) {
-
-            throw new Error(
-                "The advertisement template file is empty."
+            const parentDirectory = new URL(
+                "../",
+                searchDirectory
             );
 
+            if (
+                parentDirectory.href ===
+                searchDirectory.href
+            ) {
+                break;
+            }
+
+            searchDirectory = parentDirectory;
+
         }
 
 
-        /*
-        ==========================================
-        7. PARSE TEMPLATE
-        ==========================================
-        */
-
-        const parser = new DOMParser();
-
-        const parsedHTML = parser.parseFromString(
-            html,
-            "text/html"
+        throw new Error(
+            "Could not locate " +
+            TEMPLATE_FILENAME +
+            ". Searched these locations:\n" +
+            checkedLocations.join("\n")
         );
 
-
-        /*
-        ==========================================
-        8. CHECK FOR HTML PARSING ERRORS
-        ==========================================
-        */
-
-        const parserError = parsedHTML.querySelector(
-            "parsererror"
-        );
-
-        if (parserError) {
-
-            throw new Error(
-                "The advertisement template contains invalid HTML."
-            );
-
-        }
+    }
 
 
-        /*
-        ==========================================
-        9. FIND ADVERTISEMENT DESIGN
-        ==========================================
-        */
+    /* ==============================================
+       05. START ADVERTISEMENT LOADER
+    ============================================== */
 
-        const advertisementDesign =
-            parsedHTML.querySelector(".ad-box");
-
-
-        if (!advertisementDesign) {
-
-            throw new Error(
-                "The template loaded, but no element with class 'ad-box' was found. Check advertisement-template.html."
-            );
-
-        }
-
-
-        /*
-        ==========================================
-        10. DISPLAY IN ALL ADVERTISEMENT SLOTS
-        ==========================================
-        */
-
-        let successfulSlots = 0;
-
-
-        advertisementSlots.forEach(function (slot) {
-
-            const clonedAdvertisement =
-                advertisementDesign.cloneNode(true);
-
-
-            slot.replaceChildren(clonedAdvertisement);
-
-
-            slot.dataset.adStatus = "loaded";
-
-            successfulSlots++;
-
-        });
-
-
-        /*
-        ==========================================
-        11. SUCCESS INFORMATION
-        ==========================================
-        */
+    async function startAdvertisementLoader() {
 
         console.log(
-            "[ADVERTISEMENT SUCCESS]",
-            successfulSlots,
-            "advertisement spaces loaded."
+            "======================================"
+        );
+
+        console.log(
+            "[ADVERTISEMENT] LOADER STARTED"
+        );
+
+        console.log(
+            "[ADVERTISEMENT] Current page:",
+            pageURL.href
         );
 
 
-    } catch (error) {
+        /* ==========================================
+           06. FIND ADVERTISEMENT SLOTS
+        ========================================== */
 
-        /*
-        ==========================================
-        12. DISPLAY THE ACTUAL ERROR
-        ==========================================
-        */
+        const advertisementSlots =
+            document.querySelectorAll(
+                ".advertisement-slot"
+            );
 
-        console.error(
-            "[ADVERTISEMENT FAILURE]",
-            error
+        if (!advertisementSlots.length) {
+
+            console.error(
+                "[ADVERTISEMENT ERROR] No advertisement slots found."
+            );
+
+            return;
+
+        }
+
+
+        console.log(
+            "[ADVERTISEMENT] Slots found:",
+            advertisementSlots.length
         );
 
 
-        showError(
-            error.message,
-            "ADVERTISEMENT LOADING FAILED"
-        );
-
-    }
-
-
-    /*
-    ==============================================
-    ERROR DISPLAY FUNCTION
-    ==============================================
-    */
-
-    function showError(message, heading) {
+        /* ==========================================
+           07. SHOW LOADING STATUS
+        ========================================== */
 
         advertisementSlots.forEach(function (slot) {
 
-            const errorBox = document.createElement("div");
+            slot.textContent =
+                "Loading advertisement...";
 
-            errorBox.className = "advertisement-error";
-
-
-            const errorHeading = document.createElement("strong");
-
-            errorHeading.textContent = heading;
-
-
-            const errorMessage = document.createElement("p");
-
-            errorMessage.textContent = message;
-
-
-            const errorID = document.createElement("small");
-
-            errorID.textContent = "Slot: " + slot.id;
-
-
-            errorBox.appendChild(errorHeading);
-
-            errorBox.appendChild(errorMessage);
-
-            errorBox.appendChild(errorID);
-
-
-            slot.replaceChildren(errorBox);
-
-            slot.dataset.adStatus = "error";
+            slot.dataset.adStatus = "loading";
 
         });
 
 
-        console.error(
-            "[ADVERTISEMENT DIAGNOSTICS]",
-            message
-        );
+        try {
+
+            /* ======================================
+               08. FIND TEMPLATE
+            ====================================== */
+
+            const template =
+                await findAdvertisementTemplate();
+
+
+            console.log(
+                "[ADVERTISEMENT] Template found:",
+                template.url.href
+            );
+
+
+            /* ======================================
+               09. PARSE TEMPLATE
+            ====================================== */
+
+            const parser = new DOMParser();
+
+            const parsedHTML =
+                parser.parseFromString(
+                    template.html,
+                    "text/html"
+                );
+
+
+            const advertisementDesign =
+                parsedHTML.querySelector(
+                    ".ad-box"
+                );
+
+
+            if (!advertisementDesign) {
+
+                throw new Error(
+                    "Template was found, but it does not contain an .ad-box element."
+                );
+
+            }
+
+
+            /* ======================================
+               10. LOAD ALL ADVERTISEMENT SLOTS
+            ====================================== */
+
+            let successfulSlots = 0;
+
+            advertisementSlots.forEach(function (slot) {
+
+                const clonedAdvertisement =
+                    advertisementDesign.cloneNode(true);
+
+                slot.replaceChildren(
+                    clonedAdvertisement
+                );
+
+                slot.dataset.adStatus = "loaded";
+
+                successfulSlots++;
+
+                console.log(
+                    "[ADVERTISEMENT SUCCESS] Loaded:",
+                    slot.id
+                );
+
+            });
+
+
+            /* ======================================
+               11. SUCCESS REPORT
+            ====================================== */
+
+            console.log(
+                "[ADVERTISEMENT SUCCESS]",
+                successfulSlots,
+                "of",
+                advertisementSlots.length,
+                "advertisement slots loaded."
+            );
+
+            console.log(
+                "[ADVERTISEMENT] Template location:",
+                template.url.href
+            );
+
+        } catch (error) {
+
+            /* ======================================
+               12. ERROR HANDLING
+            ====================================== */
+
+            console.error(
+                "[ADVERTISEMENT FAILURE]",
+                error
+            );
+
+            advertisementSlots.forEach(function (slot) {
+
+                const errorBox =
+                    document.createElement("div");
+
+                errorBox.className =
+                    "advertisement-error";
+
+                const heading =
+                    document.createElement("strong");
+
+                heading.textContent =
+                    "ADVERTISEMENT LOADING FAILED";
+
+                const message =
+                    document.createElement("p");
+
+                message.textContent =
+                    error.message;
+
+                const slotInfo =
+                    document.createElement("small");
+
+                slotInfo.textContent =
+                    "Slot: " +
+                    (slot.id || "Unknown");
+
+                errorBox.append(
+                    heading,
+                    message,
+                    slotInfo
+                );
+
+                slot.replaceChildren(
+                    errorBox
+                );
+
+                slot.dataset.adStatus = "error";
+
+            });
+
+        }
 
     }
 
-});
+
+    /* ==============================================
+       13. HANDLE PAGE LOADING
+    ============================================== */
+
+    if (
+        document.readyState === "loading"
+    ) {
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            startAdvertisementLoader,
+            { once: true }
+        );
+
+    } else {
+
+        startAdvertisementLoader();
+
+    }
+
+})();

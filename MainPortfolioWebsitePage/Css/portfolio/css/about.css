@@ -1,0 +1,184 @@
+
+/* =========================================
+   ABOUT ME AND CONTACT GRID LAYOUT
+========================================= */
+
+.information-sections {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 24px;
+
+    width: 100%;
+    min-width: 0;
+}
+
+
+/* =========================================
+   ABOUT ME INFORMATION GRID
+========================================= */
+
+.about-information {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    grid-template-rows: auto auto;
+
+    gap: 15px;
+
+    width: 100%;
+    min-width: 0;
+
+    margin-top: 22px;
+}
+
+
+/* =========================================
+   CONTACT INFORMATION GRID
+========================================= */
+
+.contact-information {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    grid-template-rows:
+        repeat(3, auto);
+
+    gap: 15px;
+
+    width: 100%;
+    min-width: 0;
+
+    margin-top: 22px;
+}
+
+
+/* =========================================
+   ABOUT ME INFORMATION BOXES
+========================================= */
+
+.information-item {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    height: 100%;
+
+    padding: 15px;
+
+    background: #252525;
+
+    border-left: 3px solid #00aaff;
+    border-radius: 5px;
+}
+
+
+/* =========================================
+   CONTACT INFORMATION BOXES
+========================================= */
+
+.contact-item {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    height: 100%;
+
+    padding: 15px;
+
+    background: #252525;
+
+    border-left: 3px solid #00aaff;
+    border-radius: 5px;
+}
+
+
+/* =========================================
+   INFORMATION HEADINGS
+========================================= */
+
+.information-item h3,
+.contact-item h3 {
+    margin-bottom: 5px;
+
+    color: #00aaff;
+
+    font-size: 17px;
+}
+
+
+/* =========================================
+   INFORMATION TEXT
+========================================= */
+
+.about-me p,
+.contact p {
+    margin-bottom: 14px;
+
+    color: #cccccc;
+
+    overflow-wrap: anywhere;
+}
+
+.information-item p,
+.contact-item p {
+    margin-bottom: 0;
+}
+
+
+/* =========================================
+   CONTACT LINKS
+========================================= */
+
+.contact-item a {
+    color: #66caff;
+
+    overflow-wrap: anywhere;
+}
+
+.contact-item a:hover {
+    color: #ffffff;
+
+    text-decoration: underline;
+}
+
+
+/* =========================================
+   ADDITIONAL INFORMATION
+========================================= */
+
+.additional-information {
+    width: 100%;
+    min-width: 0;
+
+    margin-top: 0;
+}
+
+
+/* =========================================
+   RESPONSIVE GRID LAYOUT
+========================================= */
+
+@media (max-width: 800px) {
+
+    .information-sections {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+@media (max-width: 500px) {
+
+    .about-information,
+    .contact-information {
+        grid-template-columns: 1fr;
+    }
+
+}

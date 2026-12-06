@@ -13,7 +13,7 @@
 
    Does not control buttons.
 ========================================= */
-
+ 
 (function () {
 
     const COOKIE_NAME = "portfolioAccountStatus";
@@ -29,15 +29,32 @@
 
         try {
 
+            const username =
+                String(account.username || "").trim();
+
+            const isSignedIn =
+                account.isSignedIn === true &&
+                username.length > 0;
+
+            const isanadmin =
+                isSignedIn &&
+                account.isanadmin === true;
+
+            const isadmin =
+                isanadmin &&
+                account.isadmin === true;
+
             const accountData = {
 
-                isSignedIn: account.isSignedIn === true,
+                isSignedIn,
 
-                isadmin: account.isadmin === true,
+                isadmin,
 
-                isanadmin: account.isadmin === true,
+                isanadmin,
 
-                username: String(account.username || "")
+                adminModeEnabled: isadmin,
+
+                username: isSignedIn ? username : ""
 
             };
 
@@ -120,25 +137,38 @@
 
             }
 
-            const isSignedIn =
+            const requestedSignedIn =
                 accountData.isSignedIn === true &&
                 Boolean(accountData.username);
 
+            const isSignedIn =
+                requestedSignedIn;
+
+            const username =
+                isSignedIn
+                    ? String(accountData.username).trim()
+                    : "";
+
+            const isanadmin =
+                isSignedIn &&
+                username.length > 0 &&
+                accountData.isanadmin === true;
+
+            const isadmin =
+                isanadmin &&
+                accountData.adminModeEnabled === true;
+
             return {
 
-                isSignedIn: isSignedIn,
+                isSignedIn: isSignedIn && username.length > 0,
 
-                isadmin:
-                    isSignedIn &&
-                    accountData.isadmin === true,
+                isadmin,
 
-                isanadmin:
-                    isSignedIn &&
-                    accountData.isadmin === true,
+                isanadmin,
 
                 username:
-                    isSignedIn
-                        ? String(accountData.username)
+                    isSignedIn && username.length > 0
+                        ? username
                         : ""
 
             };

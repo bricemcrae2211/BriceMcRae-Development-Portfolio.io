@@ -1,0 +1,481 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="description" content="Brice McRae Portfolio">
+    <meta name="author" content="Brice McRae">
+
+    <title>Brice McRae - Portfolio</title>
+
+
+
+<!-- MAIN PAGE CSS -->
+
+<link rel="stylesheet" href="../../Css/portfolio/css/main.css">
+
+<!-- HEADER CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/header.css">
+
+<!-- COVER CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/cover.css">
+
+<!-- NAVIGATION CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/navigation.css">
+
+<!-- FOOTER CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/footer.css">
+
+<!-- MISC CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/misc.css">
+
+<!-- ABOUT CSS -->
+<link rel="stylesheet" href="../../Css/portfolio/css/about.css">
+
+    <link
+        rel="stylesheet"
+        href="../../Css/portfolio/css/admin-toolbar.css">
+
+    <!-- ACCOUNT PROFILE PICTURE STYLESHEET -->
+
+    <link
+        rel="stylesheet"
+        href="../../Css/portfolio/css/account-profile-picture.css">
+
+
+    <!-- =====================================
+         ACCOUNT JAVASCRIPT
+    ====================================== -->
+
+<!-- =====================================
+     PORTFOLIO COMPONENT LOADERS
+====================================== -->
+
+<!-- HEADER LOADER -->
+<script src="header-loader.js" defer></script>
+
+<!-- COVER PHOTO LOADER -->
+<script src="cover-loader.js" defer></script>
+
+<!-- NAVIGATION LOADER -->
+<script src="navigation-loader.js" defer></script>
+
+<!-- MAIN CONTENT LOADER -->
+<script src="main-content-loader.js" defer></script>
+
+<!-- FOOTER LOADER -->
+<script src="footer-loader.js" defer></script>
+    <!-- <script
+        src="../../js/project-card-delete-visibility.js"
+        defer></script> -->
+
+    <!-- <script src="../../../client/github-token-decryption.js"></script> -->
+
+    <script
+        src="../../../js/portfolio/debug-mode.js"
+        defer></script>
+
+    <script
+        src="../../../js/account/account-status.js"
+        defer></script>
+    <!-- <script
+        src="../../../js/account/project-card.js"
+        defer></script> -->
+    <script
+        src="../../../js/account/save-account-status.js"
+        defer></script>
+
+    <!-- <script src="../../js/account/account.js" defer></script> -->
+
+    <!-- <script
+        src="../../../client/github-token-check.js"
+        defer></script> -->
+
+
+    <!-- =====================================
+         PAGE TEXT EDITOR
+    ====================================== -->
+
+    <!-- <script
+        src="../../js/edit-text-toggle.js"
+        defer></script>
+
+    <script
+        src="../../js/edit-text-pencil-buttons.js"
+        defer></script> -->
+
+
+    <!-- =====================================
+         PROJECT DEBUG JAVASCRIPT
+    ====================================== -->
+
+  <!-- <script
+        src="../../js/project-card-debug-status.js"
+        defer></script> -->
+
+      <!-- <script
+        src="../../js/Buttons/project-debug-button.js"
+        defer></script> -->
+
+
+    <!-- =====================================
+         PORTFOLIO JAVASCRIPT
+    ====================================== -->
+
+    <script
+        src="../../js/profile-picture-click.js"
+        defer></script>
+
+    <script
+        src="../../../js/portfolio/account-name-display.js"
+        defer></script>
+
+    <!-- <script
+        src="../../js/portfolio/portfolio-loader.js"
+        defer></script> -->
+
+    <script
+        src="../../../js/portfolio/advertisement-loader.js"
+        defer></script>
+
+    <!-- <script
+        src="../../js/portfolio/top-debug-message.js"
+        defer></script> -->
+
+
+    <!-- =====================================
+         ACCOUNT OVERLAY SCRIPTS
+    ====================================== -->
+
+    <script
+        src="../../../js/portfolio/account-overlay-toggle.js"
+        defer></script>
+
+    <script
+        src="../../../js/portfolio/account-overlay-controller.js"
+        defer></script>
+
+    <script
+        src="../../../js/portfolio/account-overlay-sign-in.js"
+        defer></script>
+
+
+    <!-- =====================================
+         ADMIN JAVASCRIPT
+    ====================================== -->
+
+    <script
+        src="../../../js/portfolio/admin-button-controller.js"
+        defer></script>
+
+    <script
+        src="../../js/portfolio/admin-page-controller.js"
+        defer></script>
+<!-- <script src="../../js/projects/project-debug-visibility.js" defer></script> -->
+    <!-- <script
+        src="../../js/project-card-delete.js"
+        defer></script>
+
+    <script
+        type="module"
+        src="../../account/signup-profile-picture-manager.js">
+    </script> -->
+
+
+    <!-- =====================================
+         PORTFOLIO COMPONENT LOADER
+    ====================================== -->
+
+
+
+</head>
+
+
+<body>
+
+
+    <!-- =====================================
+         TOP DEBUG MESSAGE
+    ====================================== -->
+
+    <div
+        id="topDebugMessage"
+        class="top-debug-message"
+        role="status"
+        aria-live="polite"
+        hidden>
+
+        <span id="topDebugMessageText">
+            DEBUG MESSAGE
+        </span>
+
+        <button
+            type="button"
+            id="closeTopDebugMessage"
+            aria-label="Close debug message">
+
+            &times;
+
+        </button>
+
+    </div>
+
+
+    <!-- =====================================
+         HEADER COMPONENT CONTAINER
+    ====================================== -->
+
+    <div id="portfolioHeaderContainer"></div>
+
+
+    <!-- =====================================
+         COVER COMPONENT CONTAINER
+    ====================================== -->
+
+    <div id="portfolioCoverContainer"></div>
+
+
+<!-- =====================================
+     NAVIGATION COMPONENT CONTAINER
+====================================== -->
+
+<div id="portfolioNavigationContainer"></div>
+
+    <!-- =====================================
+         ADMIN TOOLBAR
+    ====================================== -->
+
+    <section
+        id="adminToolbar"
+        class="admin-toolbar"
+        aria-label="Administrator toolbar"
+        hidden>
+
+        <div class="admin-toolbar-title">
+            PORTFOLIO ADMINISTRATION
+        </div>
+
+        <div class="admin-toolbar-actions">
+
+            <span
+                id="adminToolbarStatus"
+                class="admin-toolbar-status">
+
+                ADMIN INACTIVE
+
+            </span>
+
+            <button
+                type="button"
+                id="toolbarAddProjectButton"
+                aria-expanded="false">
+
+                + Add Project
+
+            </button>
+
+            <button
+                type="button"
+                id="toolbarUploadVideoButton">
+
+                Upload Video
+
+            </button>
+
+            <button
+                type="button"
+                id="toolbarEditTextButton"
+                aria-pressed="false"
+                disabled>
+
+                Edit Text: OFF
+
+            </button>
+
+            <button
+                type="button"
+                id="toolbarDebugButton"
+                class="admin-debug-button"
+                aria-expanded="false">
+
+                Debug Tools
+
+            </button>
+
+        </div>
+
+
+        <!-- ADMIN DEBUG PANEL -->
+
+        <div
+            id="adminDebugPanel"
+            class="admin-debug-panel"
+            hidden>
+
+            <h3>
+                Admin Debug Information
+            </h3>
+
+            <button
+                type="button"
+                id="toggleGlobalDebugMode"
+                aria-pressed="false"
+                disabled>
+
+                Debug Mode: OFF
+
+            </button>
+
+            <div
+                id="adminDebugMessages"
+                class="admin-debug-messages"
+                role="log"
+                aria-live="polite">
+            </div>
+
+            <p>
+                Admin Status:
+                <strong id="debugAdminStatus">OFF</strong>
+            </p>
+
+            <p>
+                Project Administration:
+                <strong id="debugProjectStatus">CLOSED</strong>
+            </p>
+
+            <p>
+                Video Upload:
+                <strong id="debugVideoStatus">HIDDEN</strong>
+            </p>
+
+            <p>
+                Admin Storage:
+                <strong id="debugStorageStatus">OFF</strong>
+            </p>
+
+            <button
+                type="button"
+                id="debugRefreshButton">
+
+                Refresh Debug
+
+            </button>
+
+            <button
+                type="button"
+                id="debugDisableButton">
+
+                Disable Admin
+
+            </button>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================
+         MAIN PAGE LAYOUT
+    ====================================== -->
+
+    <div class="page-layout">
+
+
+        <!-- LEFT ADVERTISEMENTS -->
+
+        <aside
+            class="side-ad side-ad-left"
+            aria-label="Left advertisements">
+
+            <div
+                id="leftAdvertisementContainer"
+                class="advertisement-loader">
+
+                <div class="advertisement-slot" id="leftAd1">
+                    Loading advertisement 1...
+                </div>
+
+                <div class="advertisement-slot" id="leftAd2">
+                    Loading advertisement 2...
+                </div>
+
+                <div class="advertisement-slot" id="leftAd3">
+                    Loading advertisement 3...
+                </div>
+
+                <div class="advertisement-slot" id="leftAd4">
+                    Loading advertisement 4...
+                </div>
+
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+
+<!-- =====================================
+     MAIN CONTENT COMPONENT CONTAINER
+====================================== -->
+
+    <main id="mainContent">
+
+        LOADING COMPLETE HTML DOCUMENT...
+
+    </main>
+        <!-- RIGHT ADVERTISEMENTS -->
+
+        <aside
+            class="side-ad side-ad-right"
+            aria-label="Right advertisements">
+
+            <div
+                id="rightAdvertisementContainer"
+                class="advertisement-loader">
+
+                <div class="advertisement-slot" id="rightAd1">
+                    Loading advertisement 1...
+                </div>
+
+                <div class="advertisement-slot" id="rightAd2">
+                    Loading advertisement 2...
+                </div>
+
+                <div class="advertisement-slot" id="rightAd3">
+                    Loading advertisement 3...
+                </div>
+
+                <div class="advertisement-slot" id="rightAd4">
+                    Loading advertisement 4...
+                </div>
+
+                <div class="advertisement-slot" id="rightAd5">
+                    Loading advertisement 5...
+                </div>
+
+                <div class="advertisement-slot" id="rightAd6">
+                    Loading advertisement 6...
+                </div>
+
+            </div>
+
+        </aside>
+
+
+    </div>
+
+
+    <!-- =====================================
+         FOOTER COMPONENT CONTAINER
+    ====================================== -->
+
+    <div id="portfolioFooterContainer"></div>
+
+
+</body>
+
+</html>

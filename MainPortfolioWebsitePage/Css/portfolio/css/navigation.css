@@ -1,0 +1,43 @@
+
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   NAVIGATION CSS
+===================================== */
+
+.main-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-wrap: wrap;
+
+    width: 100%;
+    gap: 10px;
+
+    padding: 12px 20px;
+
+    background: #202020;
+    border-bottom: 1px solid #383838;
+}
+
+.main-navigation a {
+    display: inline-block;
+
+    padding: 9px 18px;
+
+    color: #eeeeee;
+
+    border-radius: 5px;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.main-navigation a:hover {
+    color: #ffffff;
+    background: #155a91;
+}

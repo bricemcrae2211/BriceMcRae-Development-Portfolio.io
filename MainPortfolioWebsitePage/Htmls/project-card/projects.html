@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Projects</title>
+
+    <!-- ONE CSS FILE -->
+    <link rel="stylesheet" href="my-projects.css">
+</head>
+
+<body>
+
+    <!-- =====================================
+         PROJECTS PAGE
+    ====================================== -->
+
+    <main id="projectsSection">
+
+        <!-- =================================
+             HEADER CONTAINER
+        ================================== -->
+
+        <header id="projectsHeader">
+
+            <div id="projectsHeaderContent">
+
+                <h1 id="projectsHeaderTitle">
+                    My Projects
+                </h1>
+
+                <p id="projectsHeaderDescription">
+                    Explore my game development and programming projects.
+                </p>
+
+            </div>
+
+        </header>
+
+
+        <!-- =================================
+             PROJECT STATUS CONTAINER
+        ================================== -->
+
+        <section id="projectStatusPanel">
+
+            <h2 id="projectStatusHeading">
+                Project Status
+            </h2>
+
+            <div id="projectLoader">
+
+                <p id="projectLoadStatus">
+                    Project loading status will appear here.
+                </p>
+
+            </div>
+
+            <div id="projectStatistics">
+
+                <div class="projectStatistic">
+                    <span class="projectStatisticLabel">
+                        JSON Files Found
+                    </span>
+
+                    <span id="jsonFoundCount" class="projectStatisticValue">
+                        0
+                    </span>
+                </div>
+
+                <div class="projectStatistic">
+                    <span class="projectStatisticLabel">
+                        Valid Projects
+                    </span>
+
+                    <span id="validProjectCount" class="projectStatisticValue">
+                        0
+                    </span>
+                </div>
+
+                <div class="projectStatistic">
+                    <span class="projectStatisticLabel">
+                        Invalid Projects
+                    </span>
+
+                    <span id="invalidProjectCount" class="projectStatisticValue">
+                        0
+                    </span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- =================================
+             PROJECT DIRECTORY
+        ================================== -->
+
+        <section id="projectDirectory">
+
+            <h2 id="projectDirectoryHeading">
+                Project Directory
+            </h2>
+
+            <div id="projectCount">
+                0 Projects
+            </div>
+
+
+            <!-- =================================
+                 PROJECT CARD CONTAINER
+            ================================== -->
+
+            <div
+                id="projectCardsContainer"
+                class="projectMasonry"
+            >
+
+                <!-- Empty project card slot -->
+
+                <div
+                    id="projectCardSlot"
+                    class="projectCardSlot"
+                >
+
+                    <!-- No project cards loaded here -->
+
+                </div>
+
+
+                <!-- =================================
+                     CONNECTED DEBUG CONTAINER
+                     INSIDE PROJECT CARD CONTAINER
+                ================================== -->
+
+                <div
+                    id="projectDebugContainer"
+                    class="projectDebugContainer"
+                >
+
+                    <!-- Empty debug slot -->
+
+                    <div
+                        id="projectDebugSlot"
+                        class="projectDebugSlot"
+                    >
+
+                        <!-- No debug information loaded here -->
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

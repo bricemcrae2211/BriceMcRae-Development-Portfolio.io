@@ -1,0 +1,74 @@
+<!--
+FILE: project-debug-area.html
+PURPOSE:
+- Existing per-card debug button and debug area.
+- Place this markup in the parent card wrapper, after the card iframe.
+- The project debug JavaScript finds these existing elements.
+-->
+
+<div class="projectDebugControls">
+
+    <button
+        type="button"
+        class="projectDebugButton"
+        data-project-debug-button
+    >
+        PROJECT DEBUG
+    </button>
+
+</div>
+
+<section
+    class="projectJsonOutput"
+    data-project-debug-area
+>
+
+    <header class="projectJsonHeader">
+
+        <h3 class="projectJsonTitle">
+            PROJECT DEBUG INFORMATION
+        </h3>
+
+        <div class="projectJsonFilename">
+            Waiting for project filename...
+        </div>
+
+    </header>
+
+    <div class="projectJsonLoader">
+
+        <div class="projectJsonLoaderTitle">
+            JSON LOADING STATUS
+        </div>
+
+        <div class="projectJsonLoaderTrack">
+            <div class="projectJsonLoaderProgress"></div>
+        </div>
+
+        <div class="projectJsonLoaderStatus">
+            Waiting for JSON information...
+        </div>
+
+    </div>
+
+    <div class="projectJsonInformation">
+
+        <div class="projectJsonInformationHeader">
+
+            <div class="projectJsonPropertyCount">
+                Properties: Waiting
+            </div>
+
+            <div class="projectJsonLoadResult">
+                PENDING
+            </div>
+
+        </div>
+
+        <pre class="projectJsonContent">Waiting for JSON information...</pre>
+
+    </div>
+
+    <div class="projectJsonError"></div>
+
+</section>

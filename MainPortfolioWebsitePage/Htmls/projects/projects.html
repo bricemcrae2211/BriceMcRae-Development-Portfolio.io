@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Projects</title>
+
+    <!-- PROJECT PAGE CSS -->
+    <link
+        rel="stylesheet"
+        href="../../Css/projects/css/my-projects.css"
+    >
+    <link
+        rel="stylesheet"
+        href="../../Css/projects/css/all-project-information.css"
+    >
+    <link
+        rel="stylesheet"
+        href="../../../MainPortfolioWebsitePage/Css/projects/css/project-cards.css"
+    >
+    <!-- PROJECT FILE LOCATOR -->
+    <script
+        src="../../js/projects/project-loader.js"
+        defer
+    ></script>
+
+    <!-- PROJECT INFORMATION LOADER -->
+    <script
+        src="../../js/projects/project-information-loader.js"
+        defer
+    ></script>
+
+    <!-- ALL PROJECT INFORMATION COMPONENT -->
+    <script
+        src="all-project-information-loader.js"
+        defer
+    ></script>
+
+    <!-- ALL PROJECT INFORMATION DISPLAY AND SEARCH -->
+    <script
+        src="../../js/projects/all-project-information-debug.js"
+        defer
+    ></script>
+
+
+
+    <!-- PROJECT CARD CONTAINER CREATION -->
+    <script
+        src="../../js/projects/my-projects.js"
+        defer
+    ></script>
+
+    <!-- PROJECT DEBUG TOGGLE -->
+    <script
+        src="../../js/projects/project-debug-toggle.js"
+        defer
+    ></script>
+
+    <!-- PROJECT DIAGNOSTICS ANALYSIS -->
+    <script
+        src="../../js/projects/project-analysis.js"
+        defer
+    ></script>
+
+    <!-- PROJECT DIAGNOSTICS COMPONENT -->
+    <script
+        src="project-diagnostics-loader.js"
+        defer
+    ></script>
+
+    <!-- PROJECT DEBUG INFORMATION -->
+    <script
+        src="../../js/projects/project-debug.js"
+        defer
+    ></script>
+
+    <!-- PROJECT CARD -->
+    <script
+        src="../../js/projects/project-card.js"
+        defer
+    ></script>
+
+</head>
+
+<body>
+
+    <main
+        id="projectsSection"
+        data-project-debug="off"
+    >
+
+        <!-- PROJECT HEADER -->
+
+        <header id="projectsHeader">
+
+            <div id="projectsHeaderContent">
+
+                <h1 id="projectsHeaderTitle">
+                    My Projects
+                </h1>
+
+                <p id="projectsHeaderDescription">
+                    Explore my game development and programming projects.
+                </p>
+
+            </div>
+
+        </header>
+
+
+        <!-- PROJECT STATUS -->
+
+        <section id="projectStatusPanel">
+
+            <h2 id="projectStatusHeading">
+                Project Status
+            </h2>
+
+            <div id="projectLoader">
+
+                <p id="projectLoadStatus">
+                    Waiting to locate the projects directory.
+                </p>
+
+            </div>
+
+            <div id="projectStatistics">
+
+                <div class="projectStatistic">
+
+                    <span class="projectStatisticLabel">
+                        JSON Files Found
+                    </span>
+
+                    <span
+                        id="jsonFoundCount"
+                        class="projectStatisticValue"
+                    >0</span>
+
+                </div>
+
+                <div class="projectStatistic">
+
+                    <span class="projectStatisticLabel">
+                        Valid Projects
+                    </span>
+
+                    <span
+                        id="validProjectCount"
+                        class="projectStatisticValue"
+                    >0</span>
+
+                </div>
+
+                <div class="projectStatistic">
+
+                    <span class="projectStatisticLabel">
+                        Invalid Projects
+                    </span>
+
+                    <span
+                        id="invalidProjectCount"
+                        class="projectStatisticValue"
+                    >0</span>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- PROJECT DIRECTORY -->
+
+        <section id="projectDirectory">
+
+            <h2 id="projectDirectoryHeading">
+                Project Directory
+            </h2>
+
+            <div id="projectCount">
+                0 Projects
+            </div>
+
+            <!-- PROJECT SLOT INSERTION AREA -->
+
+            <div id="projectCardsContainer">
+
+                <div id="projectsEmpty" hidden>
+                    No projects were found.
+                </div>
+
+            </div>
+
+            <!-- PROJECT LOADING ERROR -->
+
+            <p id="projectError" hidden></p>
+
+        </section>
+
+        <section
+            id="projectDiagnosticsSection"
+            aria-label="Project diagnostics"
+        >
+
+            <div
+                id="projectDiagnosticsControls"
+                aria-label="Project diagnostic controls"
+            >
+
+                <button
+                    id="toggleProjectDebug"
+                    class="projectControlButton debug-toggle-off"
+                    type="button"
+                    aria-pressed="false"
+                    aria-label="Turn project debug on"
+                >Project Debug: Off</button>
+
+                <button
+                    id="analyzeButton"
+                    class="projectControlButton"
+                    type="button"
+                >Analyze Projects</button>
+
+            </div>
+
+            <div id="projectDiagnosticsContainer"></div>
+
+        </section>
+
+        <section
+            id="allProjectInformationSection"
+            aria-label="All project information"
+        >
+            <div id="allProjectInformationContainer"></div>
+        </section>
+
+    </main>
+
+</body>
+
+</html>

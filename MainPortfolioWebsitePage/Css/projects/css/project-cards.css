@@ -1,0 +1,102 @@
+
+/* =========================================================
+   PROJECT CARDS — TRUE TWO-COLUMN MASONRY
+
+   EXACTLY TWO COLUMNS.
+   NO CSS COLUMN BALANCING.
+   NO FIXED ROWS.
+   NO EMPTY PLACEHOLDERS.
+   ========================================================= */
+
+#projectCardsContainer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1px;
+    grid-auto-flow: row dense;
+    align-items: start;
+    column-gap: 8px;
+    row-gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+@media (max-width: 650px) {
+
+    #projectCardsContainer {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+}
+
+/* =========================================================
+   PROJECT GROUP
+
+   CARD AND DEBUG ALWAYS STAY TOGETHER.
+   ========================================================= */
+
+#projectCardsContainer .projectGroup {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    break-inside: avoid;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   PROJECT CARD CONTAINER
+   ========================================================= */
+
+#projectCardsContainer .projectCardContainer {
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   DEBUG CONTAINER
+   ========================================================= */
+
+#projectCardsContainer .projectDebugContainer {
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+
+    margin: 0;
+    padding: 0;
+
+    box-sizing: border-box;
+}
+
+#projectsSection[data-project-debug="off"] #projectCardsContainer .projectDebugContainer {
+    display: none !important;
+}
+
+/* =========================================================
+   PREVENT HORIZONTAL OVERFLOW
+   ========================================================= */
+
+#projectCardsContainer,
+#projectCardsContainer *,
+#projectCardsContainer *::before,
+#projectCardsContainer *::after {
+    min-width: 0;
+    box-sizing: border-box;
+}

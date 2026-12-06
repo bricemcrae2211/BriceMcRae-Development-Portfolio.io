@@ -1,0 +1,34 @@
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   DEMO REEL
+===================================== */
+/* 
+#portfolioMainContentContainer .demo-reel-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+
+    border: 1px solid #333333;
+    border-radius: 8px;
+
+    background: #1b1b1b;
+    overflow: visible;
+}
+
+#portfolioMainContentContainer .demo-reel-container video {
+    display: block;
+
+    width: 100%;
+    max-width: 100%;
+
+    height: auto;
+    max-height: 600px;
+
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+
+    margin-left: auto;
+    margin-right: auto;
+
+    background: #000000;
+} */

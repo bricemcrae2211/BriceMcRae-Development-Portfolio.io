@@ -1,0 +1,40 @@
+<!--
+FILE: project-analysis.html
+PURPOSE:
+- Displays project analysis status and JSON counters.
+- IDs match the project debug JavaScript.
+-->
+
+<section id="projectAnalysisArea" class="projectAnalysisArea">
+
+    <h2>PROJECT ANALYSIS</h2>
+
+    <div id="projectLoadStatus">
+        Waiting for project analysis...
+    </div>
+
+    <div id="projectAnalysisResults">
+
+        <div class="projectAnalysisStatistic">
+            <span>JSON Files Found:</span>
+            <strong id="jsonFoundCount">0</strong>
+        </div>
+
+        <div class="projectAnalysisStatistic">
+            <span>Valid Projects:</span>
+            <strong id="validProjectCount">0</strong>
+        </div>
+
+        <div class="projectAnalysisStatistic">
+            <span>Invalid Projects:</span>
+            <strong id="invalidProjectCount">0</strong>
+        </div>
+
+        <div class="projectAnalysisStatistic">
+            <span>Projects Loaded:</span>
+            <strong id="projectCount">0</strong>
+        </div>
+
+    </div>
+
+</section>

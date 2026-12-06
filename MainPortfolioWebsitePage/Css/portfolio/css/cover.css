@@ -1,0 +1,115 @@
+
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   COVER IMAGE CSS
+===================================== */
+
+.introduction {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 500px;
+    min-height: 500px;
+
+    overflow: hidden;
+}
+
+.introduction-image {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: hidden;
+}
+
+.introduction-image img {
+    width: 100%;
+    height: 100%;
+
+    max-width: none;
+    max-height: none;
+
+    object-fit: cover;
+    object-position: center;
+}
+
+.introduction::after {
+    content: "";
+
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+
+    background: rgba(0, 0, 0, 0.45);
+
+    pointer-events: none;
+}
+
+.introduction-content {
+    position: relative;
+    z-index: 3;
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    padding: 25px;
+    text-align: center;
+}
+
+.introduction-content h1 {
+    margin-bottom: 15px;
+
+    color: #ffffff;
+
+    font-size: clamp(36px, 6vw, 75px);
+    font-weight: bold;
+
+    line-height: 1.15;
+    letter-spacing: 4px;
+
+    text-shadow:
+        2px 2px 5px #000000,
+        0 0 15px rgba(0, 0, 0, 0.8);
+}
+
+.introduction-content p {
+    color: #ffffff;
+
+    font-size: clamp(17px, 2vw, 25px);
+
+    text-shadow:
+        2px 2px 5px #000000,
+        0 0 10px rgba(0, 0, 0, 0.8);
+}
+
+/* RESPONSIVE COVER IMAGE */
+
+@media (max-width: 600px) {
+
+    .introduction {
+        height: 350px;
+        min-height: 350px;
+    }
+
+    .introduction-content {
+        padding: 15px;
+    }
+
+    .introduction-content h1 {
+        letter-spacing: 2px;
+    }
+
+}

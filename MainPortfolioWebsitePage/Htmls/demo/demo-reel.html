@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Demo Reel</title>
+
+    <link rel="stylesheet" href="../../Css/demo/demo-reel.css">
+    <script src="../../js/demo/demo-reel.js" defer></script>
+
+</head>
+
+<body>
+
+    <main class="demo-reel-page">
+
+        <!-- COVER PHOTO HEADER -->
+
+        <header class="demo-reel-header" id="demoReelHeader">
+
+            <div class="cover-photo-overlay"></div>
+
+            <div class="demo-reel-heading">
+
+                <!-- CATEGORY -->
+
+                <div
+                    class="demo-reel-eyebrow"
+                    id="demoReelCategory"
+                    data-editable="true">
+
+                    GAME DEVELOPMENT &amp; PROGRAMMING
+
+                </div>
+
+                <!-- TITLE -->
+
+                <div class="demo-reel-title-group">
+
+                    <h1
+                        class="video-title"
+                        id="demoReelTitle"
+                        data-editable="true">
+
+                        Demo Reel
+
+                    </h1>
+
+                    <div class="demo-reel-title-line"></div>
+
+                </div>
+
+                <!-- DESCRIPTION -->
+
+                <div
+                    class="demo-reel-description-area"
+                    id="demoReelDescriptionArea">
+
+                    <div class="description-accent"></div>
+
+                    <p
+                        class="demo-reel-subtitle"
+                        id="demoReelDescription"
+                        data-editable="true">
+
+                        A showcase of my development work,
+                        technical skills, and creative projects.
+
+                    </p>
+
+                </div>
+
+            </div>
+
+            <!-- COVER PHOTO -->
+
+            <img
+                class="demo-reel-cover-image"
+                src="../../../cover-photo/demo-reel-cover.jpg"
+                alt="Demo reel cover photo">
+
+        </header>
+
+        <!-- FEATURED VIDEO -->
+
+        <section class="demo-reel-video-section">
+
+            <div class="video-section-heading">
+
+                <span id="demoReelFeaturedTitle">FEATURED VIDEO</span>
+
+                <span class="video-format-label">
+                    MP4
+                </span>
+
+            </div>
+
+            <!-- VIDEO PLAYER -->
+
+            <div class="video-container">
+
+                <div
+                    class="demo-reel-main-video-empty"
+                    id="demoReelEmptyMessage"
+                    hidden>
+
+                    <span class="demo-reel-main-video-empty-icon">▶</span>
+                    <span>No demo reel video is available.</span>
+
+                </div>
+
+                <video
+                    id="demoReelVideo"
+                    controls
+                    playsinline
+                    preload="metadata">
+
+                    <source
+                        src="../../../videos/demo-reel.mp4"
+                        type="video/mp4">
+
+                    Your browser does not support HTML5 video.
+
+                </video>
+
+            </div>
+
+            <p
+                id="demoReelStatus"
+                class="video-message"
+                role="status"
+                aria-live="polite"
+                hidden>
+            </p>
+
+        </section>
+
+        <!-- VIDEO LIBRARY -->
+
+        <section
+            class="demo-reel-library-section"
+            aria-label="Demo reel video library">
+
+            <div class="demo-reel-library-toolbar">
+
+                <h2>VIDEO LIBRARY</h2>
+
+                <span
+                    class="demo-reel-video-count"
+                    id="demoReelVideoCount"
+                    role="status">
+
+                    Loading videos...
+
+                </span>
+
+            </div>
+
+            <div
+                class="demo-reel-video-scroll"
+                id="demoReelVideoSlots"
+                role="list"
+                aria-label="Available demo reel videos">
+            </div>
+
+        </section>
+
+        <!-- VIDEO INFORMATION DROPDOWN -->
+
+        <section class="demo-reel-information-section">
+
+            <details class="video-information-dropdown">
+
+                <summary class="video-information-heading">
+
+                    <span>VIDEO INFORMATION</span>
+
+                    <span class="video-information-arrow"></span>
+
+                </summary>
+
+                <div
+                    class="video-information-content"
+                    id="demoReelVideoInformation">
+
+                    <p>Loading video information...</p>
+
+                </div>
+
+            </details>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

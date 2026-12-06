@@ -1,0 +1,15 @@
+{
+  "title": "Demo Reel",
+  "category": "GAME DEVELOPMENT & PROGRAMMING",
+  "description": "A showcase of my development work, technical skills, and creative projects.",
+  "videos": [
+    {
+      "title": "Demo Reel",
+      "description": "A showcase of my development work, technical skills, and creative projects.",
+      "filename": "demo-reel.mp4",
+      "mimeType": "video/mp4",
+      "format": "MP4",
+      "isMainVideo": true
+    }
+  ]
+}

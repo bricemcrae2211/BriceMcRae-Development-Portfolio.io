@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Projects</title>
+
+    <!-- STYLESHEETS -->
+    <link rel="stylesheet" href="../../Css/projects/css/my-projects.css">
+    <link rel="stylesheet" href="../../Css/projects/css/all-project-information.css">
+    <link rel="stylesheet" href="../../Css/projects/css/project-debug-layout.css">
+
+    <!-- PROJECT LOADING SCRIPTS -->
+    <script src="../../js/projects/project-loader.js" defer></script>
+    <script src="../../js/projects/project-information-loader.js" defer></script>
+    <script src="../../js/projects/my-projects.js" defer></script>
+
+    <!-- PROJECT DEBUG SCRIPTS -->
+    <script src="../../js/projects/debug-alert.js" defer></script>
+    <script src="../../../js/projects/project-debug.js" defer></script>
+    <script src="../../js/projects/all-project-information-debug.js" defer></script>
+
+    <!-- THREE INDEPENDENT HTML LOADERS -->
+    <script src="project-debug-card-loader.js" defer></script>
+    <script src="project-diagnostics-loader.js" defer></script>
+    <script src="all-project-information-loader.js" defer></script>
+</head>
+<body>
+    <section id="projectsSection" data-project-data="on">
+        <header id="projectsHeader">
+            <div id="projectsHeaderContent">
+                <div>
+                    <h1>My Projects</h1>
+                    <p>Browse my game development and programming projects.</p>
+                </div>
+            </div>
+        </header>
+
+        <div id="projectsContent">
+            <section id="projectStatusPanel" class="projectDataPanel" aria-labelledby="projectStatusHeading">
+                <div class="projectPanelHeading">
+                    <h2 id="projectStatusHeading">Project loading status</h2>
+                    <p>File discovery and validation statistics.</p>
+                </div>
+                <div id="projectLoader">
+                    <div id="projectLoadStatus" role="status" aria-live="polite">Loading local project information...</div>
+                    <div id="projectStatistics">
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">JSON Files Found</span>
+                            <span class="projectStatisticValue" id="jsonFoundCount">0</span>
+                        </div>
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">Valid JSON Files</span>
+                            <span class="projectStatisticValue" id="validProjectCount">0</span>
+                        </div>
+                        <div class="projectStatistic">
+                            <span class="projectStatisticLabel">Invalid JSON Files</span>
+                            <span class="projectStatisticValue" id="invalidProjectCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="projectDirectory" aria-labelledby="projectDirectoryHeading">
+                <div class="projectPanelHeading">
+                    <h2 id="projectDirectoryHeading">Project collection</h2>
+                    <p>Browse the available game development and programming projects.</p>
+                </div>
+                <div id="projectCount">0 projects</div>
+                <div id="projectCardsContainer" class="projectMasonry"></div>
+                <div id="projectsEmpty">No projects were found.</div>
+                <div id="projectError" role="alert"></div>
+            </section>
+
+            <div id="debugControls">
+                <button id="analyzeButton" class="projectControlButton" type="button">Analyze Projects</button>
+                <button id="toggleAllProjectDebug" class="projectControlButton" type="button" aria-pressed="false">Below Cards Debug: Off</button>
+            </div>
+
+            <div id="debugAndInformation">
+                <div id="projectDiagnosticsContainer" class="projectDebugSection"></div>
+                <div id="allProjectInformationContainer" class="projectDebugSection"></div>
+            </div>
+        </div>
+    </section>
+</body>
+</html>

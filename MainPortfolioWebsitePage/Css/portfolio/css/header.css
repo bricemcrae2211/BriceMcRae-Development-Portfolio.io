@@ -1,0 +1,458 @@
+
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   HEADER AND ACCOUNT CSS
+
+   INCLUDES:
+   - Global styling
+   - Header black background bar
+   - Portfolio title
+   - Header action buttons
+   - Sign-in and sign-out buttons
+   - Admin buttons
+   - Account name display
+   - Account profile picture
+   - Account overlay
+   - General form styling
+
+   REMOVED:
+   - Navigation
+   - Cover image and introduction
+   - Main page layout
+   - Advertisement columns and placements
+   - Main page content sections
+   - Future Game Development
+   - Demo Reel and videos
+   - About Me and Contact
+   - Additional Information
+   - Footer
+===================================== */
+
+
+/* =====================================
+   01. GLOBAL STYLING
+===================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background-color: #ffffff;
+    color: #222222;
+    line-height: 1.6;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+button,
+input,
+textarea,
+select {
+    font-family: inherit;
+}
+
+
+/* =====================================
+   02. HEADER
+===================================== */
+
+header {
+    width: 100%;
+    min-height: 80px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 15px 5%;
+
+    background-color: #000000;
+    color: #ffffff;
+
+    border-bottom: 2px solid #333333;
+}
+
+
+/* =====================================
+   03. PORTFOLIO TITLE
+===================================== */
+
+.logo {
+    color: #ffffff;
+
+    font-size: 28px;
+    font-weight: bold;
+
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+
+/* =====================================
+   04. HEADER ACTIONS
+===================================== */
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 12px;
+}
+
+.header-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 8px 16px;
+
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+
+    background-color: transparent;
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+    transition: background-color 0.2s ease,
+                color 0.2s ease;
+}
+
+.header-action-button:hover {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+
+/* =====================================
+   05. SIGN-IN BUTTON
+===================================== */
+
+.sign-in-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 8px 16px;
+
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+
+    background-color: #ffffff;
+    color: #000000;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.sign-in-button:hover {
+    background-color: #dddddd;
+}
+
+
+/* =====================================
+   06. SIGN-OUT BUTTON
+===================================== */
+
+.sign-out-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 8px 16px;
+
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+
+    background-color: transparent;
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.sign-out-button:hover {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+
+/* =====================================
+   07. ADMIN BUTTON
+===================================== */
+
+.admin-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 8px 16px;
+
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+
+    background-color: #222222;
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.admin-button:hover {
+    background-color: #444444;
+}
+
+
+/* =====================================
+   08. ADMIN ACTION BUTTONS
+===================================== */
+
+.admin-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 8px 16px;
+
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+
+    background-color: #222222;
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+
+    cursor: pointer;
+}
+
+.admin-action-button:hover {
+    background-color: #444444;
+}
+
+
+/* =====================================
+   09. ACCOUNT NAME DISPLAY
+===================================== */
+
+.account-name-display {
+    display: inline-flex;
+    align-items: center;
+
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: bold;
+}
+
+
+/* =====================================
+   10. HEADER ACCOUNT ACTIONS
+===================================== */
+
+#top .header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 12px;
+}
+
+
+/* =====================================
+   11. ACCOUNT PROFILE PICTURE
+===================================== */
+
+#top .account-profile-picture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    height: 40px;
+
+    overflow: hidden;
+
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+
+    background-color: #333333;
+}
+
+#top .account-profile-picture span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+#top .account-profile-picture img {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+}
+
+
+/* =====================================
+   12. ACCOUNT NAME ALIGNMENT
+===================================== */
+
+#top .account-name-display {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #ffffff;
+}
+
+
+/* =====================================
+   13. ACCOUNT OVERLAY
+===================================== */
+
+#accountOverlay {
+    display: none;
+
+    position: fixed;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    z-index: 9999;
+
+    background-color: transparent;
+}
+
+#accountOverlay.open {
+    display: block;
+}
+
+
+/* =====================================
+   14. ACCOUNT IFRAME
+===================================== */
+
+#accountFrame {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    border: none;
+    background-color: transparent;
+}
+
+
+/* =====================================
+   15. ACCOUNT OVERLAY BODY STATE
+===================================== */
+
+body.account-overlay-open {
+    overflow: hidden;
+}
+
+
+/* =====================================
+   16. GENERAL FORMS
+===================================== */
+
+form {
+    width: 100%;
+}
+
+input,
+textarea,
+select {
+    max-width: 100%;
+    padding: 10px;
+
+    border: 1px solid #cccccc;
+    border-radius: 4px;
+
+    font-size: 14px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: #555555;
+}
+
+textarea {
+    resize: vertical;
+}
+
+form button {
+    cursor: pointer;
+}
+
+
+/* =====================================
+   17. RESPONSIVE HEADER
+===================================== */
+
+@media (max-width: 600px) {
+
+    #top {
+        flex-direction: column;
+        align-items: center;
+
+        gap: 12px;
+    }
+
+    #top .header-actions {
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    #top .account-profile-picture {
+        width: 35px;
+        height: 35px;
+    }
+
+    #top .account-name-display {
+        text-align: center;
+    }
+
+    .header-action-button {
+        padding: 7px 12px;
+        font-size: 13px;
+    }
+
+}

@@ -1,174 +1,91 @@
-
 "use strict";
-
-/* =========================================
-   ADMIN BUTTON CONTROLLER
-
-   RESPONSIBILITIES:
-   - Show Admin button for administrators.
-   - Turn Admin Mode ON/OFF.
-   - Display current Admin Mode status.
-   - Save Admin Mode changes.
-   - Notify the Admin Page Controller.
-
-   ACCOUNT STATUS:
-   isSignedIn = Account signed in
-   isanadmin  = Administrator permission
-   isadmin    = Admin Mode active
-========================================= */
 
 (function () {
 
     function initialize() {
 
-        const adminToggle =
-            document.getElementById("adminToggle");
+        const observer = new MutationObserver(function () {
 
-        const AccountStatus =
-            window.AccountStatus;
+            const button = document.getElementById("adminToggle");
 
-        if (!adminToggle || !AccountStatus) {
-            return;
-        }
+            if (!button) return;
 
-        /* =====================================
-           CHECK ADMIN PERMISSION
-        ===================================== */
-
-        function hasAdminAccess() {
-
-            return (
-                AccountStatus.isSignedIn === true &&
-                AccountStatus.isanadmin === true
-            );
-
-        }
-
-        /* =====================================
-           UPDATE BUTTON DISPLAY
-        ===================================== */
-
-        function updateButton() {
-
-            const hasAccess =
-                hasAdminAccess();
-
-            if (
-                !hasAccess &&
-                AccountStatus.isadmin === true
-            ) {
-                AccountStatus.setAdmin(false);
+            if (button.dataset.adminControllerAttached === "true") {
                 return;
-
             }
 
-            const adminEnabled =
-                hasAccess &&
-                AccountStatus.isadmin === true;
+            button.dataset.adminControllerAttached = "true";
 
-            adminToggle.hidden = !hasAccess;
+            function updateButton() {
 
-            adminToggle.style.display =
-                hasAccess ? "inline-flex" : "none";
+                const account = window.AccountStatus;
 
-            adminToggle.textContent =
-                adminEnabled
-                    ? "ADMIN : ON"
-                    : "ADMIN : OFF";
-
-            adminToggle.setAttribute(
-                "aria-pressed",
-                String(adminEnabled)
-            );
-
-        }
-
-        /* =====================================
-           NOTIFY ADMIN PAGE CONTROLLER
-        ===================================== */
-
-        function notifyAdminPage() {
-
-            window.dispatchEvent(
-                new CustomEvent("adminModeChanged", {
-                    detail: {
-                        enabled:
-                            hasAdminAccess() &&
-                            AccountStatus.isadmin === true
-                    }
-                })
-            );
-
-        }
-
-        /* =====================================
-           ADMIN BUTTON CLICK
-        ===================================== */
-
-        adminToggle.addEventListener(
-            "click",
-            function () {
-
-                if (!hasAdminAccess()) {
-
-                    updateButton();
-
-                    notifyAdminPage();
-
+                if (!account) {
+                    button.textContent = "ERROR: ACCOUNT STATUS NOT FOUND";
                     return;
-
                 }
 
-                AccountStatus.setAdmin(
-                    AccountStatus.isadmin !== true
-                );
+                if (typeof account.isadmin !== "boolean") {
+                    button.textContent = "ERROR: ISADMIN NOT FOUND";
+                    return;
+                }
+
+                button.textContent = account.isadmin
+                    ? "ADMIN: ON"
+                    : "ADMIN: OFF";
 
             }
-        );
 
-        /* =====================================
-           ACCOUNT STATUS CHANGED
-        ===================================== */
+            button.addEventListener("click", function () {
 
-        window.addEventListener(
-            "accountStatusChanged",
-            function () {
+                const account = window.AccountStatus;
+
+                if (!account) {
+                    updateButton();
+                    return;
+                }
+
+                if (
+                    account.isSignedIn !== true ||
+                    account.isanadmin !== true
+                ) {
+                    updateButton();
+                    return;
+                }
+
+                if (typeof account.setAdmin !== "function") {
+                    button.textContent = "ERROR: SETADMIN NOT FOUND";
+                    return;
+                }
+
+                account.setAdmin(!account.isadmin);
 
                 updateButton();
 
-                notifyAdminPage();
+            });
 
-            }
-        );
+            window.addEventListener(
+                "accountStatusChanged",
+                updateButton
+            );
 
-        /* =====================================
-           OTHER ADMIN MODE CHANGES
-        ===================================== */
+            updateButton();
 
-        window.addEventListener(
-            "adminModeChanged",
-            updateButton
-        );
+        });
 
-        /* =====================================
-           INITIAL STATE
-        ===================================== */
-
-        updateButton();
-
-        notifyAdminPage();
+        observer.observe(document.documentElement, {
+            childList: true,
+            subtree: true
+        });
 
     }
-
-    /* =====================================
-       DOCUMENT READY
-    ===================================== */
 
     if (document.readyState === "loading") {
 
         document.addEventListener(
             "DOMContentLoaded",
-            initialize
+            initialize,
+            { once: true }
         );
 
     } else {

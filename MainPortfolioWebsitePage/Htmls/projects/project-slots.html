@@ -1,0 +1,130 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Project Slots</title>
+
+    <style>
+
+        .projectGroup {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* =====================================
+           PROJECT CARD SLOT
+        ===================================== */
+
+        .projectCardSlot {
+            display: block;
+            width: 100%;
+            min-height: 100px;
+            box-sizing: border-box;
+            padding: 10px;
+
+            border: 2px solid #00ff00;
+
+            background: #111;
+            color: white;
+        }
+
+        /* =====================================
+           CARD LOADED
+
+           Remove placeholder appearance.
+        ===================================== */
+
+        .projectCardSlot[data-card-loaded="true"] {
+
+            border: none;
+
+            background: transparent;
+
+            padding: 0;
+
+            min-height: 0;
+
+        }
+
+        /* =====================================
+           PROJECT CARD IFRAME
+        ===================================== */
+
+        .projectCardFrame {
+
+            display: block;
+
+            width: 100%;
+
+            border: none;
+
+            margin: 0;
+            padding: 0;
+
+        }
+
+        /* =====================================
+           PROJECT DEBUG SLOT
+
+           Remains independent.
+        ===================================== */
+
+        .projectDebugSlot {
+
+            display: block;
+
+            width: 100%;
+
+            min-height: 100px;
+
+            box-sizing: border-box;
+
+            padding: 10px;
+
+            border: 1px solid #444;
+
+            background: #111;
+
+            color: white;
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div class="projectGroup">
+
+        <!-- PROJECT CARD SLOT -->
+
+        <div
+            class="projectCardSlot"
+            data-project-card-slot
+        >
+            Project Card Slot
+        </div>
+
+        <!-- PROJECT DEBUG SLOT -->
+
+        <div
+            class="projectDebugSlot"
+            data-project-debug-slot
+        >
+            Debug Information Slot
+        </div>
+
+    </div>
+
+</body>
+
+</html>

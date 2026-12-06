@@ -1,0 +1,51 @@
+
+/* =====================================
+   BRICE MCRAE PORTFOLIO
+   FOOTER CSS
+===================================== */
+
+footer {
+    width: 100%;
+
+    margin-top: 30px;
+    padding: 30px 20px;
+
+    color: #cccccc;
+
+    background: #080808;
+
+    border-top: 2px solid #292929;
+
+    text-align: center;
+}
+
+/* FOOTER LINKS */
+
+.footer-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-wrap: wrap;
+
+    gap: 15px 25px;
+
+    margin-bottom: 18px;
+}
+
+.footer-links a {
+    color: #cccccc;
+    font-size: 14px;
+}
+
+.footer-links a:hover {
+    color: #00aaff;
+    text-decoration: underline;
+}
+
+/* COPYRIGHT */
+
+footer p {
+    color: #888888;
+    font-size: 13px;
+}
