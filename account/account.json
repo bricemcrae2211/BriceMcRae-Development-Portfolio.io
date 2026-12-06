@@ -20,6 +20,13 @@
             "email": "sadasfase1@gmail.com",
             "password": "v1$DyYIJ+hkDDdKrextE4vDVg==$G3EnZEqxp3cELKUl$NaPn8Ywg1FVvahru0/+hkP66112suT+R",
             "isAdmin": false
+        },
+        {
+            "accountId": "5018c98b-af42-421d-b677-0d85ed64153f",
+            "username": "dasfasfa",
+            "email": "dasfasfamcrae1@gmail.com",
+            "password": "v1$O9Sw6MEZOkkz/YotYKR00w==$LpwBLK5F8bABHyVP$HppA4Po2wp/V6escHrdn/nfQvtrZr8lg",
+            "isAdmin": false
         }
     ]
 }
