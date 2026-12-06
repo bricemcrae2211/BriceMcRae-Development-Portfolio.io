@@ -688,6 +688,96 @@ img {
     overflow-wrap: anywhere;
 }
 
+.project-comments {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+
+.project-comments-account,
+.project-comments-status,
+.project-comments-empty {
+    margin: 0;
+    color: #aaaaaa;
+}
+
+.project-comments-form {
+    display: grid;
+    gap: 10px;
+}
+
+.project-comments-form[hidden],
+.project-comments-sign-in[hidden] {
+    display: none;
+}
+
+.project-comments-form label {
+    color: #eeeeee;
+    font-weight: 700;
+}
+
+.project-comments-form textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    resize: vertical;
+    color: #eeeeee;
+    background: #111111;
+    border: 1px solid #444444;
+    border-radius: 5px;
+}
+
+.project-comments-form button,
+.project-comments-sign-in {
+    justify-self: start;
+    padding: 9px 14px;
+    color: #ffffff;
+    background: #155a91;
+    border: 1px solid #207bbd;
+    border-radius: 5px;
+}
+
+.project-comments-form button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.project-comments-status {
+    overflow-wrap: anywhere;
+}
+
+.project-comments-list {
+    display: grid;
+    gap: 12px;
+}
+
+.project-comment {
+    min-width: 0;
+    padding: 14px;
+    background: #151515;
+    border: 1px solid #383838;
+    border-radius: 5px;
+}
+
+.project-comment-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    color: #eeeeee;
+}
+
+.project-comment-header time {
+    color: #999999;
+    font-size: 0.9em;
+}
+
+.project-comment p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
 
 /* =========================================
    FEATURES

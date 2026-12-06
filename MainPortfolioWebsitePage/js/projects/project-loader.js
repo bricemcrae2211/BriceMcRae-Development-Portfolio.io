@@ -5,24 +5,15 @@
    PROJECT JSON FILE LOCATOR
 
    PURPOSE:
-   01. Locate this script.
-   02. Go back EXACTLY 3 folders.
-   03. Enter projects/.
-   04. Verify the projects directory.
-   05. Read its directory listing.
-   06. Identify direct project folder links.
-   07. Test each folder URL.
-   08. Find JSON files directly inside each project.
-   09. Verify that each JSON file exists.
-   10. Remove nonexistent JSON files.
-   11. Update the empty project message.
-   12. Return only existing JSON file locations.
+   01. Discover project JSON files from a local directory listing.
+   02. Fall back to the GitHub Contents API when the host has no listings.
+   03. Update the empty project message.
+   04. Return existing JSON file locations.
 
    EMPTY MESSAGE:
    - Existing JSON files found = HIDE.
    - No existing JSON files = SHOW.
 
-   NO GITHUB.
    NO JSON READING.
    NO JSON PARSING.
    NO RECURSIVE SCANNING.
@@ -38,7 +29,10 @@ window.ProjectLoader = (() => {
     const SETTINGS = Object.freeze({
         FOLDERS_BACK: 3,
         PROJECT_FOLDER: "projects",
-        CACHE: "no-store"
+        CACHE: "no-store",
+        GITHUB_OWNER: "bricemcrae2211",
+        GITHUB_REPOSITORY: "BriceMcRae-Development-Portfolio.io",
+        GITHUB_BRANCH: "main"
     });
 
     /* =====================================================
@@ -161,6 +155,126 @@ window.ProjectLoader = (() => {
 
         return response;
 
+    }
+
+    function encodePath(path) {
+        return path
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/");
+    }
+
+    function getGitHubContentsURL(path) {
+        const encodedPath = path
+            ? "/" + encodePath(path)
+            : "";
+
+        return (
+            "https://api.github.com/repos/" +
+            SETTINGS.GITHUB_OWNER + "/" +
+            SETTINGS.GITHUB_REPOSITORY +
+            "/contents" + encodedPath +
+            "?ref=" + encodeURIComponent(SETTINGS.GITHUB_BRANCH)
+        );
+    }
+
+    async function readGitHubContents(path) {
+        const response = await fetchURL(
+            getGitHubContentsURL(path)
+        );
+        const entries = await response.json();
+
+        if (!Array.isArray(entries)) {
+            throw new Error(
+                "GitHub returned an invalid contents listing for " +
+                (path || SETTINGS.PROJECT_FOLDER) + "."
+            );
+        }
+
+        return entries;
+    }
+
+    async function discoverGitHubProjectFiles() {
+        const entries = await readGitHubContents(
+            SETTINGS.PROJECT_FOLDER
+        );
+        const projectDirectories = entries.filter(
+            entry => entry && entry.type === "dir" && entry.path
+        );
+        const pagesRootURL = new URL("../", projectFolderURL);
+
+        projectsFolderFound = true;
+        directoryLinks = projectDirectories.map(entry => ({
+            text: entry.name,
+            href: entry.path
+        }));
+
+        const folderResults = await Promise.all(
+            projectDirectories.map(async entry => {
+                const folderURL = new URL(
+                    encodePath(entry.path) + "/",
+                    pagesRootURL
+                ).href;
+
+                try {
+                    const folderEntries = await readGitHubContents(
+                        entry.path
+                    );
+                    const jsonFiles = folderEntries.filter(
+                        file =>
+                            file &&
+                            file.type === "file" &&
+                            /\.json$/i.test(file.name || "")
+                    );
+
+                    const folderRecord = {
+                        name: entry.name,
+                        url: folderURL,
+                        status: jsonFiles.length
+                            ? "VALID JSON FILES FOUND"
+                            : "NO EXISTING JSON FILES",
+                        error: null,
+                        jsonCount: jsonFiles.length,
+                        jsonFiles: []
+                    };
+
+                    for (const file of jsonFiles) {
+                        const url = new URL(
+                            encodePath(file.path),
+                            pagesRootURL
+                        ).href;
+
+                        discoveredProjectFiles.push({
+                            url,
+                            folder: folderURL,
+                            filename: file.name,
+                            path: file.path
+                        });
+                        folderRecord.jsonFiles.push(url);
+                    }
+
+                    return folderRecord;
+                } catch (error) {
+                    console.warn(
+                        "[PROJECT LOADER] GitHub project folder could not be read:",
+                        entry.path,
+                        error
+                    );
+
+                    return {
+                        name: entry.name,
+                        url: folderURL,
+                        status: "LINK FAILED",
+                        error: error.message,
+                        jsonCount: 0,
+                        jsonFiles: []
+                    };
+                }
+            })
+        );
+
+        discoveredFolders = folderResults;
+        return discoveredProjectFiles.slice();
     }
 
     /* =====================================================
@@ -546,148 +660,103 @@ window.ProjectLoader = (() => {
         updateProjectsEmptyMessage(true);
 
         try {
+            let staticError = null;
 
-            /* =============================================
-               1. FIND PROJECTS FOLDER
-            ============================================= */
-
-            const rootHTML = await verifyProjectsFolder();
-
-            const rootURL = projectFolderURL.href;
-
-            /* =============================================
-               2. EXTRACT DIRECTORY LINKS
-            ============================================= */
-
-            const listing = extractDirectoryCandidates(
-                rootHTML,
-                rootURL
-            );
-
-            directoryLinks = listing.rawLinks;
-
-            /* =============================================
-               3. TEST EVERY CANDIDATE FOLDER
-            ============================================= */
-
-            for (const candidate of listing.candidates) {
-
-                const result = await testProjectFolder(candidate);
-
-                if (!result.found) {
-
-                    discoveredFolders.push({
-
-                        name: candidate.name,
-
-                        url: candidate.url,
-
-                        status: "LINK FAILED",
-
-                        error: result.error,
-
-                        jsonCount: 0,
-
-                        jsonFiles: []
-
-                    });
-
-                    continue;
-
-                }
-
-                const folderRecord = {
-
-                    name: candidate.name,
-
-                    url: candidate.url,
-
-                    status: "YES - FOUND",
-
-                    error: null,
-
-                    jsonCount: 0,
-
-                    jsonFiles: []
-
-                };
-
-                discoveredFolders.push(folderRecord);
-
-                /* =========================================
-                   4. FIND JSON FILE CANDIDATES
-                ========================================= */
-
-                const jsonCandidates = extractJSONFiles(
-                    result.html,
-                    candidate.url
+            try {
+                const rootHTML = await verifyProjectsFolder();
+                const rootURL = projectFolderURL.href;
+                const listing = extractDirectoryCandidates(
+                    rootHTML,
+                    rootURL
                 );
 
-                /* =========================================
-                   5. TEST EVERY JSON FILE
-                ========================================= */
+                directoryLinks = listing.rawLinks;
 
-                for (const file of jsonCandidates) {
+                for (const candidate of listing.candidates) {
+                    const result = await testProjectFolder(candidate);
 
-                    const verification = await testJSONFile(file);
-
-                    if (!verification.exists) {
+                    if (!result.found) {
+                        discoveredFolders.push({
+                            name: candidate.name,
+                            url: candidate.url,
+                            status: "LINK FAILED",
+                            error: result.error,
+                            jsonCount: 0,
+                            jsonFiles: []
+                        });
                         continue;
                     }
 
-                    const projectFile = {
-
-                        url: verification.url,
-
-                        folder: candidate.url,
-
-                        filename: verification.filename
-
+                    const folderRecord = {
+                        name: candidate.name,
+                        url: candidate.url,
+                        status: "YES - FOUND",
+                        error: null,
+                        jsonCount: 0,
+                        jsonFiles: []
                     };
+                    discoveredFolders.push(folderRecord);
 
-                    discoveredProjectFiles.push(projectFile);
-
-                    folderRecord.jsonFiles.push(
-                        verification.url
+                    const jsonCandidates = extractJSONFiles(
+                        result.html,
+                        candidate.url
                     );
 
-                    folderRecord.jsonCount++;
+                    for (const file of jsonCandidates) {
+                        const verification = await testJSONFile(file);
 
+                        if (!verification.exists) {
+                            continue;
+                        }
+
+                        discoveredProjectFiles.push({
+                            url: verification.url,
+                            folder: candidate.url,
+                            filename: verification.filename
+                        });
+                        folderRecord.jsonFiles.push(verification.url);
+                        folderRecord.jsonCount++;
+                    }
+
+                    folderRecord.status =
+                        folderRecord.jsonCount === 0
+                            ? "NO EXISTING JSON FILES"
+                            : "VALID JSON FILES FOUND";
                 }
-
-                /* =========================================
-                   6. UPDATE PROJECT FOLDER STATUS
-                ========================================= */
-
-                folderRecord.status =
-                    folderRecord.jsonCount === 0
-                        ? "NO EXISTING JSON FILES"
-                        : "VALID JSON FILES FOUND";
-
+            } catch (error) {
+                staticError = error;
             }
 
-            /* =============================================
-               7. UPDATE EMPTY PROJECT MESSAGE
-            ============================================= */
+            if (discoveredProjectFiles.length === 0) {
+                discoveredFolders = [];
+                directoryLinks = [];
+
+                try {
+                    await discoverGitHubProjectFiles();
+                } catch (apiError) {
+                    if (staticError) {
+                        throw new Error(
+                            "Static project discovery failed (" +
+                            staticError.message +
+                            "); GitHub project discovery failed (" +
+                            apiError.message + ")."
+                        );
+                    }
+
+                    throw apiError;
+                }
+            }
 
             updateProjectsEmptyMessage(
                 discoveredProjectFiles.length > 0
             );
-
-            /* =============================================
-               8. RETURN ONLY EXISTING JSON FILES
-            ============================================= */
 
             return discoveredProjectFiles.slice();
-
         } catch (error) {
-
             updateProjectsEmptyMessage(
                 discoveredProjectFiles.length > 0
             );
-
             throw error;
-
         } finally {
 
             isScanning = false;
@@ -750,9 +819,8 @@ window.ProjectLoader = (() => {
 
             return {
 
-                source: "LOCAL SERVER",
-
-                githubEnabled: false,
+                source: "LOCAL SERVER OR GITHUB API",
+                githubEnabled: true,
 
                 recursiveScanning: false,
 
