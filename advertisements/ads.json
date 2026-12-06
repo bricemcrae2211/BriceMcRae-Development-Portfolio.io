@@ -1,18 +1,11 @@
 {
   "ads": [
     {
-      "id": "portfolio",
-      "image": "banners/portfolio-cover.jpg",
+      "id": "ad-mxbb2tpe-z1b5k0nm",
+      "image": "banners/ad-mxbb2tpe-z1b5k0nm.png",
       "orientation": "horizontal",
-      "link": "MainPortfolioWebsitePage/Htmls/portfolio/portfolio.html#top",
-      "alt": "Explore Brice McRae's development portfolio"
-    },
-    {
-      "id": "demo-reel",
-      "image": "banners/demo-reel-cover.jpg",
-      "orientation": "horizontal",
-      "link": "MainPortfolioWebsitePage/Htmls/demo/demo-reel.html",
-      "alt": "Watch Brice McRae's development demo reel"
+      "link": "http://127.0.0.1:5501/BriceMcRae-Development-Portfolio/MainPortfolioWebsitePage/Htmls/portfolio/portfolio.html#top",
+      "alt": "Ad Placeholder Banner Collection2.png"
     }
   ]
 }
