@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "pages": {
+        "Htmls/portfolio/portfolio.html": {
+            "section:nth-of-type(1) > p:nth-of-type(1)": "\n            Thanks fasfasfasfsfasfasfasor supporting independent game development.\n        ",
+            "#headerAd1": "ADVERTISEMENTasfasfasfasfasfas",
+            "#futureGames > summary:nth-of-type(1)": "The Games I Want to Createsafasfasfasfasfas"
+        }
+    }
+}
