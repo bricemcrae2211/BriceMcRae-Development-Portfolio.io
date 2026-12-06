@@ -4,25 +4,57 @@
 /* =========================================================
    PROJECT SLOT MAKER
 
-   ONLY CREATES:
-   - Project groups
-   - Project card containers
-   - Project card iframes
-   - Debug containers
-   - Debug iframes
+   RESPONSIBILITIES:
+   01. Wait for project-loader.js automatic discovery.
+   02. Read verified JSON file results.
+   03. Create project groups.
+   04. Create project card containers.
+   05. Create project card iframes.
+   06. Create debug containers.
+   07. Create debug iframes.
+   08. Arrange outer project groups using masonry row spans.
+   09. Provide the created slots to other scripts.
 
-   ZERO CONTROL OVER IFRAME DIMENSIONS OR CONTENT.
-   Sets only each outer project group's masonry row span,
-   using dimensions supplied by the card/debug iframes.
+   DISCOVERY:
+   - Does NOT start discovery.
+   - Does NOT restart discovery.
+   - Does NOT call discoverProjectFiles().
+   - Does NOT call runDiscovery().
+   - Waits for ProjectLoader.isScanCompleted().
+   - Reads ProjectLoader.getDiscoveredProjectFiles().
 
-   NO WIDTH.
-   NO HEIGHT.
-   NO IFRAME INLINE STYLES.
-   NO RESIZING.
-   NO IFRAME CONTENT MODIFICATION.
-   ========================================================= */
+   IFRAME RESTRICTIONS:
+   - Does not assign iframe width.
+   - Does not assign iframe height.
+   - Does not assign iframe inline styles.
+   - Does not resize iframes.
+   - Does not modify iframe content.
+   - Does not control card or debug content.
+
+   MASONRY:
+   - Only sets the outer project group's grid row span.
+   - Uses dimensions reported by the card and debug iframes.
+========================================================= */
 
 (() => {
+
+    /* =====================================================
+       SETTINGS
+    ===================================================== */
+
+    const SETTINGS = Object.freeze({
+
+        DISCOVERY_CHECK_INTERVAL: 100,
+
+        DISCOVERY_TIMEOUT: 120000,
+
+        DISCOVERY_REPORT_INTERVAL: 1000
+
+    });
+
+    /* =====================================================
+       EXISTING PAGE ELEMENTS
+    ===================================================== */
 
     const container =
         document.getElementById("projectCardsContainer");
@@ -42,11 +74,69 @@
     const errorMessage =
         document.getElementById("projectError");
 
+    /* =====================================================
+       PRIVATE SLOT MAKER STATE
+    ===================================================== */
+
     let projectSlots = [];
+
     let masonryResizeObserver = null;
+
     let masonryFrame = null;
 
+    let discoveryCheckTimer = null;
+
+    let initializationStarted = false;
+
+    let initializationCompleted = false;
+
+    let lastDiscoveryReport = "";
+
+    /* =====================================================
+       STATUS
+    ===================================================== */
+
+    function setStatus(message) {
+
+        if (status) {
+            status.textContent = message;
+        }
+    }
+
+    /* =====================================================
+       ERROR DISPLAY
+    ===================================================== */
+
+    function displayError(message) {
+
+        console.error(
+            "[PROJECT SLOT MAKER]",
+            message
+        );
+
+        setStatus(
+            "Slot creation failed: " + message
+        );
+
+        if (errorMessage) {
+
+            errorMessage.textContent = message;
+
+            errorMessage.hidden = false;
+        }
+    }
+
+    /* =====================================================
+       MASONRY GROUP ARRANGEMENT
+
+       Only the outer project group receives grid-row-end.
+
+       No iframe dimensions or styles are modified.
+    ===================================================== */
+
     function updateProjectGroupSpans() {
+
+        if (!container) return;
 
         const rowGap =
             parseFloat(
@@ -78,24 +168,31 @@
                 `span ${rowSpan}`;
 
         });
-
     }
+
+    /* =====================================================
+       SCHEDULE MASONRY ARRANGEMENT
+    ===================================================== */
 
     function scheduleMasonryArrangement() {
 
         if (masonryFrame !== null) {
+
             cancelAnimationFrame(masonryFrame);
         }
 
-        masonryFrame =
-            requestAnimationFrame(() => {
+        masonryFrame = requestAnimationFrame(() => {
 
-                masonryFrame = null;
-                updateProjectGroupSpans();
+            masonryFrame = null;
 
-            });
+            updateProjectGroupSpans();
 
+        });
     }
+
+    /* =====================================================
+       OBSERVE MASONRY GROUPS
+    ===================================================== */
 
     function observeMasonryGroups() {
 
@@ -107,7 +204,9 @@
 
             masonryResizeObserver =
                 new ResizeObserver(() => {
+
                     scheduleMasonryArrangement();
+
                 });
 
             projectSlots.forEach(slot => {
@@ -121,41 +220,71 @@
                 );
 
             });
-
         }
+
+        window.removeEventListener(
+            "resize",
+            scheduleMasonryArrangement
+        );
 
         window.addEventListener(
             "resize",
             scheduleMasonryArrangement
         );
 
-        window.addEventListener(
-            "message",
-            event => {
-
-                if (
-                    event.origin !==
-                    window.location.origin
-                ) {
-                    return;
-                }
-
-                if (
-                    event.data?.type ===
-                    "project-card-resized" &&
-                    projectSlots.some(
-                        slot =>
-                            slot.cardFrame.contentWindow ===
-                            event.source
-                    )
-                ) {
-                    scheduleMasonryArrangement();
-                }
-
-            }
-        );
-
     }
+
+    /* =====================================================
+       OBSERVE IFRAME RESIZE MESSAGES
+
+       Messages are only used to update outer group spans.
+    ===================================================== */
+
+    function handleIframeMessage(event) {
+
+        if (
+            event.origin !== window.location.origin
+        ) {
+            return;
+        }
+
+        if (
+            event.data?.type !== "project-card-resized"
+        ) {
+            return;
+        }
+
+        const belongsToProjectCard =
+            projectSlots.some(slot =>
+                slot.cardFrame.contentWindow === event.source
+            );
+
+        const belongsToProjectDebug =
+            projectSlots.some(slot =>
+                slot.debugFrame.contentWindow === event.source
+            );
+
+        if (
+            belongsToProjectCard ||
+            belongsToProjectDebug
+        ) {
+            scheduleMasonryArrangement();
+        }
+    }
+
+    window.removeEventListener(
+        "message",
+        handleIframeMessage
+    );
+
+    window.addEventListener(
+        "message",
+        handleIframeMessage
+    );
+
+    /* =====================================================
+       NORMALIZE PATH
+    ===================================================== */
 
     function normalizePath(value) {
 
@@ -164,11 +293,21 @@
         if (!path) return "";
 
         try {
-            return new URL(path, document.baseURI).href;
+
+            return new URL(
+                path,
+                document.baseURI
+            ).href;
+
         } catch {
+
             return path;
         }
     }
+
+    /* =====================================================
+       GET FILENAME
+    ===================================================== */
 
     function getFilename(value) {
 
@@ -181,8 +320,10 @@
     /* =====================================================
        CREATE IFRAME
 
-       NO DIMENSIONS OR STYLING ARE ASSIGNED.
-       ===================================================== */
+       NO DIMENSIONS.
+       NO INLINE STYLES.
+       NO CONTENT MODIFICATION.
+    ===================================================== */
 
     function createIframeSlot(
         className,
@@ -199,7 +340,9 @@
             normalizePath(jsonFile.url);
 
         frame.className = className;
+
         frame.title = title;
+
         frame.src = "about:blank";
 
         frame.dataset.cardNumber =
@@ -212,7 +355,8 @@
             projectPath;
 
         frame.dataset.projectFilename =
-            jsonFile.filename || getFilename(projectPath);
+            jsonFile.filename ||
+            getFilename(projectPath);
 
         frame.dataset.slotType =
             slotType;
@@ -220,10 +364,12 @@
         frame.dataset.filled = "false";
 
         if (slotType === "project-card") {
+
             frame.dataset.cardLoaded = "false";
         }
 
         if (slotType === "project-debug") {
+
             frame.dataset.debugLoaded = "false";
         }
 
@@ -232,7 +378,7 @@
 
     /* =====================================================
        CREATE CARD CONTAINER
-       ===================================================== */
+    ===================================================== */
 
     function createProjectCardContainer(
         cardNumber,
@@ -274,7 +420,7 @@
 
     /* =====================================================
        CREATE DEBUG CONTAINER
-       ===================================================== */
+    ===================================================== */
 
     function createProjectDebugContainer(
         cardNumber,
@@ -322,7 +468,7 @@
 
        CARD FIRST.
        DEBUG SECOND.
-       ===================================================== */
+    ===================================================== */
 
     function createProjectGroup(
         cardNumber,
@@ -372,32 +518,44 @@
             );
 
         projectGroup.appendChild(card.container);
+
         projectGroup.appendChild(debug.container);
 
         container.appendChild(projectGroup);
 
         return {
+
             cardNumber,
+
             filename,
+
             projectPath,
+
             jsonFile,
+
             projectGroup,
+
             cardContainer: card.container,
+
             cardFrame: card.frame,
+
             debugContainer: debug.container,
+
             debugFrame: debug.frame
+
         };
     }
 
     /* =====================================================
-       CREATE ALL SLOTS
-       ===================================================== */
+       CREATE ALL PROJECT SLOTS
+    ===================================================== */
 
     function createProjectSlots(jsonFiles) {
 
         container.replaceChildren();
 
         projectSlots = [];
+
         jsonFiles.forEach((jsonFile, index) => {
 
             projectSlots.push(
@@ -414,6 +572,7 @@
         window.ProjectSlotsReady = true;
 
         updateProjectGroupSpans();
+
         observeMasonryGroups();
 
         return projectSlots;
@@ -421,7 +580,7 @@
 
     /* =====================================================
        MARK CARD FILLED
-       ===================================================== */
+    ===================================================== */
 
     function markCardFilled(cardNumber) {
 
@@ -434,6 +593,7 @@
         if (!slot) return false;
 
         slot.cardFrame.dataset.cardLoaded = "true";
+
         slot.cardFrame.dataset.filled = "true";
 
         slot.cardContainer.dataset.cardLoaded = "true";
@@ -443,7 +603,7 @@
 
     /* =====================================================
        MARK DEBUG FILLED
-       ===================================================== */
+    ===================================================== */
 
     function markDebugFilled(cardNumber) {
 
@@ -456,6 +616,7 @@
         if (!slot) return false;
 
         slot.debugFrame.dataset.debugLoaded = "true";
+
         slot.debugFrame.dataset.filled = "true";
 
         slot.debugContainer.dataset.debugLoaded = "true";
@@ -464,12 +625,15 @@
     }
 
     /* =====================================================
-       PUBLIC API
-       ===================================================== */
+       PUBLIC SLOT MAKER API
+
+       This API creates and reads slots.
+       It has no discovery-start function.
+    ===================================================== */
 
     window.ProjectSlots = projectSlots;
 
-    window.ProjectSlotMaker = {
+    window.ProjectSlotMaker = Object.freeze({
 
         createAll: createProjectSlots,
 
@@ -482,22 +646,25 @@
             ) || null,
 
         markCardFilled,
+
         markDebugFilled
 
-    };
+    });
 
     /* =====================================================
        UPDATE COUNTERS
-       ===================================================== */
+    ===================================================== */
 
     function updateCounters(jsonFiles) {
 
         if (jsonFoundCount) {
+
             jsonFoundCount.textContent =
                 String(jsonFiles.length);
         }
 
         if (projectCount) {
+
             projectCount.textContent =
                 `${jsonFiles.length} ${
                     jsonFiles.length === 1
@@ -507,68 +674,236 @@
         }
 
         if (emptyMessage) {
+
             emptyMessage.hidden =
                 jsonFiles.length > 0;
         }
     }
 
     /* =====================================================
+       READ DISCOVERY REPORT
+
+       This is only used to show progress.
+       It never starts or changes discovery.
+    ===================================================== */
+
+    function readDiscoveryReport(loader) {
+
+        try {
+
+            if (
+                typeof loader.getDiscoveryReport !== "function"
+            ) {
+                return "";
+            }
+
+            return loader.getDiscoveryReport() || "";
+
+        } catch {
+
+            return "";
+        }
+    }
+
+    /* =====================================================
+       WAIT FOR PRIVATE SCANNER
+
+       The scanner starts itself.
+
+       This function only waits until the scanner
+       reports completion or failure.
+
+       It never invokes a discovery function.
+    ===================================================== */
+
+    function waitForDiscovery() {
+
+        return new Promise((resolve, reject) => {
+
+            const startedAt = Date.now();
+
+            discoveryCheckTimer = window.setInterval(() => {
+
+                const loader = window.ProjectLoader;
+
+                if (!loader) {
+
+                    setStatus(
+                        "Waiting for project-loader.js..."
+                    );
+
+                    if (
+                        Date.now() - startedAt >
+                        SETTINGS.DISCOVERY_TIMEOUT
+                    ) {
+
+                        clearInterval(discoveryCheckTimer);
+
+                        discoveryCheckTimer = null;
+
+                        reject(
+                            new Error(
+                                "ProjectLoader did not become available."
+                            )
+                        );
+                    }
+
+                    return;
+                }
+
+                if (
+                    typeof loader.isScanCompleted !== "function" ||
+                    typeof loader.isScanning !== "function" ||
+                    typeof loader.getDiscoveredProjectFiles !== "function"
+                ) {
+
+                    clearInterval(discoveryCheckTimer);
+
+                    discoveryCheckTimer = null;
+
+                    reject(
+                        new Error(
+                            "ProjectLoader is missing required read-only APIs."
+                        )
+                    );
+
+                    return;
+                }
+
+                const report =
+                    readDiscoveryReport(loader);
+
+                if (
+                    report &&
+                    report !== lastDiscoveryReport
+                ) {
+
+                    lastDiscoveryReport = report;
+                }
+
+                if (loader.isScanning()) {
+
+                    setStatus(
+                        "Project discovery is running..."
+                    );
+
+                    return;
+                }
+
+                if (loader.getScanError()) {
+
+                    clearInterval(discoveryCheckTimer);
+
+                    discoveryCheckTimer = null;
+
+                    reject(
+                        new Error(
+                            "Project discovery failed: " +
+                            loader.getScanError()
+                        )
+                    );
+
+                    return;
+                }
+
+                if (loader.isScanCompleted()) {
+
+                    clearInterval(discoveryCheckTimer);
+
+                    discoveryCheckTimer = null;
+
+                    resolve(
+                        loader.getDiscoveredProjectFiles()
+                    );
+
+                    return;
+                }
+
+                if (
+                    Date.now() - startedAt >
+                    SETTINGS.DISCOVERY_TIMEOUT
+                ) {
+
+                    clearInterval(discoveryCheckTimer);
+
+                    discoveryCheckTimer = null;
+
+                    reject(
+                        new Error(
+                            "Timed out waiting for automatic project discovery."
+                        )
+                    );
+
+                    return;
+                }
+
+                setStatus(
+                    "Waiting for automatic project discovery..."
+                );
+
+            }, SETTINGS.DISCOVERY_CHECK_INTERVAL);
+
+        });
+    }
+
+    /* =====================================================
        INITIALIZE
-       ===================================================== */
+
+       Waits for project-loader.js.
+       Reads its completed results.
+       Creates slots.
+
+       Does not start discovery.
+    ===================================================== */
 
     async function initialize() {
+
+        if (initializationStarted) return;
+
+        initializationStarted = true;
 
         try {
 
             if (!container) {
+
                 throw new Error(
                     "projectCardsContainer was not found."
                 );
             }
 
-            if (!window.ProjectLoader) {
-                throw new Error(
-                    "ProjectLoader is unavailable."
-                );
-            }
-
-            if (
-                typeof window.ProjectLoader.discoverProjectFiles
-                !== "function"
-            ) {
-                throw new Error(
-                    "discoverProjectFiles() is unavailable."
-                );
-            }
-
-            if (status) {
-                status.textContent =
-                    "Discovering JSON files...";
-            }
-
             window.ProjectSlotsReady = false;
 
-            await window.ProjectLoader.discoverProjectFiles();
+            setStatus(
+                "Waiting for automatic project discovery..."
+            );
 
-            const jsonFiles =
-                window.ProjectLoader.getDiscoveredProjectFiles();
+            if (errorMessage) {
+                errorMessage.hidden = true;
+            }
+
+            // Wait for the scanner to finish by itself.
+            const jsonFiles = await waitForDiscovery();
 
             if (!Array.isArray(jsonFiles)) {
+
                 throw new Error(
                     "Discovered JSON files are not an array."
                 );
             }
 
+            // Only verified scanner results are used.
             updateCounters(jsonFiles);
 
+            // Create the existing project card/debug slots.
             createProjectSlots(jsonFiles);
 
-            if (status) {
-                status.textContent =
-                    `Found ${jsonFiles.length} JSON files. ` +
-                    `Created ${projectSlots.length} cards and ` +
-                    `${projectSlots.length} debug slots.`;
-            }
+            initializationCompleted = true;
+
+            setStatus(
+                `Found ${jsonFiles.length} verified JSON files. ` +
+                `Created ${projectSlots.length} project cards and ` +
+                `${projectSlots.length} debug slots.`
+            );
 
             window.dispatchEvent(
                 new CustomEvent("projectSlotsCreated", {
@@ -586,7 +921,9 @@
                         ),
 
                         totalProjects: projectSlots.length,
+
                         totalCardSlots: projectSlots.length,
+
                         totalDebugSlots: projectSlots.length
 
                     }
@@ -597,48 +934,51 @@
             console.log(
                 "[PROJECT SLOT MAKER] COMPLETE",
                 {
+
                     projects: projectSlots.length,
+
                     cards: projectSlots.length,
+
                     debugSlots: projectSlots.length,
+
+                    discoveryStartedBySlotMaker: false,
+
                     iframeDimensionsModified: false,
+
                     iframeStylesModified: false,
+
                     cardContentModified: false,
+
                     masonryGroupsPositioned: true
+
                 }
             );
 
         } catch (error) {
 
-            console.error(
-                "[PROJECT SLOT MAKER] FAILED:",
-                error
-            );
+            displayError(error.message);
 
             window.ProjectSlotsReady = false;
 
-            if (status) {
-                status.textContent =
-                    "Slot creation failed: " + error.message;
-            }
-
-            if (errorMessage) {
-                errorMessage.textContent = error.message;
-                errorMessage.hidden = false;
-            }
-
             window.dispatchEvent(
                 new CustomEvent("projectSlotsCreationFailed", {
+
                     detail: {
                         message: error.message
                     }
+
                 })
             );
+
         }
     }
 
     /* =====================================================
-       START
-       ===================================================== */
+       START SLOT MAKER
+
+       This starts slot creation only.
+       It does not start project discovery.
+    ===================================================== */
 
     if (document.readyState === "loading") {
 
@@ -651,7 +991,6 @@
     } else {
 
         initialize();
-
     }
 
 })();

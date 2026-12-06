@@ -12,13 +12,13 @@
    05. Insert the debug card into EVERY debug slot.
    06. Remove the Debug Information Slot placeholder.
    07. Monitor newly created project groups.
-   08. Generate a copyable diagnostic report.
+   08. Check the results every 5 seconds.
+   09. Display a copyable diagnostic report every 5 seconds.
 
    IMPORTANT:
    This loader does not create project groups.
    This loader does not load project JSON.
    This loader does not control project card slots.
-   NO 5-SECOND CHECKING.
 ========================================================= */
 
 const ProjectDebugCardLoader = (() => {
@@ -29,10 +29,17 @@ const ProjectDebugCardLoader = (() => {
 
     const CONFIG = {
         containerId: "projectCardsContainer",
+
         groupSelector: ".projectGroup",
+
         debugSlotSelector: "[data-project-debug-slot]",
+
         templateFile: "project-debug-card.html",
+
+        checkInterval: 5000,
+
         popupId: "projectDebugReportPopup",
+
         loadedAttribute: "data-debug-card-loaded"
     };
 
@@ -42,13 +49,23 @@ const ProjectDebugCardLoader = (() => {
     ===================================================== */
 
     let container = null;
+
     let templateHTML = null;
+
     let templateURL = null;
+
     let observer = null;
+
+    let intervalId = null;
+
     let scanRunning = false;
+
     let popup = null;
+
     let lastReport = "";
+
     let scanNumber = 0;
+
     let initialized = false;
 
 
@@ -164,7 +181,7 @@ const ProjectDebugCardLoader = (() => {
             return null;
         }
 
-        // Check direct children first.
+        // First check direct children.
         for (const child of group.children) {
 
             if (
@@ -176,7 +193,7 @@ const ProjectDebugCardLoader = (() => {
             }
         }
 
-        // Check descendants if not found directly.
+        // Then check descendants.
         return group.querySelector(
             CONFIG.debugSlotSelector
         );
@@ -237,7 +254,7 @@ const ProjectDebugCardLoader = (() => {
             );
         }
 
-        // Replace the placeholder and existing slot content.
+        // Replace the placeholder and all existing slot content.
         slot.replaceChildren(fragment);
 
         slot.setAttribute(
@@ -394,7 +411,6 @@ const ProjectDebugCardLoader = (() => {
 
         textArea.focus();
         textArea.select();
-
         textArea.setSelectionRange(
             0,
             textArea.value.length
@@ -413,6 +429,8 @@ const ProjectDebugCardLoader = (() => {
 
         } catch (error) {
 
+            // Fallback for browsers where Clipboard API
+            // is unavailable or blocked.
             try {
 
                 const copied = document.execCommand(
@@ -428,7 +446,7 @@ const ProjectDebugCardLoader = (() => {
                 }
 
             } catch (fallbackError) {
-                // Manual copy remains available.
+                // Continue to manual copy instructions.
             }
 
             status.textContent =
@@ -450,6 +468,8 @@ const ProjectDebugCardLoader = (() => {
 
         lastReport = report;
 
+        // Reuse the existing popup rather than creating
+        // multiple popups.
         if (popup) {
 
             const existingTextArea =
@@ -525,7 +545,7 @@ const ProjectDebugCardLoader = (() => {
         const instructions = document.createElement("p");
 
         instructions.textContent =
-            "This report is generated after the initial scan and when project groups change. Click COPY REPORT to copy the diagnostic information.";
+            "A new report is generated every 5 seconds. Click COPY REPORT to copy the diagnostic information.";
 
         instructions.style.cssText = `
             margin: 0;
@@ -663,6 +683,7 @@ const ProjectDebugCardLoader = (() => {
 
         document.body.appendChild(popup);
 
+        // Automatically select the report when opened.
         textArea.focus();
         textArea.select();
     }
@@ -679,17 +700,25 @@ const ProjectDebugCardLoader = (() => {
         }
 
         scanRunning = true;
+
         scanNumber++;
 
         const results = {
 
             totalGroups: 0,
+
             slotsFound: 0,
+
             loaded: 0,
+
             alreadyLoaded: 0,
+
             missingSlots: 0,
+
             failed: 0,
+
             placeholdersRemaining: 0,
+
             groups: []
         };
 
@@ -710,6 +739,8 @@ const ProjectDebugCardLoader = (() => {
 
             results.totalGroups = groups.length;
 
+            // Load the template once before processing
+            // individual groups.
             try {
 
                 await loadTemplate();
@@ -718,7 +749,7 @@ const ProjectDebugCardLoader = (() => {
 
                 results.failed = groups.length;
 
-                groups.forEach(() => {
+                groups.forEach((group, index) => {
 
                     results.groups.push({
                         found: true,
@@ -737,6 +768,7 @@ const ProjectDebugCardLoader = (() => {
                 return lastReport;
             }
 
+            // Process every group independently.
             for (
                 let index = 0;
                 index < groups.length;
@@ -748,9 +780,13 @@ const ProjectDebugCardLoader = (() => {
                 const groupResult = {
 
                     found: true,
+
                     slotFound: false,
+
                     loaded: false,
+
                     placeholder: false,
+
                     error: ""
                 };
 
@@ -785,9 +821,9 @@ const ProjectDebugCardLoader = (() => {
                         results.loaded++;
                     }
 
-                    groupResult.loaded =
-                        isAlreadyLoaded(slot);
+                    groupResult.loaded = isAlreadyLoaded(slot);
 
+                    // Check for the original placeholder.
                     const placeholderText =
                         slot.textContent.includes(
                             "Debug Information Slot"
@@ -797,6 +833,7 @@ const ProjectDebugCardLoader = (() => {
                         placeholderText;
 
                     if (placeholderText) {
+
                         results.placeholdersRemaining++;
                     }
 
@@ -860,9 +897,28 @@ const ProjectDebugCardLoader = (() => {
         observer.observe(container, {
 
             childList: true,
+
             subtree: true
 
         });
+    }
+
+
+    /* =====================================================
+       START 5-SECOND DIAGNOSTIC CHECK
+    ===================================================== */
+
+    function startInterval() {
+
+        if (intervalId) {
+            clearInterval(intervalId);
+        }
+
+        intervalId = setInterval(() => {
+
+            scan();
+
+        }, CONFIG.checkInterval);
     }
 
 
@@ -882,29 +938,23 @@ const ProjectDebugCardLoader = (() => {
 
         if (!container) {
 
-            // Wait for the project container to appear.
-            // This is event-independent initialization,
-            // NOT a recurring diagnostic scan.
-
-            const retryObserver = new MutationObserver(() => {
+            // Retry if the project container has not
+            // been created yet.
+            const retry = setInterval(() => {
 
                 if (findContainer()) {
 
-                    retryObserver.disconnect();
+                    clearInterval(retry);
 
                     startObserver();
 
                     scan();
+
                 }
 
-            });
+            }, 250);
 
-            retryObserver.observe(document.body, {
-
-                childList: true,
-                subtree: true
-
-            });
+            startInterval();
 
             return;
         }
@@ -912,6 +962,8 @@ const ProjectDebugCardLoader = (() => {
         startObserver();
 
         await scan();
+
+        startInterval();
     }
 
 

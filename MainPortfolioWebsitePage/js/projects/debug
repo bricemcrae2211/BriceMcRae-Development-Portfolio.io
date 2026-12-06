@@ -1,0 +1,545 @@
+
+"use strict";
+
+/* =========================================================
+   DEBUG PROJECT LOADER
+
+   PURPOSE:
+   01. Display project discovery information.
+   02. Display scanner progress.
+   03. Display the final discovery report.
+   04. Allow copying the report.
+   05. Allow closing the debug panel.
+
+   STRICTLY READ-ONLY:
+   - Does NOT start discovery.
+   - Does NOT restart discovery.
+   - Does NOT stop discovery.
+   - Does NOT modify project folders.
+   - Does NOT modify JSON files.
+   - Does NOT create project cards.
+   - Does NOT control project-loader.js.
+   - Does NOT affect discovery if removed.
+
+   The project scanner works independently.
+========================================================= */
+
+(() => {
+
+    const SETTINGS = {
+        PANEL_ID: "projectLoaderDebugPanel",
+        UPDATE_INTERVAL: 500,
+        MAX_OUTPUT_LENGTH: 500000
+    };
+
+    let panel = null;
+    let output = null;
+    let status = null;
+    let updateInterval = null;
+    let lastReport = "";
+
+    /* =====================================================
+       CREATE STYLES
+    ===================================================== */
+
+    function createStyles() {
+
+        if (document.getElementById(
+            "projectLoaderDebugStyles"
+        )) {
+            return;
+        }
+
+        const style = document.createElement("style");
+
+        style.id = "projectLoaderDebugStyles";
+
+        style.textContent = `
+            #projectLoaderDebugPanel {
+                position: fixed;
+                right: 18px;
+                bottom: 18px;
+
+                width: min(680px, calc(100vw - 36px));
+                height: min(560px, calc(100vh - 36px));
+
+                z-index: 999999;
+
+                display: flex;
+                flex-direction: column;
+
+                overflow: hidden;
+
+                color: #e5e7eb;
+                background: #111827;
+
+                border: 1px solid #374151;
+                border-radius: 12px;
+
+                box-shadow: 0 12px 40px rgba(0,0,0,.45);
+
+                font-family: Arial, sans-serif;
+            }
+
+            #projectLoaderDebugPanel * {
+                box-sizing: border-box;
+            }
+
+            #projectLoaderDebugHeader {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+
+                padding: 13px 15px;
+
+                background: #1f2937;
+                border-bottom: 1px solid #374151;
+            }
+
+            #projectLoaderDebugHeader strong {
+                font-size: 14px;
+                letter-spacing: .5px;
+            }
+
+            #projectLoaderDebugActions {
+                display: flex;
+                gap: 8px;
+            }
+
+            #projectLoaderDebugActions button {
+                padding: 7px 11px;
+
+                color: white;
+                background: #374151;
+
+                border: 1px solid #4b5563;
+                border-radius: 6px;
+
+                cursor: pointer;
+                font-size: 12px;
+            }
+
+            #projectLoaderDebugActions button:hover {
+                background: #4b5563;
+            }
+
+            #projectLoaderCopyButton {
+                background: #2563eb !important;
+                border-color: #3b82f6 !important;
+            }
+
+            #projectLoaderCopyButton:hover {
+                background: #1d4ed8 !important;
+            }
+
+            #projectLoaderDebugStatus {
+                padding: 9px 14px;
+
+                color: #93c5fd;
+                background: #172033;
+
+                border-bottom: 1px solid #374151;
+
+                font-size: 12px;
+            }
+
+            #projectLoaderDebugOutput {
+                flex: 1;
+                min-height: 0;
+
+                overflow: auto;
+
+                margin: 0;
+                padding: 14px;
+
+                color: #d1d5db;
+                background: #111827;
+
+                font: 12px/1.6 Consolas, monospace;
+
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+
+            #projectLoaderDebugOutput:empty::before {
+                content: "Waiting for project discovery information...";
+                color: #9ca3af;
+            }
+
+            @media (max-width: 600px) {
+                #projectLoaderDebugPanel {
+                    right: 8px;
+                    bottom: 8px;
+
+                    width: calc(100vw - 16px);
+                    height: 65vh;
+                }
+
+                #projectLoaderDebugHeader {
+                    align-items: flex-start;
+                    flex-direction: column;
+                }
+            }
+        `;
+
+        document.head.appendChild(style);
+    }
+
+    /* =====================================================
+       CREATE DEBUG PANEL
+    ===================================================== */
+
+    function createPanel() {
+
+        const existing = document.getElementById(
+            SETTINGS.PANEL_ID
+        );
+
+        if (existing) {
+            panel = existing;
+
+            output = panel.querySelector(
+                "#projectLoaderDebugOutput"
+            );
+
+            status = panel.querySelector(
+                "#projectLoaderDebugStatus"
+            );
+
+            return panel;
+        }
+
+        createStyles();
+
+        panel = document.createElement("section");
+
+        panel.id = SETTINGS.PANEL_ID;
+
+        panel.innerHTML = `
+            <div id="projectLoaderDebugHeader">
+
+                <strong>
+                    PROJECT LOADER DEBUG
+                </strong>
+
+                <div id="projectLoaderDebugActions">
+
+                    <button
+                        id="projectLoaderCopyButton"
+                        type="button">
+                        Copy Report
+                    </button>
+
+                    <button
+                        id="projectLoaderCloseButton"
+                        type="button">
+                        Close
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div id="projectLoaderDebugStatus">
+                Waiting for project scanner...
+            </div>
+
+            <pre id="projectLoaderDebugOutput"></pre>
+        `;
+
+        document.body.appendChild(panel);
+
+        output = panel.querySelector(
+            "#projectLoaderDebugOutput"
+        );
+
+        status = panel.querySelector(
+            "#projectLoaderDebugStatus"
+        );
+
+        panel.querySelector(
+            "#projectLoaderCloseButton"
+        ).addEventListener("click", closePanel);
+
+        panel.querySelector(
+            "#projectLoaderCopyButton"
+        ).addEventListener("click", copyReport);
+
+        return panel;
+    }
+
+    /* =====================================================
+       READ SCANNER REPORT
+
+       This function only reads existing information.
+
+       It does not call discoverProjectFiles().
+    ===================================================== */
+
+    function readScannerReport() {
+
+        if (!window.ProjectLoader) {
+            return {
+                available: false,
+                report: ""
+            };
+        }
+
+        try {
+
+            if (
+                typeof window.ProjectLoader.getDiscoveryReport
+                !== "function"
+            ) {
+                return {
+                    available: false,
+                    report: ""
+                };
+            }
+
+            const report =
+                window.ProjectLoader.getDiscoveryReport();
+
+            return {
+                available: true,
+                report: typeof report === "string"
+                    ? report
+                    : ""
+            };
+
+        } catch (error) {
+
+            return {
+                available: false,
+                report:
+                    "DEBUG READ ERROR: " + error.message
+            };
+        }
+    }
+
+    /* =====================================================
+       UPDATE DEBUG PANEL
+    ===================================================== */
+
+    function updatePanel() {
+
+        if (!panel || !panel.isConnected) {
+            stopObserving();
+            return;
+        }
+
+        const result = readScannerReport();
+
+        if (!result.available) {
+
+            status.textContent =
+                "SCANNER INFORMATION NOT AVAILABLE";
+
+            return;
+        }
+
+        const report = result.report;
+
+        if (report !== lastReport) {
+
+            lastReport = report;
+
+            output.textContent =
+                report.length > SETTINGS.MAX_OUTPUT_LENGTH
+                    ? report.slice(
+                        -SETTINGS.MAX_OUTPUT_LENGTH
+                    )
+                    : report;
+
+            output.scrollTop = output.scrollHeight;
+        }
+
+        if (!report) {
+
+            status.textContent =
+                "SCANNER LOADED | WAITING FOR DISCOVERY REPORT";
+
+            return;
+        }
+
+        if (
+            report.includes("FINAL DISCOVERY SUMMARY")
+        ) {
+
+            status.textContent =
+                "DISCOVERY REPORT AVAILABLE";
+
+        } else if (
+            report.includes("PROJECT DISCOVERY STARTED")
+        ) {
+
+            status.textContent =
+                "PROJECT DISCOVERY INFORMATION | UPDATING";
+
+        } else {
+
+            status.textContent =
+                "SCANNER REPORT DETECTED";
+        }
+    }
+
+    /* =====================================================
+       COPY REPORT
+    ===================================================== */
+
+    async function copyReport() {
+
+        const text = output
+            ? output.textContent
+            : "";
+
+        if (!text) {
+
+            status.textContent =
+                "NO REPORT AVAILABLE TO COPY";
+
+            return;
+        }
+
+        try {
+
+            await navigator.clipboard.writeText(text);
+
+            status.textContent =
+                "REPORT COPIED SUCCESSFULLY";
+
+        } catch (error) {
+
+            try {
+
+                const temporary =
+                    document.createElement("textarea");
+
+                temporary.value = text;
+
+                temporary.style.position = "fixed";
+                temporary.style.left = "-9999px";
+
+                document.body.appendChild(temporary);
+
+                temporary.focus();
+                temporary.select();
+
+                const copied =
+                    document.execCommand("copy");
+
+                temporary.remove();
+
+                status.textContent = copied
+                    ? "REPORT COPIED SUCCESSFULLY"
+                    : "COPY FAILED";
+
+            } catch {
+
+                status.textContent =
+                    "COPY FAILED";
+
+            }
+        }
+    }
+
+    /* =====================================================
+       CLOSE DEBUG PANEL
+
+       Closing debug does not affect discovery.
+    ===================================================== */
+
+    function closePanel() {
+
+        stopObserving();
+
+        if (panel) {
+            panel.remove();
+        }
+
+        panel = null;
+        output = null;
+        status = null;
+    }
+
+    /* =====================================================
+       OBSERVE SCANNER
+    ===================================================== */
+
+    function startObserving() {
+
+        stopObserving();
+
+        updatePanel();
+
+        updateInterval = window.setInterval(
+            updatePanel,
+            SETTINGS.UPDATE_INTERVAL
+        );
+    }
+
+    function stopObserving() {
+
+        if (updateInterval !== null) {
+
+            window.clearInterval(updateInterval);
+
+            updateInterval = null;
+        }
+    }
+
+    /* =====================================================
+       INITIALIZE DEBUG
+
+       This only creates the viewer.
+
+       It NEVER starts project discovery.
+    ===================================================== */
+
+    function initialize() {
+
+        if (!document.body) {
+            return;
+        }
+
+        createPanel();
+
+        startObserving();
+    }
+
+    if (document.readyState === "loading") {
+
+        document.addEventListener(
+            "DOMContentLoaded",
+            initialize,
+            { once: true }
+        );
+
+    } else {
+
+        initialize();
+
+    }
+
+    /* =====================================================
+       PUBLIC DEBUG CONTROLS
+
+       These only affect the debug panel.
+    ===================================================== */
+
+    window.ProjectLoaderDebug = Object.freeze({
+
+        refresh: updatePanel,
+
+        close: closePanel,
+
+        open: initialize,
+
+        stop: stopObserving,
+
+        start: startObserving
+
+    });
+
+})();

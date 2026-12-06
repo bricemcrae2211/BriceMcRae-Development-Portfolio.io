@@ -5,51 +5,22 @@
    MY PROJECTS — EXISTING SLOT CARD FILLER
 
    RESPONSIBILITIES:
-   01. Wait for project-slot-maker.js to create the slots.
-   02. Discover the existing project JSON files.
+   01. Wait for project-slot-maker.js.
+   02. Read completed results from project-loader.js.
    03. Load project information.
-   04. Match project information to existing slots.
-   05. Load project-card.html into each EXISTING card iframe.
-   06. Send project information to the loaded cards.
-   07. Handle project data requests from cards.
-   08. Handle account status communication.
-   09. Mark successfully filled card slots.
-   10. Preserve compatibility with the separate card resizer.
+   04. Match information to existing slots.
+   05. Load project-card.html into existing card iframes.
+   06. Send project information to cards.
+   07. Handle project-data requests.
+   08. Broadcast account status.
+   09. Notify the separate debug loader.
 
    DOES NOT:
-   - Create project groups.
-   - Create card containers.
-   - Create card iframes.
-   - Create debug containers.
-   - Create debug iframes.
+   - Start or control project discovery.
+   - Create project groups or containers.
+   - Create card or debug iframes.
    - Load debug HTML.
-   - Resize card iframes.
-
-   SLOT OWNERSHIP:
-
-   project-slot-maker.js:
-       Creates all project and debug slots.
-
-   my-projects.js:
-       Fills existing project card slots.
-
-   project-debug-card-loader.js:
-       Fills existing debug slots.
-
-   project-card-resizer.js:
-       Resizes existing card iframes.
-
-   EXISTING STRUCTURE:
-
-   projectGroup
-       |
-       |-- projectCardContainer
-       |       |
-       |       |-- iframe.projectCardSlot
-       |
-       |-- projectDebugContainer
-               |
-               |-- iframe.projectDebugSlot
+   - Resize iframes.
 ========================================================= */
 
 (() => {
@@ -65,7 +36,7 @@
         "projectInformationPageCache";
 
     /* =====================================================
-       PAGE REFERENCES
+       PAGE ELEMENTS
     ===================================================== */
 
     const container =
@@ -96,15 +67,10 @@
        STATE
     ===================================================== */
 
-    let projectRecords = [];
-
     let projectCards = [];
-
-    let informationReady = false;
-
+    let projectRecords = [];
     let totalProjects = 0;
-
-    let slotsReady = false;
+    let informationReady = false;
 
     /* =====================================================
        ACCOUNT STATUS
@@ -115,134 +81,86 @@
         let account = null;
 
         try {
-
-            account =
-                window.top.AccountStatus || null;
-
+            account = window.top.AccountStatus || null;
         } catch (error) {
-
-            console.error(
-                "[MY PROJECTS] Cannot access account singleton:",
+            console.warn(
+                "[MY PROJECTS] Could not access top account status.",
                 error
             );
-
         }
 
-        if (!account) {
-
-            account =
-                window.AccountStatus || null;
-
-        }
+        account ||= window.AccountStatus || null;
 
         return {
-
-            isSignedIn:
-                account?.isSignedIn === true,
-
-            isanadmin:
-                account?.isanadmin === true,
-
-            isadmin:
-                account?.isadmin === true
-
+            isSignedIn: account?.isSignedIn === true,
+            isanadmin: account?.isanadmin === true,
+            isadmin: account?.isadmin === true
         };
-
     }
 
-    /* =====================================================
-       BROADCAST ACCOUNT STATUS TO ALL FILLED CARDS
-    ===================================================== */
+    function sendAccountStatus(card) {
 
-    function broadcastAccountStatusToCards() {
+        if (!card?.frame?.contentWindow) {
+            return false;
+        }
 
-        const accountStatus =
-            getAccountStatus();
-
-        const message = {
-
+        card.frame.contentWindow.postMessage({
             type: "project-account-status-update",
+            accountStatus: getAccountStatus()
+        }, window.location.origin);
 
-            accountStatus
+        return true;
+    }
 
-        };
+    function broadcastAccountStatus() {
 
         let sent = 0;
 
         projectCards.forEach(card => {
-
-            if (!card.frame?.contentWindow) {
-                return;
+            if (sendAccountStatus(card)) {
+                sent++;
             }
-
-            card.frame.contentWindow.postMessage(
-                message,
-                window.location.origin
-            );
-
-            sent++;
-
         });
 
         console.log(
-            "[MY PROJECTS] ACCOUNT STATUS BROADCAST:",
+            "[MY PROJECTS] Account status broadcast:",
             {
-                accountStatus,
                 cardsUpdated: sent,
-                totalCards: projectCards.length
+                totalCards: projectCards.length,
+                accountStatus: getAccountStatus()
             }
         );
-
     }
 
-    /* =====================================================
-       ACCOUNT STATUS LISTENERS
-    ===================================================== */
+    function connectAccountListeners() {
 
-    function connectAccountStatusListeners() {
+        const connected = new Set();
 
-        const eventNames = [
+        [
+            window,
+            window.parent,
+            window.top
+        ].forEach(target => {
 
-            "accountStatusChanged",
-            "adminModeChanged"
-
-        ];
-
-        const connectedWindows = new Set();
-
-        function connect(targetWindow) {
-
-            if (
-                !targetWindow ||
-                connectedWindows.has(targetWindow)
-            ) {
+            if (!target || connected.has(target)) {
                 return;
             }
 
-            connectedWindows.add(targetWindow);
+            connected.add(target);
 
-            eventNames.forEach(eventName => {
+            target.addEventListener(
+                "accountStatusChanged",
+                broadcastAccountStatus
+            );
 
-                targetWindow.addEventListener(
-                    eventName,
-                    broadcastAccountStatusToCards
-                );
-
-            });
-
-        }
-
-        connect(window);
-        connect(window.parent);
-        connect(window.top);
-
-        console.log(
-            "[MY PROJECTS] ACCOUNT LISTENERS CONNECTED."
-        );
-
+            target.addEventListener(
+                "adminModeChanged",
+                broadcastAccountStatus
+            );
+        });
     }
 
-    connectAccountStatusListeners();
+    connectAccountListeners();
 
     /* =====================================================
        PATH HELPERS
@@ -257,7 +175,6 @@
             .replace(/\/+/g, "/")
             .replace(/\/$/, "")
             .toLowerCase();
-
     }
 
     function getFilename(value) {
@@ -265,92 +182,43 @@
         return normalizePath(value)
             .split("/")
             .pop() || "";
-
     }
 
     /* =====================================================
        WAIT FOR EXISTING PROJECT SLOTS
 
-       IMPORTANT:
-
-       This script does not create slots.
-
-       It waits for project-slot-maker.js to finish
-       creating the existing slots.
-
-       It uses:
-           window.ProjectSlotMaker.getAll()
-
-       It listens for:
-           projectSlotsCreated
+       The slot maker owns slot creation.
+       This script only waits for its finished slots.
     ===================================================== */
 
     function waitForProjectSlots() {
 
         return new Promise((resolve, reject) => {
 
-            function getExistingSlots() {
+            function getSlots() {
 
                 if (
+                    window.ProjectSlotsReady !== true ||
                     !window.ProjectSlotMaker ||
                     typeof window.ProjectSlotMaker.getAll !== "function"
                 ) {
-
-                    return null;
-
-                }
-
-                if (window.ProjectSlotsReady !== true) {
                     return null;
                 }
 
                 const slots =
                     window.ProjectSlotMaker.getAll();
 
-                if (!Array.isArray(slots)) {
-                    return null;
-                }
-
-                return slots;
-
+                return Array.isArray(slots)
+                    ? slots
+                    : null;
             }
 
-            /* =====================================
-               SLOTS MAY ALREADY EXIST
-            ====================================== */
+            function finish() {
 
-            const existingSlots =
-                getExistingSlots();
-
-            if (existingSlots) {
-
-                slotsReady = true;
-
-                resolve(existingSlots);
-
-                return;
-
-            }
-
-            /* =====================================
-               WAIT FOR SLOT MAKER EVENT
-            ====================================== */
-
-            function handleSlotsCreated(event) {
-
-                const slots =
-                    getExistingSlots();
+                const slots = getSlots();
 
                 if (!slots) {
-
-                    console.error(
-                        "[MY PROJECTS] Slot event received, " +
-                        "but ProjectSlotMaker is not ready.",
-                        event.detail
-                    );
-
-                    return;
-
+                    return false;
                 }
 
                 window.removeEventListener(
@@ -358,10 +226,17 @@
                     handleSlotsCreated
                 );
 
-                slotsReady = true;
-
                 resolve(slots);
 
+                return true;
+            }
+
+            function handleSlotsCreated() {
+                finish();
+            }
+
+            if (finish()) {
+                return;
             }
 
             window.addEventListener(
@@ -369,37 +244,17 @@
                 handleSlotsCreated
             );
 
-            /* =====================================
-               CHECK AGAIN AFTER LISTENER CREATION
+            /* Check again in case slots were created
+               immediately before the listener was added. */
 
-               Prevents missing an event between
-               the initial check and listener setup.
-            ====================================== */
-
-            const slotsAfterListener =
-                getExistingSlots();
-
-            if (slotsAfterListener) {
-
-                window.removeEventListener(
-                    "projectSlotsCreated",
-                    handleSlotsCreated
-                );
-
-                slotsReady = true;
-
-                resolve(slotsAfterListener);
-
+            if (finish()) {
                 return;
-
             }
 
-            /* =====================================
-               SLOT MAKER AVAILABILITY CHECK
-            ====================================== */
+            /* Fail if the slot maker is missing entirely. */
 
             if (
-                !window.ProjectSlotMaker ||
+                window.ProjectSlotMaker &&
                 typeof window.ProjectSlotMaker.getAll !== "function"
             ) {
 
@@ -408,21 +263,16 @@
                     handleSlotsCreated
                 );
 
-                reject(
-                    new Error(
-                        "ProjectSlotMaker is unavailable. " +
-                        "Load project-slot-maker.js."
-                    )
-                );
-
+                reject(new Error(
+                    "ProjectSlotMaker.getAll() is unavailable."
+                ));
             }
 
         });
-
     }
 
     /* =====================================================
-       INFORMATION RECORDS
+       READ PROJECT INFORMATION
     ===================================================== */
 
     function getInformationRecords(value) {
@@ -440,12 +290,7 @@
         }
 
         return [];
-
     }
-
-    /* =====================================================
-       READ STORED INFORMATION
-    ===================================================== */
 
     function readStoredInformation() {
 
@@ -456,25 +301,21 @@
 
             try {
 
-                const result =
-                    window.ProjectInformationLoader.getStoredInformation();
+                const records = getInformationRecords(
+                    window.ProjectInformationLoader.getStoredInformation()
+                );
 
-                const records =
-                    getInformationRecords(result);
-
-                if (records.length > 0) {
+                if (records.length) {
                     return records;
                 }
 
             } catch (error) {
 
                 console.warn(
-                    "[MY PROJECTS] Information cache read failed:",
+                    "[MY PROJECTS] Could not read information loader cache:",
                     error
                 );
-
             }
-
         }
 
         try {
@@ -482,119 +323,85 @@
             const stored =
                 localStorage.getItem(STORAGE_KEY);
 
-            if (!stored) {
-                return [];
-            }
-
-            return getInformationRecords(
-                JSON.parse(stored)
-            );
+            return stored
+                ? getInformationRecords(JSON.parse(stored))
+                : [];
 
         } catch (error) {
 
             console.error(
-                "[MY PROJECTS] Local storage read failed:",
+                "[MY PROJECTS] Could not read local storage:",
                 error
             );
 
             return [];
-
         }
-
     }
-
-    /* =====================================================
-       LOAD PROJECT INFORMATION
-    ===================================================== */
 
     async function loadProjectInformation() {
 
-        let records =
-            readStoredInformation();
+        let records = readStoredInformation();
 
-        if (records.length > 0) {
+        if (records.length) {
             return records;
         }
 
-        if (!window.ProjectInformationLoader) {
+        const loader =
+            window.ProjectInformationLoader;
 
-            throw new Error(
-                "ProjectInformationLoader is unavailable. " +
-                "Load project-information-loader.js."
-            );
-
-        }
-
-        if (
-            typeof window.ProjectInformationLoader.loadAll !== "function"
-        ) {
+        if (!loader || typeof loader.loadAll !== "function") {
 
             throw new Error(
                 "ProjectInformationLoader.loadAll() is unavailable."
             );
-
         }
 
-        await window.ProjectInformationLoader.loadAll();
+        await loader.loadAll();
 
-        records =
-            readStoredInformation();
+        records = readStoredInformation();
 
-        if (records.length === 0) {
+        if (!records.length) {
 
             throw new Error(
                 "No project information records were found."
             );
-
         }
 
         return records;
-
     }
 
     /* =====================================================
-       MATCH PROJECT INFORMATION
+       MATCH PROJECT INFORMATION TO JSON FILE
     ===================================================== */
 
-    function findProjectRecord(jsonFile) {
+    function findProjectRecord(projectPath) {
 
         const targetPath =
-            normalizePath(jsonFile.url);
+            normalizePath(projectPath);
 
         const targetFilename =
-            getFilename(jsonFile.url);
+            getFilename(projectPath);
 
-        let record = projectRecords.find(item => {
+        return projectRecords.find(record => {
 
-            return normalizePath(
-                item.url ||
-                item.path ||
-                item.projectPath
-            ) === targetPath;
+            const recordPath =
+                record.url ||
+                record.path ||
+                record.projectPath;
 
-        });
+            return normalizePath(recordPath) === targetPath;
 
-        if (record) {
-            return record;
-        }
+        }) || projectRecords.find(record => {
 
-        record = projectRecords.find(item => {
+            const recordFilename =
+                record.filename ||
+                record.url ||
+                record.path;
 
-            return getFilename(
-                item.filename ||
-                item.url ||
-                item.path
-            ) === targetFilename;
+            return getFilename(recordFilename) === targetFilename;
 
-        });
-
-        return record || null;
-
+        }) || null;
     }
-
-    /* =====================================================
-       GET PROJECT JSON
-    ===================================================== */
 
     function getProjectJSON(record) {
 
@@ -602,156 +409,38 @@
             return null;
         }
 
-        let information =
-            record.information;
+        let project = record.information;
 
         if (
-            information?.project &&
-            typeof information.project === "object"
+            project?.project &&
+            typeof project.project === "object"
         ) {
-
-            information =
-                information.project;
-
+            project = project.project;
         }
 
         if (
-            !information ||
-            typeof information !== "object" ||
-            Array.isArray(information)
+            !project ||
+            typeof project !== "object" ||
+            Array.isArray(project)
         ) {
-
             return null;
-
         }
 
-        return information;
-
+        return project;
     }
 
     /* =====================================================
-       MARK EXISTING CARD SLOT AS FILLED
-
-       Uses the existing slot maker API.
-
-       Does not create or resize anything.
-    ===================================================== */
-
-    function markCardFilled(card) {
-
-        if (!card?.frame || !card?.cardContainer) {
-            return false;
-        }
-
-        let marked = false;
-
-        if (
-            window.ProjectSlotMaker &&
-            typeof window.ProjectSlotMaker.markCardFilled === "function"
-        ) {
-
-            marked =
-                window.ProjectSlotMaker.markCardFilled(
-                    card.cardNumber
-                );
-
-        }
-
-        /* =====================================
-           UPDATE EXISTING SLOT ATTRIBUTES
-        ====================================== */
-
-        card.frame.dataset.filled =
-            "true";
-
-        card.frame.dataset.cardLoaded =
-            "true";
-
-        card.cardContainer.dataset.filled =
-            "true";
-
-        card.cardContainer.dataset.cardLoaded =
-            "true";
-
-        /* =====================================
-           REMOVE EMPTY SLOT BORDER
-
-           The card iframe itself remains in
-           its original slot.
-        ====================================== */
-
-        card.frame.style.border =
-            "none";
-
-        card.cardContainer.style.border =
-            "none";
-
-        console.log(
-            "[MY PROJECTS] EXISTING CARD SLOT FILLED:",
-            {
-                cardNumber: card.cardNumber,
-                frame: card.frame,
-                container: card.cardContainer,
-                slotMakerConfirmed: marked
-            }
-        );
-
-        return true;
-
-    }
-
-    /* =====================================================
-       SEND ACCOUNT STATUS TO ONE CARD
-    ===================================================== */
-
-    function sendAccountStatusToCard(card) {
-
-        if (!card?.frame?.contentWindow) {
-            return false;
-        }
-
-        card.frame.contentWindow.postMessage({
-
-            type: "project-account-status-update",
-
-            accountStatus:
-                getAccountStatus()
-
-        }, window.location.origin);
-
-        return true;
-
-    }
-
-    /* =====================================================
-       SEND PROJECT DATA TO ONE CARD
+       SEND PROJECT INFORMATION TO EXISTING CARD
     ===================================================== */
 
     function sendProjectToCard(card) {
 
-        if (!informationReady) {
-            return false;
-        }
-
-        if (!card?.frame?.contentWindow) {
+        if (!informationReady || !card?.frame?.contentWindow) {
             return false;
         }
 
         const record =
-            findProjectRecord({
-                url: card.projectPath
-            });
-
-        if (!record) {
-
-            console.error(
-                "[MY PROJECTS] PROJECT RECORD NOT FOUND:",
-                card.projectPath
-            );
-
-            return false;
-
-        }
+            findProjectRecord(card.projectPath);
 
         const project =
             getProjectJSON(record);
@@ -759,16 +448,14 @@
         if (!project) {
 
             console.error(
-                "[MY PROJECTS] PROJECT INFORMATION INVALID:",
+                "[MY PROJECTS] Project information not found:",
                 card.projectPath
             );
 
             return false;
-
         }
 
         card.record = record;
-
         card.project = project;
 
         card.frame.contentWindow.postMessage({
@@ -776,130 +463,77 @@
             type: "load-project-data",
 
             project,
-
             information: project,
 
             filename: card.filename,
-
             jsonFile: card.filename,
 
             projectPath: card.projectPath,
-
             url: record.url || card.projectPath,
 
             cardNumber: card.cardNumber,
-
             gridPosition: card.cardNumber,
 
             totalProjects
 
         }, window.location.origin);
 
-        /* =====================================
-           MARK THE EXISTING SLOT FILLED
-        ====================================== */
+        card.frame.dataset.filled = "true";
+        card.frame.dataset.cardLoaded = "true";
 
-        markCardFilled(card);
+        card.cardContainer.dataset.filled = "true";
+        card.cardContainer.dataset.cardLoaded = "true";
+
+        if (
+            window.ProjectSlotMaker &&
+            typeof window.ProjectSlotMaker.markCardFilled === "function"
+        ) {
+            window.ProjectSlotMaker.markCardFilled(
+                card.cardNumber
+            );
+        }
 
         return true;
-
     }
 
     /* =====================================================
-       CONNECT TO EXISTING PROJECT SLOTS
+       CONNECT TO EXISTING SLOTS
 
-       IMPORTANT:
-
-       This function does not create any HTML.
-
-       It takes the existing objects created by
-       project-slot-maker.js and builds references
-       to their existing iframe elements.
+       References existing elements only.
+       Does not create or resize anything.
     ===================================================== */
 
     function connectToExistingSlots(slots) {
-
-        if (!Array.isArray(slots)) {
-
-            throw new Error(
-                "Project slots are not an array."
-            );
-
-        }
 
         projectCards = [];
 
         slots.forEach((slot, index) => {
 
-            if (!slot) {
-                return;
-            }
+            const frame = slot?.cardFrame;
+            const cardContainer = slot?.cardContainer;
 
-            const frame =
-                slot.cardFrame;
-
-            const cardContainer =
-                slot.cardContainer;
-
-            const debugFrame =
-                slot.debugFrame;
-
-            const debugContainer =
-                slot.debugContainer;
-
-            /* =====================================
-               VERIFY EXISTING CARD SLOT
-            ====================================== */
-
-            if (!frame) {
+            if (!frame || !cardContainer) {
 
                 console.error(
-                    "[MY PROJECTS] EXISTING CARD IFRAME MISSING:",
+                    "[MY PROJECTS] Invalid existing card slot:",
                     slot
                 );
 
                 return;
-
-            }
-
-            if (!cardContainer) {
-
-                console.error(
-                    "[MY PROJECTS] EXISTING CARD CONTAINER MISSING:",
-                    slot
-                );
-
-                return;
-
             }
 
             if (
-                frame.classList.contains("projectCardSlot") !== true
+                !frame.classList.contains("projectCardSlot") ||
+                frame.parentElement !== cardContainer
             ) {
 
                 console.error(
-                    "[MY PROJECTS] EXISTING IFRAME HAS WRONG CLASS:",
-                    frame
-                );
-
-                return;
-
-            }
-
-            if (frame.parentElement !== cardContainer) {
-
-                console.error(
-                    "[MY PROJECTS] CARD IFRAME IS NOT INSIDE ITS EXISTING CONTAINER:",
+                    "[MY PROJECTS] Existing card slot structure is invalid:",
                     slot
                 );
 
                 return;
-
             }
-
-            /* =====================================
-               GET EXISTING PROJECT INFORMATION
-            ====================================== */
 
             const jsonFile =
                 slot.jsonFile || {};
@@ -909,291 +543,142 @@
                 jsonFile.url ||
                 frame.dataset.projectPath;
 
-            const filename =
-                slot.filename ||
-                jsonFile.filename ||
-                frame.dataset.projectFilename ||
-                getFilename(projectPath);
+            if (!projectPath) {
 
-            const cardNumber =
-                Number(slot.cardNumber) || index + 1;
-
-            /* =====================================
-               CREATE REFERENCE ONLY
-
-               No DOM elements are created here.
-            ====================================== */
-
-            const card = {
-
-                cardNumber,
-
-                jsonFile: projectPath,
-
-                filename,
-
-                folder: jsonFile.folder,
-
-                projectPath,
-
-                wrapper: slot.projectGroup,
-
-                projectGroup: slot.projectGroup,
-
-                cardContainer,
-
-                frame,
-
-                debugContainer,
-
-                debugFrame,
-
-                record: null,
-
-                project: null,
-
-                frameLoaded: false,
-
-                projectSent: false
-
-            };
-
-            /* =====================================
-               KEEP EXISTING SLOT EMPTY UNTIL FILLED
-            ====================================== */
-
-            frame.dataset.filled =
-                "false";
-
-            frame.dataset.cardLoaded =
-                "false";
-
-            cardContainer.dataset.filled =
-                "false";
-
-            cardContainer.dataset.cardLoaded =
-                "false";
-
-            /* =====================================
-               VERIFY EXISTING DEBUG SLOT
-
-               This script does not modify it.
-            ====================================== */
-
-            if (
-                debugFrame &&
-                debugContainer &&
-                debugFrame.parentElement !== debugContainer
-            ) {
-
-                console.warn(
-                    "[MY PROJECTS] DEBUG IFRAME IS NOT INSIDE ITS EXISTING CONTAINER:",
+                console.error(
+                    "[MY PROJECTS] Existing slot has no project path:",
                     slot
                 );
 
+                return;
             }
 
-            /* =====================================
-               REGISTER EXISTING CARD REFERENCE
-            ====================================== */
+            const card = {
+
+                cardNumber:
+                    Number(slot.cardNumber) || index + 1,
+
+                projectPath,
+
+                filename:
+                    slot.filename ||
+                    jsonFile.filename ||
+                    frame.dataset.projectFilename ||
+                    getFilename(projectPath),
+
+                folder:
+                    jsonFile.folder,
+
+                projectGroup:
+                    slot.projectGroup,
+
+                cardContainer,
+                frame,
+
+                debugContainer:
+                    slot.debugContainer,
+
+                debugFrame:
+                    slot.debugFrame,
+
+                record: null,
+                project: null
+
+            };
 
             projectCards.push(card);
 
-            console.log(
-                "[MY PROJECTS] CONNECTED TO EXISTING CARD SLOT:",
-                {
-                    cardNumber,
-                    projectPath,
-                    filename,
-                    existingFrame: frame,
-                    existingContainer: cardContainer,
-                    existingDebugFrame: debugFrame,
-                    existingDebugContainer: debugContainer
-                }
-            );
-
         });
 
-        totalProjects =
-            projectCards.length;
+        totalProjects = projectCards.length;
 
-        window.ProjectCards =
-            projectCards;
-
-        window.ProjectCardsReady =
-            false;
+        window.ProjectCards = projectCards;
+        window.ProjectCardsReady = false;
 
         console.log(
-            "[MY PROJECTS] EXISTING SLOT CONNECTION COMPLETE:",
+            "[MY PROJECTS] Connected to existing slots:",
             {
                 slotsReceived: slots.length,
-                existingCardSlotsConnected: projectCards.length,
+                cardSlotsConnected: projectCards.length,
                 newSlotsCreated: 0
             }
         );
 
         return projectCards;
-
     }
 
     /* =====================================================
-       FILL ONE EXISTING CARD SLOT
-
-       Loads the card template into the iframe
-       that already exists inside the slot maker.
-
-       Does not create another iframe.
+       LOAD CARD TEMPLATE INTO EXISTING IFRAMES
     ===================================================== */
 
-    function fillExistingCardSlot(card) {
+    function fillCard(card) {
 
-        if (!card?.frame) {
+        const frame = card?.frame;
+
+        if (!frame) {
             return false;
         }
-
-        const frame =
-            card.frame;
-
-        /* =====================================
-           PREVENT DUPLICATE CARD LOADING
-        ====================================== */
 
         if (
             frame.dataset.cardTemplateLoading === "true" ||
             frame.dataset.cardTemplateLoaded === "true"
         ) {
-
-            console.log(
-                "[MY PROJECTS] CARD SLOT ALREADY LOADING OR LOADED:",
-                card.cardNumber
-            );
-
             return true;
-
         }
 
-        /* =====================================
-           LOAD EVENT
+        frame.dataset.filled = "false";
+        frame.dataset.cardLoaded = "false";
 
-           The listener is attached BEFORE src
-           changes from about:blank.
-        ====================================== */
+        card.cardContainer.dataset.filled = "false";
+        card.cardContainer.dataset.cardLoaded = "false";
 
         frame.addEventListener("load", () => {
 
-            const currentURL =
-                frame.contentWindow?.location?.href || "";
-
-            if (
-                currentURL === "about:blank" &&
-                frame.dataset.cardTemplateLoading !== "true"
-            ) {
-
+            if (frame.dataset.cardTemplateLoading !== "true") {
                 return;
-
             }
 
-            frame.dataset.cardTemplateLoading =
-                "false";
-
-            frame.dataset.cardTemplateLoaded =
-                "true";
-
-            card.frameLoaded = true;
+            frame.dataset.cardTemplateLoading = "false";
+            frame.dataset.cardTemplateLoaded = "true";
 
             console.log(
-                "[MY PROJECTS] CARD TEMPLATE LOADED INTO EXISTING SLOT:",
-                {
-                    cardNumber: card.cardNumber,
-                    projectPath: card.projectPath,
-                    frame
-                }
+                "[MY PROJECTS] Card template loaded:",
+                card.cardNumber
             );
 
-            /* =====================================
-               SEND PROJECT INFORMATION
-            ====================================== */
-
-            if (informationReady) {
-
-                card.projectSent =
-                    sendProjectToCard(card);
-
-            }
-
-            /* =====================================
-               SEND ACCOUNT STATUS
-            ====================================== */
-
-            sendAccountStatusToCard(card);
-
-        }, { once: false });
-
-        /* =====================================
-           MARK TEMPLATE AS LOADING
-        ====================================== */
-
-        frame.dataset.cardTemplateLoading =
-            "true";
-
-        /* =====================================
-           LOAD TEMPLATE INTO EXISTING IFRAME
-
-           THIS IS THE EXISTING SLOT.
-
-           No new iframe is created.
-        ====================================== */
-
-        frame.src =
-            CARD_TEMPLATE;
-
-        console.log(
-            "[MY PROJECTS] FILLING EXISTING CARD SLOT:",
-            {
-                cardNumber: card.cardNumber,
-                frame,
-                template: CARD_TEMPLATE
-            }
-        );
-
-        return true;
-
-    }
-
-    /* =====================================================
-       FILL ALL EXISTING CARD SLOTS
-    ===================================================== */
-
-    function fillExistingCardSlots() {
-
-        let started = 0;
-
-        projectCards.forEach(card => {
-
-            if (fillExistingCardSlot(card)) {
-                started++;
-            }
+            sendProjectToCard(card);
+            sendAccountStatus(card);
 
         });
 
-        console.log(
-            "[MY PROJECTS] EXISTING CARD SLOTS STARTED:",
-            {
-                totalSlots: projectCards.length,
-                slotsStarted: started,
-                newSlotsCreated: 0
+        frame.dataset.cardTemplateLoading = "true";
+
+        /* Uses the existing iframe created by the slot maker. */
+
+        frame.src = CARD_TEMPLATE;
+
+        return true;
+    }
+
+    function fillAllCards() {
+
+        let loaded = 0;
+
+        projectCards.forEach(card => {
+
+            if (fillCard(card)) {
+                loaded++;
             }
-        );
+        });
 
-        return started;
-
+        return loaded;
     }
 
     /* =====================================================
-       FIND REQUESTED PROJECT
+       HANDLE PROJECT DATA REQUESTS FROM CARDS
     ===================================================== */
 
-    function findRequestedProject(projectPath) {
+    function findRequestedCard(projectPath) {
 
         const targetPath =
             normalizePath(projectPath);
@@ -1203,54 +688,31 @@
 
         return projectCards.find(card => {
 
-            return normalizePath(
-                card.projectPath
-            ) === targetPath;
+            return normalizePath(card.projectPath) === targetPath;
 
         }) || projectCards.find(card => {
 
-            return getFilename(
-                card.projectPath
-            ) === targetFilename;
+            return getFilename(card.projectPath) === targetFilename;
 
         }) || null;
-
     }
-
-    /* =====================================================
-       VIEW GAME / PROJECT DATA REQUEST
-    ===================================================== */
 
     function handleProjectDataRequest(event, message) {
 
         const card =
-            findRequestedProject(message.projectPath);
+            findRequestedCard(message.projectPath);
 
-        if (!card) {
+        let project =
+            card?.project;
 
-            event.source.postMessage({
-
-                type: "project-card-project-data",
-
-                requestId: message.requestId,
-
-                error: "Project card could not be matched.",
-
-                projectPath: message.projectPath
-
-            }, event.origin);
-
-            return;
-
-        }
-
-        if (!card.project) {
+        if (!project && card) {
 
             sendProjectToCard(card);
+            project = card.project;
 
         }
 
-        if (!card.project) {
+        if (!card || !project) {
 
             event.source.postMessage({
 
@@ -1265,7 +727,6 @@
             }, event.origin);
 
             return;
-
         }
 
         event.source.postMessage({
@@ -1274,27 +735,20 @@
 
             requestId: message.requestId,
 
-            project: card.project,
+            project,
 
             filename: card.filename,
-
             projectPath: card.projectPath,
 
             url: card.record?.url || card.projectPath,
 
             button: message.button || null,
-
             card: message.card || null,
 
             totalProjects
 
         }, event.origin);
-
     }
-
-    /* =====================================================
-       MESSAGE LISTENER
-    ===================================================== */
 
     window.addEventListener("message", event => {
 
@@ -1305,23 +759,10 @@
         const message = event.data;
 
         if (
-            !message ||
-            typeof message !== "object"
+            message?.type === "project-card-request-project-data"
         ) {
-            return;
+            handleProjectDataRequest(event, message);
         }
-
-        if (
-            message.type === "project-card-request-project-data"
-        ) {
-
-            handleProjectDataRequest(
-                event,
-                message
-            );
-
-        }
-
     });
 
     /* =====================================================
@@ -1337,198 +778,79 @@
             folders.filter(folder => folder.jsonCount === 0);
 
         if (jsonFoundCount) {
-
-            jsonFoundCount.textContent =
-                String(jsonFiles.length);
-
+            jsonFoundCount.textContent = String(jsonFiles.length);
         }
 
         if (validProjectCount) {
-
-            validProjectCount.textContent =
-                String(validFolders.length);
-
+            validProjectCount.textContent = String(validFolders.length);
         }
 
         if (invalidProjectCount) {
-
-            invalidProjectCount.textContent =
-                String(invalidFolders.length);
-
+            invalidProjectCount.textContent = String(invalidFolders.length);
         }
-
     }
 
     /* =====================================================
-       VERIFY EXISTING PROJECT SLOT STRUCTURE
-    ===================================================== */
+       NOTIFY SEPARATE DEBUG LOADER
 
-    function verifyProjectGroupStructure(card) {
-
-        const group =
-            card.projectGroup;
-
-        const children =
-            group
-                ? Array.from(group.children)
-                : [];
-
-        return {
-
-            cardNumber:
-                card.cardNumber,
-
-            directChildCount:
-                children.length,
-
-            firstChildIsProjectCard:
-                children[0] === card.cardContainer,
-
-            secondChildIsDebugContainer:
-                children[1] === card.debugContainer,
-
-            existingCardContainer:
-                card.cardContainer,
-
-            existingCardIframe:
-                card.frame,
-
-            cardIframeInsideContainer:
-                card.frame.parentElement === card.cardContainer,
-
-            existingDebugContainer:
-                card.debugContainer,
-
-            existingDebugIframe:
-                card.debugFrame,
-
-            cardTemplateLoaded:
-                card.frame.dataset.cardTemplateLoaded === "true",
-
-            cardFilled:
-                card.frame.dataset.cardLoaded === "true",
-
-            projectPath:
-                card.projectPath
-
-        };
-
-    }
-
-    /* =====================================================
-       NOTIFY DEBUG LOADER
-
-       The debug loader owns its existing debug iframe.
-
-       This script does not load debug HTML or change
-       the debug iframe src.
+       This script does not load or modify debug iframes.
     ===================================================== */
 
     function notifyDebugLoader() {
 
-        const debugSlots =
-            projectCards
-                .map(card => card.debugFrame)
-                .filter(Boolean);
+        const debugSlots = projectCards
+            .map(card => card.debugFrame)
+            .filter(Boolean);
 
-        const debugEvent =
+        window.dispatchEvent(
             new CustomEvent("projectDebugSlotsCreated", {
 
                 detail: {
 
                     slots: debugSlots,
-
                     cards: projectCards,
 
                     totalSlots: debugSlots.length,
-
                     totalProjects
 
                 }
-
-            });
-
-        window.dispatchEvent(debugEvent);
-
-        console.log(
-            "[MY PROJECTS] EXISTING DEBUG SLOTS:",
-            {
-                totalSlots: debugSlots.length,
-                debugSlotsFound:
-                    container.querySelectorAll(
-                        ".projectGroup .projectDebugSlot"
-                    ).length,
-                debugHTMLLoadedByThisScript: false
-            }
+            })
         );
 
+        console.log(
+            "[MY PROJECTS] Debug slots reported:",
+            debugSlots.length
+        );
     }
 
     /* =====================================================
-       LOAD PROJECT CARDS
-
-       ORDER:
-
-       01. Wait for slot maker.
-       02. Get existing slots.
-       03. Load project information.
-       04. Connect to existing slots.
-       05. Load card template into existing iframes.
-       06. Send project information after iframe loads.
-       07. Notify separate debug loader.
+       MAIN LOADING PROCESS
     ===================================================== */
 
     async function loadProjectCards() {
 
         if (!container) {
-
             throw new Error(
                 "projectCardsContainer was not found."
             );
-
         }
 
-        if (!window.ProjectLoader) {
+        const loader = window.ProjectLoader;
 
+        if (!loader) {
             throw new Error(
-                "ProjectLoader is unavailable."
+                "ProjectLoader is unavailable. Load project-loader.js first."
             );
-
         }
 
-        if (
-            typeof window.ProjectLoader.discoverProjectFiles !== "function"
-        ) {
-
-            throw new Error(
-                "ProjectLoader.discoverProjectFiles() is unavailable."
-            );
-
-        }
-
-        if (status) {
-
-            status.textContent =
-                "Waiting for project slots...";
-
-        }
-
-        /* =====================================
-           RESET STATE
-
-           Does not remove or recreate slots.
-        ====================================== */
+        /* Reset state. */
 
         projectCards = [];
-
         projectRecords = [];
-
+        totalProjects = 0;
         informationReady = false;
 
-        totalProjects = 0;
-
         window.ProjectCards = [];
-
         window.ProjectCardsReady = false;
 
         if (emptyMessage) {
@@ -1536,77 +858,60 @@
         }
 
         if (errorMessage) {
-
             errorMessage.hidden = true;
-
             errorMessage.textContent = "";
-
         }
 
-        /* =====================================
-           WAIT FOR SLOT MAKER
-        ====================================== */
+        if (status) {
+            status.textContent = "Waiting for existing project slots...";
+        }
+
+        /* 01. Wait for slot maker. */
 
         const slots =
             await waitForProjectSlots();
 
-        if (!Array.isArray(slots)) {
+        /* 02. Read the scanner's completed results.
+              This does NOT start discovery. */
 
+        if (
+            typeof loader.getDiscoveredProjectFiles !== "function" ||
+            typeof loader.getDiscoveredFolders !== "function"
+        ) {
             throw new Error(
-                "The slot maker did not provide an array of slots."
+                "ProjectLoader is missing its read-only discovery methods."
             );
-
         }
 
-        /* =====================================
-           GET DISCOVERED JSON FILES
-
-           ProjectLoader already discovered these
-           files for the slot maker.
-
-           Do not create slots again.
-        ====================================== */
+        if (
+            typeof loader.isScanCompleted === "function" &&
+            loader.isScanCompleted() !== true
+        ) {
+            throw new Error(
+                "Project discovery has not completed."
+            );
+        }
 
         const jsonFiles =
-            window.ProjectLoader.getDiscoveredProjectFiles();
+            loader.getDiscoveredProjectFiles();
 
         const folders =
-            window.ProjectLoader.getDiscoveredFolders();
+            loader.getDiscoveredFolders();
 
-        if (!Array.isArray(jsonFiles)) {
-
+        if (
+            !Array.isArray(jsonFiles) ||
+            !Array.isArray(folders)
+        ) {
             throw new Error(
-                "ProjectLoader returned an invalid JSON file list."
+                "ProjectLoader returned invalid discovery results."
             );
-
         }
 
-        updateStatistics(
-            jsonFiles,
-            folders
-        );
+        updateStatistics(jsonFiles, folders);
 
-        /* =====================================
-           VERIFY SLOT COUNT
-        ====================================== */
+        /* 03. Handle empty results. */
 
-        if (slots.length !== jsonFiles.length) {
-
-            console.warn(
-                "[MY PROJECTS] SLOT COUNT DOES NOT MATCH JSON COUNT:",
-                {
-                    jsonFiles: jsonFiles.length,
-                    existingSlots: slots.length
-                }
-            );
-
-        }
-
-        /* =====================================
-           NO PROJECTS FOUND
-        ====================================== */
-
-        if (jsonFiles.length === 0 || slots.length === 0) {
+        if (!jsonFiles.length || !slots.length) {
 
             if (emptyMessage) {
                 emptyMessage.hidden = false;
@@ -1617,129 +922,70 @@
             }
 
             if (status) {
-
-                status.textContent =
-                    "No existing project slots were found.";
-
+                status.textContent = "No existing project slots were found.";
             }
-
-            window.ProjectCards = [];
 
             window.ProjectCardsReady = true;
 
             return [];
-
         }
 
-        /* =====================================
-           LOAD PROJECT INFORMATION
-        ====================================== */
+        /* 04. Load project information. */
 
         if (status) {
-
-            status.textContent =
-                "Loading project information...";
-
+            status.textContent = "Loading project information...";
         }
 
         projectRecords =
             await loadProjectInformation();
 
-        /* =====================================
-           CONNECT TO EXISTING SLOTS
-
-           NO GROUP CREATION.
-           NO CONTAINER CREATION.
-           NO IFRAME CREATION.
-        ====================================== */
+        /* 05. Connect existing card slots. */
 
         connectToExistingSlots(slots);
 
-        /* =====================================
-           SET INFORMATION READY
-        ====================================== */
-
         informationReady = true;
 
-        /* =====================================
-           FILL EXISTING CARD IFRAMES
+        /* 06. Fill existing card iframes. */
 
-           Loads project-card.html into the
-           existing projectCardSlot iframes.
-        ====================================== */
+        fillAllCards();
 
-        fillExistingCardSlots();
-
-        /* =====================================
-           NOTIFY DEBUG LOADER
-
-           The debug loader remains responsible
-           for loading its debug content.
-        ====================================== */
+        /* 07. Notify separate debug loader. */
 
         notifyDebugLoader();
 
-        /* =====================================
-           REGISTER PROJECT CARDS
-        ====================================== */
+        /* 08. Publish card references. */
 
-        window.ProjectCards =
-            projectCards;
+        window.ProjectCards = projectCards;
+        window.ProjectCardsReady = true;
 
-        window.ProjectCardsReady =
-            true;
+        /* 09. Send account status. */
 
-        /* =====================================
-           BROADCAST ACCOUNT STATUS
-        ====================================== */
+        broadcastAccountStatus();
 
-        broadcastAccountStatusToCards();
-
-        /* =====================================
-           UPDATE PROJECT COUNT
-        ====================================== */
+        /* 10. Update project count. */
 
         if (projectCount) {
 
             projectCount.textContent =
                 `${projectCards.length} ${
-                    projectCards.length === 1
-                        ? "Project"
-                        : "Projects"
+                    projectCards.length === 1 ? "Project" : "Projects"
                 }`;
-
         }
-
-        /* =====================================
-           UPDATE EMPTY MESSAGE
-        ====================================== */
 
         if (emptyMessage) {
-
-            emptyMessage.hidden =
-                projectCards.length > 0;
-
+            emptyMessage.hidden = projectCards.length > 0;
         }
 
-        /* =====================================
-           COUNT MATCHED PROJECT INFORMATION
-        ====================================== */
+        /* 11. Count matched information records. */
 
         const matchedCount =
             projectCards.filter(card => {
 
-                const record =
-                    findProjectRecord({
-                        url: card.projectPath
-                    });
-
-                return getProjectJSON(record) !== null;
+                return getProjectJSON(
+                    findProjectRecord(card.projectPath)
+                ) !== null;
 
             }).length;
-
-        /* =====================================
-           UPDATE STATUS
-        ====================================== */
 
         if (status) {
 
@@ -1747,89 +993,26 @@
                 `Found ${jsonFiles.length} JSON files. ` +
                 `Connected to ${projectCards.length} existing card slots. ` +
                 `Matched information for ${matchedCount} projects.`;
-
         }
 
-        /* =====================================
-           VERIFY EXISTING STRUCTURE
-        ====================================== */
-
-        const structureReport =
-            projectCards.map(card => {
-
-                return verifyProjectGroupStructure(card);
-
-            });
+        /* 12. Report slot ownership. */
 
         console.log(
-            "[MY PROJECTS] EXISTING SLOT STRUCTURE:",
-            structureReport
-        );
-
-        /* =====================================
-           VERIFY SLOT OWNERSHIP
-        ====================================== */
-
-        console.log(
-            "[MY PROJECTS] SLOT OWNERSHIP VERIFICATION:",
+            "[MY PROJECTS] SLOT OWNERSHIP:",
             {
-
-                slotsReceived:
-                    slots.length,
-
-                existingCardSlotsConnected:
-                    projectCards.length,
-
-                existingDebugSlots:
-                    projectCards.filter(card => card.debugFrame).length,
-
-                newProjectGroupsCreated:
-                    0,
-
-                newCardContainersCreated:
-                    0,
-
-                newCardIframesCreated:
-                    0,
-
-                newDebugContainersCreated:
-                    0,
-
-                newDebugIframesCreated:
-                    0
-
+                discoveredJSONFiles: jsonFiles.length,
+                existingSlotsReceived: slots.length,
+                existingCardSlotsConnected: projectCards.length,
+                existingDebugSlots: projectCards.filter(card => card.debugFrame).length,
+                newGroupsCreated: 0,
+                newContainersCreated: 0,
+                newIframesCreated: 0,
+                discoveryStartedByThisScript: false,
+                iframeResizingPerformed: false
             }
         );
 
-        /* =====================================
-           PROJECT LOADING REPORT
-        ====================================== */
-
-        console.log(
-            "[MY PROJECTS] CARD FILLING STARTED:",
-            {
-
-                jsonFilesFound:
-                    jsonFiles.length,
-
-                informationRecordsFound:
-                    projectRecords.length,
-
-                existingProjectSlots:
-                    slots.length,
-
-                existingCardSlotsConnected:
-                    projectCards.length,
-
-                cardsWithMatchingInformation:
-                    matchedCount
-
-            }
-        );
-
-        /* =====================================
-           DISPATCH COMPLETION EVENT
-        ====================================== */
+        /* 13. Notify other project scripts. */
 
         window.dispatchEvent(
             new CustomEvent("projectCardsCreated", {
@@ -1837,33 +1020,23 @@
                 detail: {
 
                     cards: projectCards,
-
                     slots,
 
                     debugSlots:
                         projectCards.map(card => card.debugFrame),
 
-                    jsonFilesFound:
-                        jsonFiles.length,
+                    jsonFilesFound: jsonFiles.length,
+                    cardsConnected: projectCards.length,
 
-                    cardsConnected:
-                        projectCards.length,
-
-                    informationRecordsFound:
-                        projectRecords.length,
-
-                    cardsWithInformation:
-                        matchedCount,
+                    informationRecordsFound: projectRecords.length,
+                    cardsWithInformation: matchedCount,
 
                     newSlotsCreated: 0
-
                 }
-
             })
         );
 
         return projectCards;
-
     }
 
     /* =====================================================
@@ -1879,36 +1052,23 @@
         } catch (error) {
 
             console.error(
-                "[MY PROJECTS] PROJECT LOADING FAILED:",
+                "[MY PROJECTS] Project loading failed:",
                 error
             );
 
             if (status) {
-
                 status.textContent =
-                    "Project loading failed: " +
-                    error.message;
-
+                    "Project loading failed: " + error.message;
             }
 
             if (errorMessage) {
-
-                errorMessage.textContent =
-                    error.message;
-
+                errorMessage.textContent = error.message;
                 errorMessage.hidden = false;
-
             }
 
             window.ProjectCardsReady = false;
-
         }
-
     }
-
-    /* =====================================================
-       START
-    ===================================================== */
 
     if (document.readyState === "loading") {
 
@@ -1921,7 +1081,6 @@
     } else {
 
         initialize();
-
     }
 
 })();
