@@ -31,11 +31,11 @@ import {
     GITHUB_API_BASE,
     GITHUB_API_VERSION,
     GITHUB_ACCEPT_HEADER
-} from "../../js/account/account/signup-config.js";
+} from "../../js/account/SIgn-Up/signup-config.js";
 
 import {
     requestGitHubToken
-} from "../../js/account/account/signup-token-retriever.js";
+} from "../../js/account/SIgn-Up/signup-token-retriever.js";
 
 
 /* =====================================================

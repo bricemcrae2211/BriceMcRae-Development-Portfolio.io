@@ -54,6 +54,90 @@
     }
 
 
+    function getProjectRouteSlug(data) {
+
+        const project = data.project || {};
+        return String(
+            project.projectId ||
+            project.id ||
+            ""
+        ).trim();
+
+    }
+
+
+    function getProjectJSONPath(projectPath) {
+
+        if (typeof projectPath !== "string" || !projectPath.trim()) {
+            return "";
+        }
+
+        let pathname = projectPath.trim().replace(/\\/g, "/");
+
+        try {
+            pathname = new URL(
+                pathname,
+                window.parent.location.href
+            ).pathname;
+        } catch {
+            // Continue with the normalized path when it is not a URL.
+        }
+
+        const segments = pathname.split("/").filter(Boolean);
+        const projectsIndex = segments
+            .map(segment => segment.toLowerCase())
+            .lastIndexOf("projects");
+
+        if (projectsIndex < 0) {
+            return "";
+        }
+
+        return segments
+            .slice(projectsIndex)
+            .map(segment => {
+                try {
+                    return decodeURIComponent(segment);
+                } catch {
+                    return segment;
+                }
+            })
+            .join("/");
+
+    }
+
+
+    function getGamePageURL(data) {
+
+        const projectID = getProjectRouteSlug(data);
+
+        if (!projectID) {
+            throw new Error(
+                "The project JSON does not contain a project ID for its page URL."
+            );
+        }
+
+        const destinationURL = new URL(
+            GAME_PAGE_URL,
+            window.parent.location.href
+        );
+
+        destinationURL.searchParams.set("projectId", projectID);
+
+        const projectJSONPath =
+            getProjectJSONPath(data.projectPath);
+
+        if (projectJSONPath) {
+            destinationURL.searchParams.set(
+                "projectPath",
+                projectJSONPath
+            );
+        }
+
+        return destinationURL;
+
+    }
+
+
     /* =========================================================
        GET PROJECT CARD
     ========================================================= */
@@ -485,10 +569,8 @@
 
         }
 
-        const destinationURL = new URL(
-            GAME_PAGE_URL,
-            window.parent.location.href
-        );
+        const destinationURL =
+            getGamePageURL(data);
 
         const selectedProject = {
 
@@ -500,15 +582,20 @@
             projectMetadata: {
 
                 title:
+                    data.project.projectTitle ||
                     data.project.title ||
                     data.project.name ||
                     null,
 
                 id:
+                    data.project.projectId ||
                     data.project.id ||
                     null
 
             },
+
+            projectSlug:
+                getProjectRouteSlug(data),
 
             jsonFile: {
 
@@ -783,10 +870,8 @@
 
             saveProjectInformation(data);
 
-            const destinationURL = new URL(
-                GAME_PAGE_URL,
-                window.parent.location.href
-            );
+            const destinationURL =
+                getGamePageURL(data);
 
             window.parent.location.assign(
                 destinationURL.href

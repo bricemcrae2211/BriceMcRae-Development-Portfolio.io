@@ -31,12 +31,6 @@
         const adminDebugPanel =
             document.getElementById("adminDebugPanel");
 
-        const addProjectContainer =
-            document.getElementById("addProjectContainer");
-
-        const demoReelUploadContainer =
-            document.getElementById("demoReelUploadContainer");
-
         const debugButton =
             document.getElementById("toolbarDebugButton");
 
@@ -79,6 +73,68 @@
                 hasAdminAccess() &&
                 AccountStatus.isadmin === true
             );
+
+        }
+
+        function getAddProjectContainer() {
+
+            return document.getElementById("addProjectContainer");
+
+        }
+
+        function getDemoReelUploadContainer() {
+
+            return document.getElementById("demoReelUploadContainer");
+
+        }
+
+        function updateAdminActionButtons() {
+
+            const enabled = isAdminEnabled();
+            const addProjectContainer =
+                getAddProjectContainer();
+            const demoReelUploadContainer =
+                getDemoReelUploadContainer();
+
+            if (addProjectButton) {
+                addProjectButton.disabled =
+                    !enabled ||
+                    !addProjectContainer?.querySelector("#projectForm");
+            }
+
+            if (uploadVideoButton) {
+                uploadVideoButton.disabled =
+                    !enabled ||
+                    !demoReelUploadContainer?.querySelector("#uploadButton");
+            }
+
+        }
+
+        function setSectionVisibility(
+            container,
+            button,
+            visible
+        ) {
+
+            if (!container) {
+                return;
+            }
+
+            container.hidden = !visible;
+
+            if (button) {
+                button.setAttribute(
+                    "aria-expanded",
+                    String(visible)
+                );
+            }
+
+            if (visible) {
+                container.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                });
+            }
 
         }
 
@@ -134,13 +190,17 @@
                 adminDebugPanel.hidden = true;
             }
 
-            if (addProjectContainer) {
-                addProjectContainer.hidden = true;
-            }
+            setSectionVisibility(
+                getAddProjectContainer(),
+                addProjectButton,
+                false
+            );
 
-            if (demoReelUploadContainer) {
-                demoReelUploadContainer.hidden = true;
-            }
+            setSectionVisibility(
+                getDemoReelUploadContainer(),
+                uploadVideoButton,
+                false
+            );
 
             if (debugButton) {
                 debugButton.setAttribute(
@@ -191,9 +251,9 @@
             }
 
             const enabled = isAdminEnabled();
-
             adminToolbar.hidden = !enabled;
             updateGlobalDebugButton();
+            updateAdminActionButtons();
 
             if (!enabled) {
 
@@ -260,7 +320,7 @@
            ADD PROJECT
         ===================================== */
 
-        if (addProjectButton && addProjectContainer) {
+        if (addProjectButton) {
 
             addProjectButton.addEventListener(
                 "click",
@@ -270,22 +330,30 @@
                         return;
                     }
 
-                    addProjectContainer.hidden =
-                        !addProjectContainer.hidden;
+                    const addProjectContainer =
+                        getAddProjectContainer();
 
-                    addProjectButton.setAttribute(
-                        "aria-expanded",
-                        String(!addProjectContainer.hidden)
+                    if (!addProjectContainer) {
+                        console.error(
+                            "[ADMIN PAGE] Add-project form is not loaded."
+                        );
+                        return;
+                    }
+
+                    const shouldShow =
+                        addProjectContainer.hidden;
+
+                    setSectionVisibility(
+                        getDemoReelUploadContainer(),
+                        uploadVideoButton,
+                        false
                     );
 
-                    if (!addProjectContainer.hidden) {
-
-                        addProjectContainer.scrollIntoView({
-                            behavior: "smooth",
-                            block: "start"
-                        });
-
-                    }
+                    setSectionVisibility(
+                        addProjectContainer,
+                        addProjectButton,
+                        shouldShow
+                    );
 
                 }
             );
@@ -296,16 +364,11 @@
             "projectAddCancelled",
             function () {
 
-                if (addProjectContainer) {
-                    addProjectContainer.hidden = true;
-                }
-
-                if (addProjectButton) {
-                    addProjectButton.setAttribute(
-                        "aria-expanded",
-                        "false"
-                    );
-                }
+                setSectionVisibility(
+                    getAddProjectContainer(),
+                    addProjectButton,
+                    false
+                );
 
                 window.scrollTo({
                     top: 0,
@@ -320,8 +383,7 @@
         ===================================== */
 
         if (
-            uploadVideoButton &&
-            demoReelUploadContainer
+            uploadVideoButton
         ) {
 
             uploadVideoButton.addEventListener(
@@ -332,22 +394,30 @@
                         return;
                     }
 
-                    demoReelUploadContainer.hidden =
-                        !demoReelUploadContainer.hidden;
+                    const demoReelUploadContainer =
+                        getDemoReelUploadContainer();
 
-                    uploadVideoButton.setAttribute(
-                        "aria-expanded",
-                        String(!demoReelUploadContainer.hidden)
+                    if (!demoReelUploadContainer) {
+                        console.error(
+                            "[ADMIN PAGE] Video-upload section is not loaded."
+                        );
+                        return;
+                    }
+
+                    const shouldShow =
+                        demoReelUploadContainer.hidden;
+
+                    setSectionVisibility(
+                        getAddProjectContainer(),
+                        addProjectButton,
+                        false
                     );
 
-                    if (!demoReelUploadContainer.hidden) {
-
-                        demoReelUploadContainer.scrollIntoView({
-                            behavior: "smooth",
-                            block: "start"
-                        });
-
-                    }
+                    setSectionVisibility(
+                        demoReelUploadContainer,
+                        uploadVideoButton,
+                        shouldShow
+                    );
 
                 }
             );
@@ -403,6 +473,11 @@
                 notifyAdminModeChanged();
 
             }
+        );
+
+        document.addEventListener(
+            "portfolioSectionsLoaded",
+            updateAdminActionButtons
         );
 
         /* =====================================

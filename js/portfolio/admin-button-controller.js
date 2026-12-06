@@ -20,19 +20,28 @@
 
                 const account = window.AccountStatus;
 
-                if (!account) {
-                    button.textContent = "ERROR: ACCOUNT STATUS NOT FOUND";
+                if (
+                    !account ||
+                    typeof account.isadmin !== "boolean"
+                ) {
+                    button.hidden = true;
+                    button.textContent = "ADMIN: OFF";
+                    button.setAttribute("aria-pressed", "false");
                     return;
                 }
 
-                if (typeof account.isadmin !== "boolean") {
-                    button.textContent = "ERROR: ISADMIN NOT FOUND";
-                    return;
-                }
+                const hasAdminAccess =
+                    account.isSignedIn === true &&
+                    account.isanadmin === true;
 
+                button.hidden = !hasAdminAccess;
                 button.textContent = account.isadmin
                     ? "ADMIN: ON"
                     : "ADMIN: OFF";
+                button.setAttribute(
+                    "aria-pressed",
+                    String(hasAdminAccess && account.isadmin)
+                );
 
             }
 

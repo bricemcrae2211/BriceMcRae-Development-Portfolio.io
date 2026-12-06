@@ -22,9 +22,249 @@
         document.getElementById("demoReelVideoSlots");
 
     const MIN_VIDEO_SLOTS = 5;
+    const routeParameters =
+        new URLSearchParams(window.location.search);
+    const requestedProjectID =
+        (routeParameters.get("projectId") || "").trim();
+    const requestedProjectPath =
+        normalizeProjectJSONPath(
+            routeParameters.get("projectPath") || ""
+        );
+    const isEmbeddedProjectVideo =
+        routeParameters.get("embed") === "project-videos";
 
     let videos = [];
     let selectedVideoIndex = -1;
+    let projectVideoFolderURL = null;
+
+    function normalizeProjectJSONPath(value) {
+
+        if (typeof value !== "string" || !value.trim()) {
+            return "";
+        }
+
+        let pathname = value.trim().replace(/\\/g, "/");
+
+        try {
+            pathname = new URL(pathname, document.baseURI).pathname;
+        } catch {
+            // Continue with the supplied path when it is not a URL.
+        }
+
+        const segments = pathname.split("/").filter(Boolean);
+        const projectsIndex = segments
+            .map(segment => segment.toLowerCase())
+            .lastIndexOf("projects");
+
+        if (projectsIndex < 0) {
+            return "";
+        }
+
+        return segments
+            .slice(projectsIndex)
+            .map(segment => {
+                try {
+                    return decodeURIComponent(segment);
+                } catch {
+                    return segment;
+                }
+            })
+            .join("/");
+
+    }
+
+    function getEncodedPath(path) {
+
+        return path
+            .split("/")
+            .map(function (part) {
+                try {
+                    return encodeURIComponent(decodeURIComponent(part));
+                } catch {
+                    return encodeURIComponent(part);
+                }
+            })
+            .join("/");
+
+    }
+
+    function getRawGitHubVideoURL(url) {
+
+        if (typeof url !== "string" || !url.trim()) {
+            return "";
+        }
+
+        try {
+            const parsed = new URL(url);
+            const parts = parsed.pathname.split("/").filter(Boolean);
+
+            if (
+                parsed.hostname !== "github.com" ||
+                parts.length < 5 ||
+                parts[2] !== "blob"
+            ) {
+                return url;
+            }
+
+            const [owner, repository, , branch, ...fileParts] = parts;
+
+            return (
+                "https://raw.githubusercontent.com/" +
+                owner + "/" +
+                repository + "/" +
+                branch + "/" +
+                getEncodedPath(fileParts.join("/"))
+            );
+        } catch {
+            return "";
+        }
+
+    }
+
+    function getProjectVideos(project) {
+
+        const videoLists = [
+            project.exportedFiles?.videos,
+            project.videos,
+            project.projectVideos,
+            project.projectMedia?.videos
+        ];
+
+        const savedVideos = videoLists.find(Array.isArray) || [];
+        const projectDescription =
+            project.shortDescription ||
+            project.description ||
+            "";
+
+        return savedVideos.map(function (entry, index) {
+
+            const path = entry?.path || entry?.fullPath || "";
+            const filename =
+                entry?.filename ||
+                entry?.fileName ||
+                entry?.name ||
+                path.split("/").pop() ||
+                "";
+            const mimeType =
+                entry?.mimeType ||
+                entry?.type ||
+                "";
+
+            return {
+                title:
+                    entry?.title ||
+                    entry?.name ||
+                    entry?.fileName ||
+                    `Video ${index + 1}`,
+                description:
+                    entry?.description ||
+                    entry?.videoDescription ||
+                    projectDescription,
+                filename,
+                path,
+                mimeType,
+                format:
+                    entry?.format ||
+                    mimeType.split("/").pop()?.toUpperCase() ||
+                    filename.split(".").pop()?.toUpperCase() ||
+                    "VIDEO",
+                category:
+                    entry?.videoCategory ||
+                    entry?.category ||
+                    "PROJECT VIDEO",
+                fallbackURL:
+                    getRawGitHubVideoURL(entry?.url),
+                isMainVideo:
+                    entry?.isMainVideo === true
+            };
+
+        });
+
+    }
+
+    async function loadProjectVideoInformation() {
+
+        if (window.ProjectIDLoadPromise) {
+            await window.ProjectIDLoadPromise;
+        }
+
+        let record;
+
+        try {
+            const saved = window.localStorage.getItem(
+                "selectedProjectInformation"
+            );
+            record = saved ? JSON.parse(saved) : null;
+        } catch (error) {
+            throw new Error(
+                "Selected project information could not be read: " +
+                error.message
+            );
+        }
+
+        const project = record?.project;
+        const projectID =
+            project?.projectId ||
+            project?.id ||
+            record?.projectMetadata?.id;
+
+        if (!project || String(projectID || "").trim() !== requestedProjectID) {
+            throw new Error(
+                "The selected project does not match the project ID in this URL."
+            );
+        }
+
+        const storedProjectPath = normalizeProjectJSONPath(
+            record.jsonFile?.path ||
+            record.projectInformation?.jsonPath
+        );
+
+        if (
+            requestedProjectPath &&
+            storedProjectPath &&
+            requestedProjectPath !== storedProjectPath
+        ) {
+            throw new Error(
+                "The selected project JSON path does not match this URL."
+            );
+        }
+
+        const projectJSONPath =
+            requestedProjectPath || storedProjectPath;
+
+        if (!projectJSONPath) {
+            throw new Error(
+                "The project JSON path is missing from this video page."
+            );
+        }
+
+        const repositoryRoot = new URL(
+            "../../../",
+            document.baseURI
+        );
+        const projectJSONURL = new URL(
+            getEncodedPath(projectJSONPath),
+            repositoryRoot
+        );
+
+        projectVideoFolderURL =
+            new URL("./", projectJSONURL);
+
+        return {
+            title:
+                project.projectTitle ||
+                project.title ||
+                project.name ||
+                "Project Videos",
+            category: "PROJECT VIDEOS",
+            description:
+                project.shortDescription ||
+                project.description ||
+                "",
+            videos: getProjectVideos(project)
+        };
+
+    }
 
     function showStatus(message) {
 
@@ -37,10 +277,61 @@
 
     }
 
-    function getVideoURL(filename) {
+    function getVideoURL(videoInformation) {
+
+        if (projectVideoFolderURL) {
+
+            const path = String(
+                videoInformation.path ||
+                `videos/${videoInformation.filename}`
+            ).trim().replace(/\\/g, "/");
+
+            if (/^https?:\/\//i.test(path)) {
+                return path;
+            }
+
+            const parts = path.split("/").filter(Boolean);
+
+            if (
+                parts.length === 0 ||
+                parts.some(part => part === "." || part === "..")
+            ) {
+                throw new Error(
+                    `Project video path is invalid: ${path}`
+                );
+            }
+
+            const isRepositoryPath =
+                parts[0].toLowerCase() === "projects";
+            const baseURL = isRepositoryPath
+                ? new URL("../../../", document.baseURI)
+                : projectVideoFolderURL;
+
+            return new URL(
+                getEncodedPath(parts.join("/")),
+                baseURL
+            ).href;
+
+        }
+
+        const path = videoInformation.path ||
+            `videos/${videoInformation.filename}`;
+        const pathParts = path.split("/");
+
+        if (
+            pathParts.length < 2 ||
+            pathParts[0] !== "videos" ||
+            pathParts
+                .slice(1)
+                .some(part => !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part))
+        ) {
+            throw new Error(
+                `Video path is invalid: ${path}`
+            );
+        }
 
         return new URL(
-            `../../../videos/${encodeURIComponent(filename)}`,
+            `../../../videos/${pathParts.slice(1).map(encodeURIComponent).join("/")}`,
             document.baseURI
         ).href;
 
@@ -54,21 +345,10 @@
 
         information.replaceChildren();
 
-        [
-            ["Description", videoInformation.description],
-            ["Video file", videoInformation.filename],
-            ["Format", videoInformation.format]
-        ].forEach(([label, value]) => {
-
-            if (!value) {
-                return;
-            }
-
-            const paragraph = document.createElement("p");
-            paragraph.textContent = `${label}: ${value}`;
-            information.appendChild(paragraph);
-
-        });
+        const paragraph = document.createElement("p");
+        paragraph.textContent =
+            videoInformation.description || "No video description provided.";
+        information.appendChild(paragraph);
 
     }
 
@@ -83,7 +363,8 @@
         selectedVideoIndex = index;
         video.pause();
 
-        source.src = getVideoURL(selectedVideo.filename);
+        source.removeAttribute("data-fallback-attempt");
+        source.src = getVideoURL(selectedVideo);
         source.type =
             selectedVideo.mimeType || "video/mp4";
 
@@ -154,7 +435,7 @@
         preview.muted = true;
         preview.playsInline = true;
         preview.preload = "metadata";
-        preview.src = getVideoURL(videoInformation.filename);
+        preview.src = getVideoURL(videoInformation);
         preview.setAttribute("aria-hidden", "true");
 
         const playIcon = document.createElement("span");
@@ -256,22 +537,28 @@
             );
         }
 
-        const metadataURL = new URL(
-            "../../../videos/demo-reel.json",
-            document.baseURI
-        );
+        let metadata;
 
-        const response = await fetch(metadataURL, {
-            cache: "no-cache"
-        });
-
-        if (!response.ok) {
-            throw new Error(
-                `Video description request failed (${response.status}).`
+        if (requestedProjectID) {
+            metadata = await loadProjectVideoInformation();
+        } else {
+            const metadataURL = new URL(
+                "../../../videos/demo-reel.json",
+                document.baseURI
             );
-        }
 
-        const metadata = await response.json();
+            const response = await fetch(metadataURL, {
+                cache: "no-cache"
+            });
+
+            if (!response.ok) {
+                throw new Error(
+                    `Video description request failed (${response.status}).`
+                );
+            }
+
+            metadata = await response.json();
+        }
 
         if (
             !metadata ||
@@ -286,30 +573,69 @@
 
         videos = metadata.videos.map(videoInformation => {
 
+            const videoPath =
+                typeof videoInformation?.path === "string" &&
+                videoInformation.path.trim()
+                    ? videoInformation.path.trim()
+                    : `videos/${videoInformation?.filename || ""}`;
+            const videoPathParts = videoPath.split("/");
+            const projectVideoPathIsValid =
+                requestedProjectID &&
+                videoPathParts.length > 1 &&
+                !videoPathParts.some(
+                    part => part === "." || part === ".."
+                );
+
             if (
                 !videoInformation ||
                 typeof videoInformation.title !== "string" ||
+                (
+                    !requestedProjectID &&
+                    (
+                        typeof videoInformation.description !== "string" ||
+                        !videoInformation.description.trim()
+                    )
+                ) ||
                 typeof videoInformation.filename !== "string" ||
                 !videoInformation.filename.trim() ||
-                /[\\/]/.test(videoInformation.filename)
+                /[\\/]/.test(videoInformation.filename) ||
+                (
+                    requestedProjectID
+                        ? !projectVideoPathIsValid
+                        : (
+                            videoPathParts.length < 2 ||
+                            videoPathParts[0] !== "videos" ||
+                            videoPathParts[videoPathParts.length - 1] !==
+                                videoInformation.filename ||
+                            videoPathParts
+                                .slice(1)
+                                .some(part =>
+                                    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(part)
+                                )
+                        )
+                )
             ) {
                 throw new Error(
-                    "A video entry in the description JSON is invalid."
+                    requestedProjectID
+                        ? "A project video entry needs a title, filename, and valid project-relative path."
+                        : "A video entry needs a title, description, and valid videos-folder path."
                 );
             }
 
             return {
                 title: videoInformation.title,
                 description:
-                    videoInformation.description ||
-                    metadata.description,
+                    videoInformation.description || "",
                 filename: videoInformation.filename,
+                path: videoPath,
                 mimeType:
                     videoInformation.mimeType || "video/mp4",
                 format:
                     videoInformation.format || "VIDEO",
                 isMainVideo:
-                    videoInformation.isMainVideo === true
+                    videoInformation.isMainVideo === true,
+                fallbackURL:
+                    videoInformation.fallbackURL || ""
             };
 
         });
@@ -365,10 +691,72 @@
     renderVideoSlots();
 
     video?.addEventListener("error", () => {
+        const selectedVideo = videos[selectedVideoIndex];
+        const fallbackURL = selectedVideo?.fallbackURL;
+
+        if (
+            fallbackURL &&
+            source &&
+            source.src !== fallbackURL &&
+            source.dataset.fallbackAttempt !== selectedVideo.path
+        ) {
+            source.dataset.fallbackAttempt =
+                selectedVideo.path;
+            source.src = fallbackURL;
+            video.load();
+            return;
+        }
+
         showStatus(
             "The demo reel video could not be loaded. Check that the video file is available."
         );
     });
+
+    function reportEmbeddedHeight() {
+
+        if (
+            !isEmbeddedProjectVideo ||
+            window.parent === window
+        ) {
+            return;
+        }
+
+        window.parent.postMessage(
+            {
+                type: "project-demo-reel-height",
+                height: Math.ceil(
+                    document.documentElement.scrollHeight
+                )
+            },
+            window.location.origin
+        );
+
+    }
+
+    if (
+        isEmbeddedProjectVideo &&
+        typeof ResizeObserver !== "undefined"
+    ) {
+        const page = document.querySelector(".demo-reel-page");
+        const resizeObserver = new ResizeObserver(
+            reportEmbeddedHeight
+        );
+
+        if (page) {
+            resizeObserver.observe(page);
+        }
+
+        window.addEventListener(
+            "resize",
+            reportEmbeddedHeight
+        );
+
+        window.addEventListener(
+            "load",
+            reportEmbeddedHeight,
+            { once: true }
+        );
+    }
 
     loadDemoReelInformation().catch(error => {
         console.error("[DEMO REEL] Could not load video information:", error);

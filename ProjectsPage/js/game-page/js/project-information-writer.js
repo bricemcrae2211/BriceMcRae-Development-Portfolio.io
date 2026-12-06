@@ -438,6 +438,189 @@
 
     }
 
+    function getFirstProjectValue(project, fieldNames) {
+
+        for (const fieldName of fieldNames) {
+            const value =
+                getProjectValue(project, fieldName) ||
+                getProjectValue(project.formFields, fieldName);
+
+            if (value) {
+                return value;
+            }
+        }
+
+        return "";
+
+    }
+
+
+    function setSidebarValue(project, elementID, fieldNames, fallback) {
+
+        const element =
+            document.getElementById(elementID);
+
+        if (!element) {
+            return;
+        }
+
+        element.textContent =
+            getFirstProjectValue(project, fieldNames) ||
+            fallback;
+
+    }
+
+
+    function formatSidebarDate(value) {
+
+        if (!value) {
+            return "";
+        }
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+
+        return new Intl.DateTimeFormat(undefined, {
+            year: "numeric",
+            month: "short",
+            day: "numeric"
+        }).format(date);
+
+    }
+
+
+    function writeSidebarInformation(project) {
+
+        const releaseStatus =
+            getFirstProjectValue(project, [
+                "releaseStatus",
+                "releaseState"
+            ]);
+
+        const releaseDate =
+            getFirstProjectValue(project, [
+                "releaseDate",
+                "plannedReleaseDate"
+            ]) ||
+            (
+                /unreleased/i.test(releaseStatus)
+                    ? "Unreleased"
+                    : ""
+            );
+
+        const lastUpdated =
+            getFirstProjectValue(project, [
+                "lastUpdated",
+                "updatedAt",
+                "modifiedAt",
+                "exportedAt"
+            ]) ||
+            project.saveReport?.completedAt ||
+            project.saveReport?.startedAt ||
+            "";
+
+        setSidebarValue(
+            project,
+            "sidebarDeveloper",
+            ["developer", "developerName", "studio", "studioName"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarEngine",
+            ["engine", "gameEngine"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarLanguage",
+            ["languages", "language", "programmingLanguage"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarPlatform",
+            ["platforms", "platform"],
+            "Not specified"
+        );
+
+        const releaseDateElement =
+            document.getElementById("sidebarReleaseDate");
+
+        if (releaseDateElement) {
+            releaseDateElement.textContent =
+                releaseDate || "Not specified";
+        }
+
+        setSidebarValue(
+            project,
+            "sidebarStatus",
+            ["projectStatus", "status", "releaseStatus"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarGenre",
+            ["gameGenre", "genre", "gameSubgenre"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarGameMode",
+            ["gameMode", "multiplayer"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarPerspective",
+            ["gamePerspective", "perspective", "cameraPerspective"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarAgeRating",
+            ["ageRating", "contentRating", "rating"],
+            "Not rated"
+        );
+        setSidebarValue(
+            project,
+            "sidebarProjectType",
+            ["projectType", "gameType", "projectCategory", "gameGenre"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarDevelopmentRole",
+            ["yourRole", "developmentRole", "developerRole"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarTeamSize",
+            ["teamSize"],
+            "Not specified"
+        );
+        setSidebarValue(
+            project,
+            "sidebarBuild",
+            ["build", "buildNumber", "projectVersion", "version"],
+            "Not specified"
+        );
+
+        const lastUpdatedElement =
+            document.getElementById("sidebarLastUpdated");
+
+        if (lastUpdatedElement) {
+            lastUpdatedElement.textContent =
+                formatSidebarDate(lastUpdated) ||
+                "Not specified";
+        }
+
+    }
+
 
     /* =====================================================
        CREATE SECTION CONTENT CONTAINER
@@ -781,6 +964,7 @@
         }
 
         writeGameBanner(project);
+        writeSidebarInformation(project);
 
         let completedSections = 0;
 

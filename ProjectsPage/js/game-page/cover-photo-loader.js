@@ -9,13 +9,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const STORAGE_KEY = "selectedProjectInformation";
 
-    const GITHUB_OWNER = "bricemcrae2211";
-    const GITHUB_REPOSITORY = "BriceMcRae-Development-Portfolio.io";
-    const GITHUB_BRANCH = "main";
-
-    const PROJECTS_FOLDER = "projects";
-
-
     /* =====================================================
        ELEMENTS
     ===================================================== */
@@ -103,114 +96,43 @@ document.addEventListener("DOMContentLoaded", async () => {
        GET PROJECT JSON PATH
     ===================================================== */
 
-    function getProjectJsonPath(project) {
+    function normalizeProjectJsonPath(value) {
 
-        const jsonFilePath =
-            project.jsonFile?.path ||
-            project.jsonFilePath ||
-            project.filePath;
-
-        if (
-            typeof jsonFilePath !== "string" ||
-            !jsonFilePath.trim()
-        ) {
+        if (typeof value !== "string" || !value.trim()) {
             throw new Error(
                 "The selected project does not include its JSON file path."
             );
         }
 
-        return jsonFilePath
-            .trim()
-            .replace(/^\/+/, "");
-    }
+        let pathname = value.trim().replace(/\\/g, "/");
 
+        try {
+            pathname = new URL(pathname, document.baseURI).pathname;
+        } catch {
+            // Continue with the normalized path when it is not a URL.
+        }
 
-    /* =====================================================
-       GITHUB CONTENTS API
-    ===================================================== */
+        const segments = pathname.split("/").filter(Boolean);
+        const projectsIndex = segments
+            .map(segment => segment.toLowerCase())
+            .lastIndexOf("projects");
 
-    async function getGitHubContents(path) {
+        if (projectsIndex < 0) {
+            throw new Error(
+                "The project JSON path is not inside the local projects folder."
+            );
+        }
 
-        const encodedPath = path
-            .split("/")
-            .map(encodeURIComponent)
+        return segments
+            .slice(projectsIndex)
+            .map(segment => {
+                try {
+                    return decodeURIComponent(segment);
+                } catch {
+                    return segment;
+                }
+            })
             .join("/");
-
-        const url =
-            `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPOSITORY}/contents/${encodedPath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`;
-
-        const response = await fetch(url, {
-            method: "GET",
-            headers: {
-                "Accept": "application/vnd.github+json"
-            },
-            cache: "no-store"
-        });
-
-        if (!response.ok) {
-            throw new Error(
-                `GitHub could not load "${path}" (HTTP ${response.status}).`
-            );
-        }
-
-        return response.json();
-    }
-
-
-    /* =====================================================
-       READ PROJECT JSON
-    ===================================================== */
-
-    async function readProjectJson(jsonFilePath) {
-
-        const file =
-            await getGitHubContents(jsonFilePath);
-
-        if (!file || file.type !== "file") {
-            throw new Error(
-                `Project JSON file was not found at "${jsonFilePath}".`
-            );
-        }
-
-        let project;
-
-        if (file.download_url) {
-
-            const response = await fetch(file.download_url, {
-                cache: "no-store"
-            });
-
-            if (!response.ok) {
-                throw new Error(
-                    `Project JSON download failed (HTTP ${response.status}).`
-                );
-            }
-
-            project = await response.json();
-
-        } else if (file.content) {
-
-            const decoded = atob(
-                file.content.replace(/\s/g, "")
-            );
-
-            const bytes = Uint8Array.from(
-                decoded,
-                character => character.charCodeAt(0)
-            );
-
-            project = JSON.parse(
-                new TextDecoder().decode(bytes)
-            );
-
-        } else {
-
-            throw new Error(
-                "Project JSON has no readable content."
-            );
-        }
-
-        return project;
     }
 
 
@@ -220,12 +142,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function getCoverImagePath(project) {
 
-        const coverPath =
+        const exportedCover = project.exportedFiles?.images?.find(image =>
+            image &&
+            typeof image.path === "string" &&
+            /cover/i.test(image.name || image.path)
+        );
+
+        const coverPath = [
             project.projectImages?.cover ||
             project.projectImages?.coverImage ||
             project.coverImage ||
             project.imageURL ||
-            project.image;
+            project.image,
+            exportedCover?.path
+        ].find(value =>
+            typeof value === "string" &&
+            value.trim()
+        );
 
         if (
             typeof coverPath !== "string" ||
@@ -236,12 +169,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
         }
 
-        const normalizedPath =
-            coverPath.trim().replace(/\\/g, "/");
-
-        return /^https?:\/\//i.test(normalizedPath)
-            ? normalizedPath
-            : normalizedPath.replace(/^\/+/, "");
+        return coverPath.trim().replace(/\\/g, "/");
     }
 
 
@@ -249,109 +177,92 @@ document.addEventListener("DOMContentLoaded", async () => {
        BUILD COVER IMAGE URL
     ===================================================== */
 
-    function getCoverImageUrl(jsonFilePath, project, coverPath) {
+    function encodePath(path) {
 
-        if (/^https?:\/\//i.test(coverPath)) {
-            return coverPath;
-        }
-
-        const normalizedCoverPath =
-            coverPath.replace(/^\/+/, "");
-
-        let repositoryPath;
-
-        if (
-            normalizedCoverPath.startsWith(
-                `${PROJECTS_FOLDER}/`
-            )
-        ) {
-            repositoryPath = normalizedCoverPath;
-
-        } else {
-
-            const normalizedJsonPath =
-                jsonFilePath.replace(/\\/g, "/");
-
-            const jsonPathSeparatorIndex =
-                normalizedJsonPath.lastIndexOf("/");
-
-            const jsonDirectory =
-                jsonPathSeparatorIndex === -1
-                    ? ""
-                    : normalizedJsonPath.slice(
-                        0,
-                        jsonPathSeparatorIndex
-                    );
-
-            const jsonProjectFolder =
-                jsonDirectory.startsWith(
-                    `${PROJECTS_FOLDER}/`
-                )
-                    ? jsonDirectory.slice(
-                        PROJECTS_FOLDER.length + 1
-                    )
-                    : "";
-
-            const exportFolder =
-                typeof project.exportFolder === "string"
-                    ? project.exportFolder
-                        .trim()
-                        .replace(/\\/g, "/")
-                        .replace(/^\/+|\/+$/g, "")
-                        .replace(/^projects\//, "")
-                    : "";
-
-            const coverAlreadyIncludesProjectFolder =
-                [jsonProjectFolder, exportFolder]
-                    .filter(Boolean)
-                    .some(folder =>
-                        normalizedCoverPath.startsWith(
-                            folder + "/"
-                        )
-                    );
-
-            if (coverAlreadyIncludesProjectFolder) {
-                repositoryPath =
-                    `${PROJECTS_FOLDER}/${normalizedCoverPath}`;
-
-            } else if (
-                normalizedCoverPath.startsWith("images/") ||
-                normalizedCoverPath.startsWith("image/")
-            ) {
-
-                const projectFolder =
-                    jsonProjectFolder || exportFolder;
-
-                if (!projectFolder) {
-                    throw new Error(
-                        `Relative cover path "${coverPath}" cannot be resolved: project JSON "${jsonFilePath}" does not identify its project folder.`
-                    );
-                }
-
-                repositoryPath =
-                    `${PROJECTS_FOLDER}/${projectFolder}/${normalizedCoverPath}`;
-
-            } else {
-
-                repositoryPath =
-                    `${PROJECTS_FOLDER}/${normalizedCoverPath}`;
-
-            }
-
-        }
-
-        const encodedPath = repositoryPath
+        return path
             .split("/")
-            .map(encodeURIComponent)
+            .map(segment => {
+                try {
+                    return encodeURIComponent(decodeURIComponent(segment));
+                } catch {
+                    return encodeURIComponent(segment);
+                }
+            })
             .join("/");
 
-        return (
-            `https://raw.githubusercontent.com/` +
-            `${GITHUB_OWNER}/` +
-            `${GITHUB_REPOSITORY}/` +
-            `${GITHUB_BRANCH}/` +
-            `${encodedPath}`
+    }
+
+
+    function getLocalProjectDirectory(jsonFilePath) {
+
+        const repositoryRoot = new URL(
+            "../../../",
+            document.baseURI
         );
+        const projectJSONURL = new URL(
+            encodePath(jsonFilePath),
+            repositoryRoot
+        );
+
+        return new URL("./", projectJSONURL);
+    }
+
+
+    function getCoverImageUrl(projectDirectoryURL, coverPath) {
+
+        let normalizedPath = coverPath;
+        let isRepositoryPath = false;
+
+        if (/^https?:\/\//i.test(normalizedPath)) {
+            const imageURL = new URL(normalizedPath);
+            const segments = imageURL.pathname.split("/").filter(Boolean);
+            const projectsIndex = segments
+                .map(segment => segment.toLowerCase())
+                .lastIndexOf("projects");
+
+            if (projectsIndex < 0) {
+                throw new Error(
+                    "The cover URL does not identify an image inside the project folder."
+                );
+            }
+
+            normalizedPath = segments
+                .slice(projectsIndex)
+                .map(segment => decodeURIComponent(segment))
+                .join("/");
+            isRepositoryPath = true;
+        }
+
+        const pathParts = normalizedPath
+            .replace(/\\/g, "/")
+            .split("/")
+            .filter(Boolean);
+
+        if (
+            pathParts.length === 0 ||
+            pathParts.some(part => part === "." || part === "..")
+        ) {
+            throw new Error(
+                `The project cover path is invalid: "${coverPath}".`
+            );
+        }
+
+        if (pathParts[0].toLowerCase() === "projects") {
+            isRepositoryPath = true;
+            pathParts.shift();
+        }
+
+        const baseURL = isRepositoryPath
+            ? new URL("../../../", document.baseURI)
+            : projectDirectoryURL;
+        const relativePath = isRepositoryPath
+            ? `projects/${pathParts.join("/")}`
+            : pathParts.join("/");
+
+        return new URL(
+            encodePath(relativePath),
+            baseURL
+        ).href;
     }
 
 
@@ -396,30 +307,37 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
 
+        if (window.ProjectIDLoadPromise) {
+            await window.ProjectIDLoadPromise;
+        }
+
         // Read selected project information.
         const selectedProject =
             getSelectedProject();
 
-
-        // Get actual JSON file path.
-        const jsonFilePath =
-            getProjectJsonPath(selectedProject);
-
-
-        // Download and read project.json.
         const project =
-            await readProjectJson(jsonFilePath);
+            selectedProject.project;
+
+        if (!project || typeof project !== "object") {
+            throw new Error(
+                "The selected project information does not contain project data."
+            );
+        }
+
+        const jsonFilePath =
+            normalizeProjectJsonPath(
+                selectedProject.jsonFile?.path ||
+                selectedProject.jsonFilePath ||
+                selectedProject.filePath
+            );
 
 
-        // Read the cover image location directly from the project JSON.
         const coverPath =
             getCoverImagePath(project);
 
-        // Resolve the JSON location inside the repository's projects folder.
         const coverImageUrl =
             getCoverImageUrl(
-                jsonFilePath,
-                project,
+                getLocalProjectDirectory(jsonFilePath),
                 coverPath
             );
 

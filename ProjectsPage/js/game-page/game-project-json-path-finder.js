@@ -42,9 +42,10 @@ export function createProjectPathFinder() {
 
         for (const source of getSources()) {
             candidates.push(
+                source.completeSavedRecord?.jsonFile?.url,
+                source.jsonFile?.url,
                 source.projectInformation?.jsonPath,
                 source.jsonFile?.path,
-                source.jsonFile?.url,
                 source.jsonPath,
                 source.jsonFilePath,
                 source.projectJSONPath,
@@ -54,7 +55,6 @@ export function createProjectPathFinder() {
                 source.projectReferences?.jsonFile?.url,
                 source.projectReferences?.jsonPath,
                 source.completeSavedRecord?.jsonFile?.path,
-                source.completeSavedRecord?.jsonFile?.url,
                 source.completeSavedRecord?.jsonPath,
                 source.completeSavedRecord?.jsonFilePath,
                 source.completeSavedRecord?.project?.jsonPath,

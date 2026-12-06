@@ -30,7 +30,7 @@ import {
     encryptPassword,
     decryptPassword,
     isEncryptedPassword
-} from "./password-vault.js";
+} from "../account/password-vault.js";
 
 import {
     requestGitHubToken

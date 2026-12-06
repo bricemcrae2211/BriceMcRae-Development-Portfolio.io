@@ -68,6 +68,12 @@
     filter: none;
 }
 
+#toolbarAddProjectButton:disabled,
+#toolbarUploadVideoButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 
 /* =========================================
    HIDDEN ELEMENTS

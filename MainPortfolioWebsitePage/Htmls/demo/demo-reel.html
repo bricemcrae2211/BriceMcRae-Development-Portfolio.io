@@ -9,6 +9,18 @@
 
     <title>Demo Reel</title>
 
+    <script>
+        if (
+            new URLSearchParams(window.location.search)
+                .get("embed") === "project-videos"
+        ) {
+            document.documentElement.classList.add(
+                "project-videos-embedded"
+            );
+        }
+    </script>
+    <script src="../../../ProjectsPage/js/game-page/project-id-bootstrap.js"></script>
+
     <link rel="stylesheet" href="../../Css/demo/demo-reel.css">
     <script src="../../js/demo/demo-reel.js" defer></script>
 
@@ -119,9 +131,7 @@
                     playsinline
                     preload="metadata">
 
-                    <source
-                        src="../../../videos/demo-reel.mp4"
-                        type="video/mp4">
+                    <source>
 
                     Your browser does not support HTML5 video.
 
@@ -136,6 +146,32 @@
                 aria-live="polite"
                 hidden>
             </p>
+
+        </section>
+
+        <!-- VIDEO INFORMATION DROPDOWN -->
+
+        <section class="demo-reel-information-section">
+
+            <details class="video-information-dropdown">
+
+                <summary class="video-information-heading">
+
+                    <span>VIDEO INFORMATION</span>
+
+                    <span class="video-information-arrow"></span>
+
+                </summary>
+
+                <div
+                    class="video-information-content"
+                    id="demoReelVideoInformation">
+
+                    <p>Loading video information...</p>
+
+                </div>
+
+            </details>
 
         </section>
 
@@ -166,32 +202,6 @@
                 role="list"
                 aria-label="Available demo reel videos">
             </div>
-
-        </section>
-
-        <!-- VIDEO INFORMATION DROPDOWN -->
-
-        <section class="demo-reel-information-section">
-
-            <details class="video-information-dropdown">
-
-                <summary class="video-information-heading">
-
-                    <span>VIDEO INFORMATION</span>
-
-                    <span class="video-information-arrow"></span>
-
-                </summary>
-
-                <div
-                    class="video-information-content"
-                    id="demoReelVideoInformation">
-
-                    <p>Loading video information...</p>
-
-                </div>
-
-            </details>
 
         </section>
 

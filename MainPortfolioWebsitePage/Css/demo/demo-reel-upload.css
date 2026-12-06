@@ -96,6 +96,83 @@
     line-height: 1.8;
 }
 
+/* VIDEO METADATA */
+
+.upload-container .video-metadata {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+}
+
+.upload-container .metadata-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    color: #c3cede;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.upload-container .metadata-field-wide {
+    grid-column: 1 / -1;
+}
+
+.upload-container .metadata-field input,
+.upload-container .metadata-field textarea {
+    width: 100%;
+    padding: 11px 12px;
+    color: #ffffff;
+    background: #0b111b;
+    border: 1px solid #354052;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.upload-container .metadata-field textarea {
+    min-height: 90px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.upload-container .metadata-field input:focus,
+.upload-container .metadata-field textarea:focus {
+    border-color: #69a9ff;
+    outline: 2px solid rgba(105, 169, 255, 0.25);
+}
+
+.upload-container .metadata-field small {
+    color: #aab3c2;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+
+.upload-container .video-location {
+    min-height: 40px;
+    padding: 11px 12px;
+    overflow-wrap: anywhere;
+    color: #91c2ff;
+    background: #0b111b;
+    border: 1px solid #354052;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.upload-container .featured-video-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #c3cede;
+    font-size: 12px;
+}
+
+.upload-container .featured-video-option input {
+    accent-color: #3987df;
+}
+
 
 /* UPLOAD REQUIREMENTS */
 
@@ -333,6 +410,14 @@
 
     .upload-container .upload-requirements {
         flex-direction: column;
+    }
+
+    .upload-container .video-metadata {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .upload-container .metadata-field-wide {
+        grid-column: auto;
     }
 
     .upload-container .requirement-item {

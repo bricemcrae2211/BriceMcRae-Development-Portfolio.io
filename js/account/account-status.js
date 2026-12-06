@@ -480,6 +480,9 @@
     ===================================== */
 
     window.AccountStatus = AccountStatus;
+    window.dispatchEvent(
+        new Event("accountStatusChanged")
+    );
 
 
     /* =====================================

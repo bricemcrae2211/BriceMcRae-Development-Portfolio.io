@@ -10,6 +10,12 @@
 
     <title>Game Details | Brice McRae</title>
 
+    <script src="../../js/game-page/project-id-bootstrap.js"></script>
+    <script
+        src="../../../MainPortfolioWebsitePage/Htmls/portfolio/header-loader.js"
+        defer></script>
+
+    <link rel="stylesheet" href="../../../MainPortfolioWebsitePage/Css/portfolio/css/header.css">
     <link rel="stylesheet" href="../../Css/game-page/game-details.css">
     <link rel="stylesheet" href="../../Css/game-page/game-cover-image.css">
 
@@ -66,7 +72,7 @@
     <script src="../../js/game-page/game-image-slot-loader copy.js" defer></script>
  
    <!-- CARD IMAGE LOADER -->
-    <script src="../../js/game-page/game-image-card-loader copy.js" defer></script>
+    <script src="../../js/game-page/videos-game-section-loader.js" defer></script>
 
 
     <!-- JSON DEBUG -->
@@ -87,7 +93,7 @@
 
 </head>
 
-<body id="top">
+<body>
 
     <!-- JSON DEBUG -->
     <section id="jsonDebug">
@@ -118,49 +124,7 @@
 
     </div>
 
-    <!-- HEADER -->
-    <header class="site-header">
-
-        <div class="header-brand">
-
-            <a href="../../../index.html" class="logo">
-                BRICE MCRAE
-            </a>
-
-            <span class="header-subtitle">
-                GAME DEVELOPMENT PORTFOLIO
-            </span>
-
-        </div>
-
-        <div class="header-actions">
-
-            <span
-                id="accountNameDisplay"
-                class="account-name-display"
-                aria-live="polite">
-                Signed Out
-            </span>
-
-            <button
-                type="button"
-                id="accountButton"
-                class="header-action-button account-button">
-                Sign In
-            </button>
-
-            <button
-                type="button"
-                id="adminToggle"
-                class="header-action-button admin-toggle-button"
-                aria-pressed="false"
-                hidden>
-                ADMIN : OFF
-            </button>
-
-        </div>
-
-    </header>
+    <div id="portfolioHeaderContainer"></div>
 
     <!-- MAIN NAVIGATION -->
     <nav class="main-navigation" aria-label="Main navigation">

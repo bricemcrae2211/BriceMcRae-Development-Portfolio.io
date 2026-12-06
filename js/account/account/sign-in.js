@@ -6,11 +6,11 @@ import {
     REPOSITORY,
     BRANCH,
     ACCOUNT_PATH
-} from "./signup-config.js";
+} from "../SIgn-Up/signup-config.js";
 
 import {
     requestGitHubToken
-} from "./signup-token-retriever.js";
+} from "../SIgn-Up/signup-token-retriever.js";
 
 import {
     decryptPassword,

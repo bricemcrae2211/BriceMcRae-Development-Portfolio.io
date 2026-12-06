@@ -28,7 +28,13 @@
        01. CONFIGURATION
     ====================================== */
 
-    const HEADER_FILE = "./header.html";
+    const HEADER_LOADER_SCRIPT =
+        document.currentScript;
+
+    const HEADER_FILE = new URL(
+        "./header.html",
+        HEADER_LOADER_SCRIPT?.src || document.baseURI
+    ).href;
 
     const HEADER_CONTAINER_ID =
         "portfolioHeaderContainer";

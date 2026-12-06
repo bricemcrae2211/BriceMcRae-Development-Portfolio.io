@@ -10,7 +10,7 @@ import {
 
 import {
     requestGitHubToken
-} from "./signup-token-retriever.js";
+} from "./SIgn-Up/signup-token-retriever.js";
 
 import {
     decryptPassword,

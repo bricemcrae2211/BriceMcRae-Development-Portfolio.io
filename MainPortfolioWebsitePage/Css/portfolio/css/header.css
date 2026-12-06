@@ -142,6 +142,10 @@ header {
     color: #000000;
 }
 
+#top #adminToggle[hidden] {
+    display: none;
+}
+
 
 /* =====================================
    05. SIGN-IN BUTTON

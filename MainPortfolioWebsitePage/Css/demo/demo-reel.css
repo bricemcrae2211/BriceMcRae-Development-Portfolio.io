@@ -380,9 +380,14 @@ body {
    FEATURED VIDEO AND VIDEO LIBRARY
 ===================================== */
 
-.demo-reel-video-section,
+.demo-reel-video-section {
+    width: 100%;
+    margin: 24px auto;
+    color: #ffffff;
+}
+
 .demo-reel-library-section {
-    width: min(1100px, calc(100% - 40px));
+    width: 100%;
     margin: 24px auto;
     color: #ffffff;
 }
@@ -415,7 +420,6 @@ body {
 .video-container {
     position: relative;
     width: 100%;
-    aspect-ratio: 16 / 9;
     overflow: hidden;
     background: #080808;
     border: 2px solid #505050;
@@ -426,14 +430,19 @@ body {
 #demoReelVideo {
     display: block;
     width: 100%;
-    height: 100%;
+    height: auto;
     background: #080808;
     object-fit: contain;
 }
 
+#demoReelVideo[hidden] {
+    display: none;
+}
+
 .demo-reel-main-video-empty {
-    position: absolute;
-    inset: 0;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -794,4 +803,53 @@ body {
         flex-basis: 75%;
     }
 
+}
+
+
+/* =====================================
+   GAME PAGE VIDEO EMBED
+===================================== */
+
+html.project-videos-embedded,
+html.project-videos-embedded body {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+html.project-videos-embedded body {
+    padding: 0;
+    overflow-x: hidden;
+}
+
+html.project-videos-embedded .demo-reel-page {
+    width: 100%;
+    min-width: 0;
+    padding: 0 12px 16px;
+}
+
+html.project-videos-embedded .demo-reel-header {
+    display: none;
+}
+
+html.project-videos-embedded .demo-reel-video-section,
+html.project-videos-embedded .demo-reel-information-section,
+html.project-videos-embedded .demo-reel-library-section {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 16px 0;
+}
+
+html.project-videos-embedded .video-container {
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 16 / 9;
+}
+
+html.project-videos-embedded #demoReelVideo {
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    object-fit: contain;
 }
