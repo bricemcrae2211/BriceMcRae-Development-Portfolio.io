@@ -19,8 +19,8 @@ import {
 const API_BASE =
     "https://api.github.com/repos/bricemcrae2211/BriceMcRae-Development-Portfolio.io";
 
-const FILE_PATH =
-    "ENCdata/textedit/overrides.json";
+const TEXTEDIT_ROOT =
+    "ENCdata/textedit";
 
 const GIT_REF_URL =
     `${API_BASE}/git/ref`;
@@ -37,10 +37,9 @@ const GIT_TREES_URL =
 const GIT_BLOBS_URL =
     `${API_BASE}/git/blobs`;
 
-const REPOSITORY_ROOT =
-    new URL("../../", import.meta.url);
-
 const DEBUG_ENABLED = true;
+
+const STORAGE_KEY = "portfolioAccountStatus";
 
 
 /* =====================================================
@@ -52,6 +51,109 @@ let saveInProgress = false;
 let currentSaveStage = "Idle";
 
 const pendingChanges = new Map();
+
+
+/* =====================================================
+   PAGE PATH AND DESTINATION
+===================================================== */
+
+/*
+    The page URL determines the GitHub destination.
+
+    Examples:
+
+    ProjectsPage/Htmls/game-page/game-page.html
+
+    MainPortfolioWebsitePage/Htmls/portfolio/portfolio.html
+
+    MyAccountPage/Myaccount.html
+
+    The projectId and projectPath query parameters
+    are intentionally ignored.
+*/
+
+function getPageKey() {
+
+    const currentURL =
+        new URL(window.location.href);
+
+    let pathname = currentURL.pathname;
+
+    pathname = decodeURIComponent(pathname);
+
+    const segments = pathname
+        .split("/")
+        .filter(Boolean);
+
+    /*
+        Remove a local project-root folder name
+        if it appears in the URL.
+    */
+
+    const rootFolderNames = [
+        "BriceMcRae-Development-Portfolio",
+        "BriceMcRae-Development-Portfolio.io"
+    ];
+
+    let rootIndex = -1;
+
+    for (const rootName of rootFolderNames) {
+
+        const index = segments.indexOf(rootName);
+
+        if (index !== -1) {
+
+            rootIndex = index;
+
+            break;
+
+        }
+
+    }
+
+    let pageSegments =
+        rootIndex !== -1
+            ? segments.slice(rootIndex + 1)
+            : segments;
+
+    /*
+        Prevent invalid or unsafe paths.
+    */
+
+    pageSegments = pageSegments.filter(segment => {
+
+        return (
+            segment !== "." &&
+            segment !== ".." &&
+            segment.length > 0
+        );
+
+    });
+
+    if (pageSegments.length === 0) {
+
+        return "index.html";
+
+    }
+
+    return pageSegments.join("/");
+
+}
+
+
+/* =====================================================
+   GET PAGE-SPECIFIC GITHUB FILE PATH
+===================================================== */
+
+function getDestinationPath() {
+
+    const pageKey = getPageKey();
+
+    return (
+        `${TEXTEDIT_ROOT}/${pageKey}/overrides.json`
+    );
+
+}
 
 
 /* =====================================================
@@ -70,9 +172,14 @@ function createDebugReport(error, stage) {
 
         branch: BRANCH,
 
-        destination: FILE_PATH,
+        repositoryRoot:
+            "BriceMcRae-Development-Portfolio",
+
+        destination: getDestinationPath(),
 
         page: getPageKey(),
+
+        currentURL: window.location.href,
 
         stage,
 
@@ -408,35 +515,6 @@ function setSaveStage(stage) {
 
 
 /* =====================================================
-   PAGE IDENTIFIER
-===================================================== */
-
-function getPageKey() {
-
-    const currentURL =
-        new URL(window.location.href);
-
-    let path = currentURL.pathname;
-
-    const rootPath =
-        REPOSITORY_ROOT.pathname;
-
-    if (path.startsWith(rootPath)) {
-
-        path = path.slice(rootPath.length);
-
-    }
-
-    path = decodeURIComponent(path);
-
-    path = path.replace(/^\/+/, "");
-
-    return path || "index.html";
-
-}
-
-
-/* =====================================================
    BASE64 DECODING
 ===================================================== */
 
@@ -713,14 +791,22 @@ async function getRepositoryTree(
 
 
 /* =====================================================
-   FIND EXISTING JSON FILE
+   FIND EXISTING PAGE-SPECIFIC JSON FILE
 ===================================================== */
 
 function findExistingFile(tree) {
 
+    const destination =
+        getDestinationPath();
+
+    console.log(
+        "[GITHUB SAVE] Looking for existing file:",
+        destination
+    );
+
     return tree.tree.find(
         item =>
-            item.path === FILE_PATH &&
+            item.path === destination &&
             item.type === "blob"
     ) || null;
 
@@ -728,7 +814,7 @@ function findExistingFile(tree) {
 
 
 /* =====================================================
-   READ EXISTING JSON BLOB
+   READ EXISTING PAGE-SPECIFIC JSON BLOB
 ===================================================== */
 
 async function readExistingFile(
@@ -736,12 +822,12 @@ async function readExistingFile(
     existingFile
 ) {
 
-    setSaveStage("Reading existing overrides.json");
+    setSaveStage("Reading page-specific overrides.json");
 
     if (!existingFile) {
 
         console.log(
-            "[GITHUB SAVE] JSON does not exist. Creating initial JSON."
+            "[GITHUB SAVE] Page-specific JSON does not exist. Creating it."
         );
 
         return {
@@ -784,9 +870,21 @@ async function readExistingFile(
     } catch (error) {
 
         throw new Error(
-            "Existing overrides.json contains invalid JSON. " +
+            "Existing page-specific overrides.json contains invalid JSON. " +
             "The original file was not overwritten.\n\n" +
             error.message
+        );
+
+    }
+
+    if (
+        !data ||
+        typeof data !== "object" ||
+        Array.isArray(data)
+    ) {
+
+        throw new Error(
+            "Existing overrides.json does not contain a valid JSON object."
         );
 
     }
@@ -850,7 +948,7 @@ async function createBlob(
     jsonContent
 ) {
 
-    setSaveStage("Creating JSON blob");
+    setSaveStage("Creating page-specific JSON blob");
 
     const blob = await githubRequest(
         token,
@@ -888,7 +986,10 @@ async function createRepositoryTree(
     blobSHA
 ) {
 
-    setSaveStage("Creating repository tree");
+    setSaveStage("Creating page-specific repository folders");
+
+    const destination =
+        getDestinationPath();
 
     console.log(
         "[GITHUB SAVE] Repository:",
@@ -897,7 +998,7 @@ async function createRepositoryTree(
 
     console.log(
         "[GITHUB SAVE] Destination:",
-        FILE_PATH
+        destination
     );
 
     const tree = await githubRequest(
@@ -912,7 +1013,7 @@ async function createRepositoryTree(
 
                 {
 
-                    path: FILE_PATH,
+                    path: destination,
 
                     mode: "100644",
 
@@ -958,7 +1059,8 @@ async function createCommit(
         "POST",
         {
 
-            message: "Update website text overrides",
+            message:
+                `Update text overrides for ${getPageKey()}`,
 
             tree: treeSHA,
 
@@ -1044,6 +1146,12 @@ async function saveToGitHub() {
     const changesBeingSaved =
         new Map(pendingChanges);
 
+    const pageKey =
+        getPageKey();
+
+    const destination =
+        getDestinationPath();
+
     window.dispatchEvent(
         new CustomEvent(
             "textEditGitSaveStarted"
@@ -1106,7 +1214,7 @@ async function saveToGitHub() {
 
 
         /* =============================================
-           FIND EXISTING JSON
+           FIND PAGE-SPECIFIC JSON
         ============================================= */
 
         const existingFile =
@@ -1114,7 +1222,7 @@ async function saveToGitHub() {
 
 
         /* =============================================
-           READ EXISTING JSON
+           READ EXISTING PAGE JSON
         ============================================= */
 
         const existing =
@@ -1128,7 +1236,7 @@ async function saveToGitHub() {
            MERGE CHANGES
         ============================================= */
 
-        setSaveStage("Merging text changes");
+        setSaveStage("Merging page text changes");
 
         const updatedData =
             mergeChanges(
@@ -1141,7 +1249,7 @@ async function saveToGitHub() {
            SERIALIZE JSON
         ============================================= */
 
-        setSaveStage("Preparing JSON");
+        setSaveStage("Preparing page-specific JSON");
 
         const jsonContent =
             JSON.stringify(
@@ -1231,11 +1339,11 @@ async function saveToGitHub() {
 
         const successDetail = {
 
-            path: FILE_PATH,
+            path: destination,
 
             commit: commit.sha,
 
-            page: getPageKey(),
+            page: pageKey,
 
             changesSaved:
                 changesBeingSaved.size
@@ -1260,14 +1368,17 @@ async function saveToGitHub() {
             "Repository:\n" +
             "BriceMcRae-Development-Portfolio.io\n\n" +
 
+            "Repository root:\n" +
+            "BriceMcRae-Development-Portfolio\n\n" +
+
             "Destination:\n" +
-            FILE_PATH + "\n\n" +
+            destination + "\n\n" +
 
             "Branch:\n" +
             BRANCH + "\n\n" +
 
             "Page:\n" +
-            getPageKey() + "\n\n" +
+            pageKey + "\n\n" +
 
             "Changes saved:\n" +
             changesBeingSaved.size + "\n\n" +
@@ -1463,8 +1574,13 @@ function initialize() {
     );
 
     console.log(
+        "[GITHUB SAVE] Page:",
+        getPageKey()
+    );
+
+    console.log(
         "[GITHUB SAVE] Destination:",
-        FILE_PATH
+        getDestinationPath()
     );
 
     console.log(

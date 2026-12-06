@@ -25,9 +25,13 @@
         "[data-text-edit-slot]",
         "[data-text-edit-control]",
 
-        /* Never create slots inside text being edited */
+        /* Active text editors */
         "[data-text-edit-editor]",
-        '[contenteditable="true"]'
+        "[data-text-editor]",
+        '[contenteditable="true"]',
+
+        /* User-controlled exclusion */
+        "[data-text-edit-ignore]"
     ].join(",");
 
     const SLOT_ATTRIBUTE = "data-text-edit-slot";
@@ -35,15 +39,24 @@
     const SLOT_SIZE = "14px";
     const SLOT_GAP = "3px";
 
-    // HTML file is located beside this JavaScript file.
-    const SCRIPT_URL = document.currentScript?.src;
+    /*
+       HTML file is located beside this JavaScript file.
+    */
+
+    const SCRIPT_URL =
+        document.currentScript?.src;
 
     const BUTTON_HTML_URL = SCRIPT_URL
-        ? new URL("text-edit-slot-button.html", SCRIPT_URL).href
+        ? new URL(
+            "text-edit-slot-button.html",
+            SCRIPT_URL
+        ).href
         : null;
 
     let observer = null;
+
     let initialized = false;
+
     let buttonTemplatePromise = null;
 
 
@@ -53,19 +66,27 @@
 
     function isEditModeEnabled() {
 
-        return window.TextEditMode?.isEnabled() === true;
+        return (
+            window.TextEditMode?.isEnabled() === true
+        );
 
     }
 
 
     /* =====================================================
        CHECK EXCLUDED ELEMENTS
+
+       data-text-edit-ignore excludes:
+       - The element carrying the attribute.
+       - All of its descendants.
     ===================================================== */
 
     function isExcluded(element) {
 
         if (!(element instanceof HTMLElement)) {
+
             return true;
+
         }
 
         return (
@@ -83,7 +104,9 @@
     function loadButtonHTML() {
 
         if (buttonTemplatePromise) {
+
             return buttonTemplatePromise;
+
         }
 
         if (!BUTTON_HTML_URL) {
@@ -96,82 +119,108 @@
 
         }
 
-        buttonTemplatePromise = fetch(BUTTON_HTML_URL)
-            .then(response => {
+        buttonTemplatePromise =
+            fetch(BUTTON_HTML_URL)
 
-                if (!response.ok) {
-                    throw new Error(
-                        `HTTP ${response.status}: ${response.statusText}`
-                    );
-                }
+                .then(response => {
 
-                return response.text();
+                    if (!response.ok) {
 
-            })
-            .then(html => {
+                        throw new Error(
+                            `HTTP ${response.status}: ${response.statusText}`
+                        );
 
-                const parser = new DOMParser();
-
-                const parsedDocument = parser.parseFromString(
-                    html,
-                    "text/html"
-                );
-
-                const button = parsedDocument.querySelector(
-                    'button[data-text-edit-control="true"]'
-                );
-
-                if (!button) {
-
-                    throw new Error(
-                        "The HTML file does not contain the expected text-edit button."
-                    );
-
-                }
-
-                // Install the HTML file's CSS only once.
-                parsedDocument.querySelectorAll("style").forEach(style => {
-
-                    const styleKey = "data-text-edit-button-style";
-
-                    if (
-                        document.head.querySelector(
-                            `[${styleKey}="true"]`
-                        )
-                    ) {
-                        return;
                     }
 
-                    const copiedStyle = document.createElement("style");
+                    return response.text();
 
-                    copiedStyle.setAttribute(styleKey, "true");
-                    copiedStyle.textContent = style.textContent;
+                })
 
-                    document.head.appendChild(copiedStyle);
+                .then(html => {
+
+                    const parser =
+                        new DOMParser();
+
+                    const parsedDocument =
+                        parser.parseFromString(
+                            html,
+                            "text/html"
+                        );
+
+                    const button =
+                        parsedDocument.querySelector(
+                            'button[data-text-edit-control="true"]'
+                        );
+
+                    if (!button) {
+
+                        throw new Error(
+                            "The HTML file does not contain the expected text-edit button."
+                        );
+
+                    }
+
+                    /*
+                       Install the HTML file's CSS only once.
+                    */
+
+                    parsedDocument
+                        .querySelectorAll("style")
+                        .forEach(style => {
+
+                            const styleKey =
+                                "data-text-edit-button-style";
+
+                            if (
+                                document.head.querySelector(
+                                    `[${styleKey}="true"]`
+                                )
+                            ) {
+
+                                return;
+
+                            }
+
+                            const copiedStyle =
+                                document.createElement("style");
+
+                            copiedStyle.setAttribute(
+                                styleKey,
+                                "true"
+                            );
+
+                            copiedStyle.textContent =
+                                style.textContent;
+
+                            document.head.appendChild(
+                                copiedStyle
+                            );
+
+                        });
+
+                    const template =
+                        document.createElement("template");
+
+                    template.content.appendChild(
+                        button.cloneNode(true)
+                    );
+
+                    return template;
+
+                })
+
+                .catch(error => {
+
+                    console.error(
+                        "[Text Edit Slots] Failed to load button HTML:",
+                        error
+                    );
+
+                    buttonTemplatePromise = null;
+
+                    return null;
 
                 });
-
-                const template = document.createElement("template");
-
-                template.content.appendChild(
-                    button.cloneNode(true)
-                );
-
-                return template;
-
-            })
-            .catch(error => {
-
-                console.error(
-                    "[Text Edit Slots] Failed to load button HTML:",
-                    error
-                );
-
-                buttonTemplatePromise = null;
-
-                return null;
-
-            });
 
         return buttonTemplatePromise;
 
@@ -185,19 +234,33 @@
     async function fillSlot(slot) {
 
         if (!isEditModeEnabled()) {
+
             return;
+
         }
 
         if (!slot?.isConnected) {
+
             return;
+
         }
+
+        /*
+           Do not fill slots inside excluded areas.
+        */
 
         if (isExcluded(slot.parentElement)) {
+
             return;
+
         }
 
-        if (slot.dataset.textEditButtonLoading === "true") {
+        if (
+            slot.dataset.textEditButtonLoading === "true"
+        ) {
+
             return;
+
         }
 
         if (
@@ -205,25 +268,33 @@
                 '[data-text-edit-control="true"]'
             )
         ) {
+
             return;
+
         }
 
-        slot.dataset.textEditButtonLoading = "true";
+        slot.dataset.textEditButtonLoading =
+            "true";
 
-        const template = await loadButtonHTML();
+        const template =
+            await loadButtonHTML();
 
         delete slot.dataset.textEditButtonLoading;
+
+        /*
+           Check again after the asynchronous fetch.
+           The element may have been excluded while loading.
+        */
 
         if (
             !template ||
             !isEditModeEnabled() ||
-            !slot.isConnected
+            !slot.isConnected ||
+            isExcluded(slot.parentElement)
         ) {
-            return;
-        }
 
-        if (isExcluded(slot.parentElement)) {
             return;
+
         }
 
         if (
@@ -231,62 +302,87 @@
                 '[data-text-edit-control="true"]'
             )
         ) {
+
             return;
+
         }
 
-        const button = template.content.firstElementChild.cloneNode(true);
+        const button =
+            template.content.firstElementChild.cloneNode(true);
 
         slot.appendChild(button);
 
     }
 
 
-function getUniqueTextSelector(element) {
+    /* =====================================================
+       GET UNIQUE TEXT SELECTOR
+    ===================================================== */
 
-    if (element.id) {
-        return `#${CSS.escape(element.id)}`;
-    }
+    function getUniqueTextSelector(element) {
 
-    const parts = [];
+        if (element.id) {
 
-    let current = element;
+            return `#${CSS.escape(element.id)}`;
 
-    while (
-        current &&
-        current instanceof HTMLElement &&
-        current !== document.body
-    ) {
+        }
 
-        const tag = current.tagName.toLowerCase();
+        const parts = [];
 
-        let index = 1;
+        let current = element;
 
-        let sibling = current.previousElementSibling;
+        while (
+            current &&
+            current instanceof HTMLElement &&
+            current !== document.body
+        ) {
 
-        while (sibling) {
+            const tag =
+                current.tagName.toLowerCase();
 
-            if (sibling.tagName === current.tagName) {
-                index++;
+            let index = 1;
+
+            let sibling =
+                current.previousElementSibling;
+
+            while (sibling) {
+
+                if (
+                    sibling.tagName === current.tagName
+                ) {
+
+                    index++;
+
+                }
+
+                sibling =
+                    sibling.previousElementSibling;
+
             }
 
-            sibling = sibling.previousElementSibling;
+            parts.unshift(
+                `${tag}:nth-of-type(${index})`
+            );
+
+            current =
+                current.parentElement;
+
+            if (current?.id) {
+
+                parts.unshift(
+                    `#${CSS.escape(current.id)}`
+                );
+
+                break;
+
+            }
 
         }
 
-        parts.unshift(`${tag}:nth-of-type(${index})`);
-
-        current = current.parentElement;
-
-        if (current?.id) {
-            parts.unshift(`#${CSS.escape(current.id)}`);
-            break;
-        }
+        return parts.join(" > ");
 
     }
 
-    return parts.join(" > ");
-
-}
 
     /* =====================================================
        FIND FIRST TEXT NODE
@@ -294,29 +390,37 @@ function getUniqueTextSelector(element) {
 
     function findFirstTextNode(element) {
 
-        const walker = document.createTreeWalker(
-            element,
-            NodeFilter.SHOW_TEXT,
-            {
-                acceptNode(node) {
+        const walker =
+            document.createTreeWalker(
+                element,
+                NodeFilter.SHOW_TEXT,
+                {
 
-                    if (!node.textContent.trim()) {
-                        return NodeFilter.FILTER_REJECT;
+                    acceptNode(node) {
+
+                        if (
+                            !node.textContent.trim()
+                        ) {
+
+                            return NodeFilter.FILTER_REJECT;
+
+                        }
+
+                        if (
+                            node.parentElement &&
+                            isExcluded(node.parentElement)
+                        ) {
+
+                            return NodeFilter.FILTER_REJECT;
+
+                        }
+
+                        return NodeFilter.FILTER_ACCEPT;
+
                     }
-
-                    // Ignore text inside edit controls or active editors.
-                    if (
-                        node.parentElement &&
-                        isExcluded(node.parentElement)
-                    ) {
-                        return NodeFilter.FILTER_REJECT;
-                    }
-
-                    return NodeFilter.FILTER_ACCEPT;
 
                 }
-            }
-        );
+            );
 
         return walker.nextNode();
 
@@ -329,48 +433,73 @@ function getUniqueTextSelector(element) {
 
     function createSlot(element, textNode) {
 
-        // Do not create a slot for text currently being edited.
         if (isExcluded(element)) {
+
             return;
+
         }
 
         if (
             textNode.parentElement &&
             isExcluded(textNode.parentElement)
         ) {
+
             return;
+
         }
 
-        const slot = document.createElement("span");
+        const slot =
+            document.createElement("span");
 
-        slot.className = "text-edit-button-slot";
+        slot.className =
+            "text-edit-button-slot";
 
-        slot.setAttribute(SLOT_ATTRIBUTE, "true");
+        slot.setAttribute(
+            SLOT_ATTRIBUTE,
+            "true"
+        );
 
-slot.dataset.textEditTarget =
-    getUniqueTextSelector(element);
+        slot.dataset.textEditTarget =
+            getUniqueTextSelector(element);
 
-        slot.style.display = "inline-block";
+        slot.style.display =
+            "inline-block";
 
-        slot.style.width = SLOT_SIZE;
-        slot.style.height = SLOT_SIZE;
+        slot.style.width =
+            SLOT_SIZE;
 
-        slot.style.minWidth = SLOT_SIZE;
-        slot.style.minHeight = SLOT_SIZE;
+        slot.style.height =
+            SLOT_SIZE;
 
-        slot.style.margin = "0";
-        slot.style.marginRight = SLOT_GAP;
+        slot.style.minWidth =
+            SLOT_SIZE;
 
-        slot.style.padding = "0";
+        slot.style.minHeight =
+            SLOT_SIZE;
 
-        slot.style.verticalAlign = "middle";
+        slot.style.margin =
+            "0";
 
-        slot.style.boxSizing = "border-box";
+        slot.style.marginRight =
+            SLOT_GAP;
 
-        slot.style.border = "none";
-        slot.style.borderRadius = "3px";
+        slot.style.padding =
+            "0";
 
-        slot.style.flexShrink = "0";
+        slot.style.verticalAlign =
+            "middle";
+
+        slot.style.boxSizing =
+            "border-box";
+
+        slot.style.border =
+            "none";
+
+        slot.style.borderRadius =
+            "3px";
+
+        slot.style.flexShrink =
+            "0";
 
         textNode.parentNode.insertBefore(
             slot,
@@ -390,7 +519,9 @@ slot.dataset.textEditTarget =
 
         return (
             textNode.previousSibling instanceof HTMLElement &&
-            textNode.previousSibling.hasAttribute(SLOT_ATTRIBUTE)
+            textNode.previousSibling.hasAttribute(
+                SLOT_ATTRIBUTE
+            )
         );
 
     }
@@ -403,29 +534,51 @@ slot.dataset.textEditTarget =
     function processElement(element) {
 
         if (!isEditModeEnabled()) {
+
             return;
+
         }
 
         if (!(element instanceof HTMLElement)) {
+
             return;
+
         }
 
         if (!element.isConnected) {
+
             return;
+
         }
 
-        // Never process an active text editor or its descendants.
+        /*
+           IMPORTANT:
+           An element carrying data-text-edit-ignore
+           and everything inside it will be skipped.
+        */
+
         if (isExcluded(element)) {
+
             return;
+
         }
 
-        const textNode = findFirstTextNode(element);
+        const textNode =
+            findFirstTextNode(element);
 
-        if (!textNode || hasExistingSlot(textNode)) {
+        if (
+            !textNode ||
+            hasExistingSlot(textNode)
+        ) {
+
             return;
+
         }
 
-        createSlot(element, textNode);
+        createSlot(
+            element,
+            textNode
+        );
 
     }
 
@@ -437,7 +590,9 @@ slot.dataset.textEditTarget =
     function scanPage(root = document) {
 
         if (!isEditModeEnabled()) {
+
             return;
+
         }
 
         const elements = [];
@@ -447,13 +602,19 @@ slot.dataset.textEditTarget =
             root.matches(TARGET_SELECTOR) &&
             !isExcluded(root)
         ) {
+
             elements.push(root);
+
         }
 
-        if (typeof root.querySelectorAll === "function") {
+        if (
+            typeof root.querySelectorAll === "function"
+        ) {
 
             elements.push(
-                ...root.querySelectorAll(TARGET_SELECTOR)
+                ...root.querySelectorAll(
+                    TARGET_SELECTOR
+                )
             );
 
         }
@@ -469,13 +630,64 @@ slot.dataset.textEditTarget =
 
     function removeAllSlots() {
 
-        document.querySelectorAll(
-            `[${SLOT_ATTRIBUTE}="true"]`
-        ).forEach(slot => {
+        document
+            .querySelectorAll(
+                `[${SLOT_ATTRIBUTE}="true"]`
+            )
+            .forEach(slot => {
 
-            slot.remove();
+                slot.remove();
 
-        });
+            });
+
+    }
+
+
+    /* =====================================================
+       REMOVE SLOTS FROM IGNORED AREAS
+
+       Handles elements that receive
+       data-text-edit-ignore after initialization.
+    ===================================================== */
+
+    function removeIgnoredSlots(root = document) {
+
+        if (
+            root instanceof HTMLElement &&
+            root.matches("[data-text-edit-ignore]")
+        ) {
+
+            root.querySelectorAll(
+                `[${SLOT_ATTRIBUTE}="true"]`
+            ).forEach(slot => {
+
+                slot.remove();
+
+            });
+
+        }
+
+        if (
+            typeof root.querySelectorAll === "function"
+        ) {
+
+            root.querySelectorAll(
+                "[data-text-edit-ignore]"
+            ).forEach(ignoredElement => {
+
+                ignoredElement
+                    .querySelectorAll(
+                        `[${SLOT_ATTRIBUTE}="true"]`
+                    )
+                    .forEach(slot => {
+
+                        slot.remove();
+
+                    });
+
+            });
+
+        }
 
     }
 
@@ -486,55 +698,121 @@ slot.dataset.textEditTarget =
 
     function startObserver() {
 
-        if (observer || !isEditModeEnabled()) {
+        if (
+            observer ||
+            !isEditModeEnabled()
+        ) {
+
             return;
+
         }
 
-        observer = new MutationObserver(records => {
+        observer =
+            new MutationObserver(records => {
 
-            if (!isEditModeEnabled()) {
-                return;
-            }
+                if (!isEditModeEnabled()) {
 
-            records.forEach(record => {
+                    return;
 
-                record.addedNodes.forEach(node => {
+                }
 
-                    if (!isEditModeEnabled()) {
+                records.forEach(record => {
+
+                    /*
+                       Handle attributes added or removed
+                       after the page has initialized.
+                    */
+
+                    if (
+                        record.type === "attributes"
+                    ) {
+
+                        const target =
+                            record.target;
+
+                        if (
+                            target instanceof HTMLElement &&
+                            target.matches(
+                                "[data-text-edit-ignore]"
+                            )
+                        ) {
+
+                            removeIgnoredSlots(target);
+
+                        } else if (
+                            target instanceof HTMLElement
+                        ) {
+
+                            scanPage(target);
+
+                        }
+
                         return;
-                    }
-
-                    if (node.nodeType === Node.ELEMENT_NODE) {
-
-                        // Ignore inserted editor elements and controls.
-                        if (isExcluded(node)) {
-                            return;
-                        }
-
-                        scanPage(node);
-
-                    } else if (node.nodeType === Node.TEXT_NODE) {
-
-                        const parent = node.parentElement;
-
-                        if (!parent || isExcluded(parent)) {
-                            return;
-                        }
-
-                        scanPage(parent);
 
                     }
+
+                    record.addedNodes.forEach(node => {
+
+                        if (!isEditModeEnabled()) {
+
+                            return;
+
+                        }
+
+                        if (
+                            node.nodeType === Node.ELEMENT_NODE
+                        ) {
+
+                            if (isExcluded(node)) {
+
+                                return;
+
+                            }
+
+                            scanPage(node);
+
+                        } else if (
+                            node.nodeType === Node.TEXT_NODE
+                        ) {
+
+                            const parent =
+                                node.parentElement;
+
+                            if (
+                                !parent ||
+                                isExcluded(parent)
+                            ) {
+
+                                return;
+
+                            }
+
+                            scanPage(parent);
+
+                        }
+
+                    });
 
                 });
 
             });
 
-        });
+        observer.observe(
+            document.body,
+            {
 
-        observer.observe(document.body, {
-            childList: true,
-            subtree: true
-        });
+                childList: true,
+
+                subtree: true,
+
+                attributes: true,
+
+                attributeFilter: [
+                    "data-text-edit-ignore"
+                ]
+
+            }
+        );
 
     }
 
@@ -546,10 +824,13 @@ slot.dataset.textEditTarget =
     function stopObserver() {
 
         if (!observer) {
+
             return;
+
         }
 
         observer.disconnect();
+
         observer = null;
 
     }
@@ -561,7 +842,8 @@ slot.dataset.textEditTarget =
 
     function handleModeChanged(event) {
 
-        const enabled = event.detail?.enabled === true;
+        const enabled =
+            event.detail?.enabled === true;
 
         if (!enabled) {
 
@@ -570,6 +852,7 @@ slot.dataset.textEditTarget =
             removeAllSlots();
 
             return;
+
         }
 
         scanPage();
@@ -586,7 +869,9 @@ slot.dataset.textEditTarget =
     function initialize() {
 
         if (initialized) {
+
             return;
+
         }
 
         initialized = true;
@@ -615,7 +900,9 @@ slot.dataset.textEditTarget =
        START
     ===================================================== */
 
-    if (document.readyState === "loading") {
+    if (
+        document.readyState === "loading"
+    ) {
 
         document.addEventListener(
             "DOMContentLoaded",

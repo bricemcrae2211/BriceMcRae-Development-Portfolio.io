@@ -5,39 +5,36 @@
    TEXT OVERRIDE LOADER
 
    RESPONSIBILITIES:
-   - Load ENCdata/textedit/overrides.json locally.
-   - Resolve JSON location relative to THIS loader.
-   - Identify the current page.
-   - Match the JSON page key correctly.
+   - Resolve repository root relative to THIS loader.
+   - Identify the current page relative to repository root.
+   - Load that page's individual overrides.json file.
    - Restore saved text using original CSS selectors.
-   - Preserve text-edit pencil slots.
+   - Preserve text-edit controls and pencil slots.
    - Support dynamically loaded content.
-   - Display a copyable on-page debug report.
-   - Explain why loading or restoration fails.
+   - Display a copyable debug report.
 
    NO GITHUB API.
    NO GITHUB TOKEN.
-   NO REMOTE FETCHING.
+   NO GITHUB FETCHING.
 ========================================================= */
 
 
 /* =========================================================
-   FILE LOCATIONS
+   REPOSITORY PATH CONFIGURATION
 
-   Actual loader location:
+   Loader location:
 
    Repository/
    |
    |-- ENCdata/
    |   |-- textedit/
-   |       |-- overrides.json
    |
    |-- MainPortfolioWebsitePage/
        |-- js/
            |-- portfolio/
                |-- text-load.js
 
-   The loader is three folders below repository root.
+   Three folders above this loader is the repository root.
 ========================================================= */
 
 const LOADER_URL = import.meta.url;
@@ -45,11 +42,6 @@ const LOADER_URL = import.meta.url;
 const REPOSITORY_ROOT = new URL(
     "../../../",
     LOADER_URL
-);
-
-const OVERRIDES_URL = new URL(
-    "ENCdata/textedit/overrides.json",
-    REPOSITORY_ROOT
 );
 
 
@@ -63,7 +55,7 @@ const MAX_WAIT_TIME = 15000;
 
 const DEBUG_PANEL_ID = "textOverrideDebugPanel";
 
-const WEBSITE_FOLDER = "MainPortfolioWebsitePage/";
+const TEXTEDIT_FOLDER = "ENCdata/textedit/";
 
 
 /* =========================================================
@@ -73,6 +65,15 @@ const WEBSITE_FOLDER = "MainPortfolioWebsitePage/";
 const STORAGE_EVENT = "textOverridesLoaded";
 
 const FAILURE_EVENT = "textOverridesLoadFailed";
+
+
+/* =========================================================
+   PAGE PATH STATE
+========================================================= */
+
+let currentPageKey = null;
+
+let overridesURL = null;
 
 
 /* =========================================================
@@ -120,7 +121,7 @@ const debugData = {
 
     repositoryRoot: REPOSITORY_ROOT.href,
 
-    overridesURL: OVERRIDES_URL.href,
+    overridesURL: null,
 
     currentPage: null,
 
@@ -258,54 +259,84 @@ function addDebugWarning(message, details = null) {
 
 
 /* =========================================================
-   GET CURRENT PAGE KEY
+   CALCULATE CURRENT PAGE KEY
+
+   Example browser URL path:
+
+   /ProjectsPage/Htmls/game-page/game-page.html
+
+   Result:
+
+   ProjectsPage/Htmls/game-page/game-page.html
 
    IMPORTANT:
+   - Do not remove MainPortfolioWebsitePage.
+   - Do not remove ProjectsPage.
+   - Do not remove MyAccountPage.
+   - Keep the complete repository-relative path.
 
-   Browser URL:
-   MainPortfolioWebsitePage/Htmls/portfolio/portfolio.html
-
-   JSON key:
-   Htmls/portfolio/portfolio.html
-
-   Remove MainPortfolioWebsitePage/ so the page key
-   matches the existing overrides.json structure.
+   This must match the path used by the GitHub save controller.
 ========================================================= */
 
 function getCurrentPageKey() {
 
     let pagePath = window.location.pathname;
 
-    const rootPath =
-        REPOSITORY_ROOT.pathname;
+    const repositoryPath =
+        new URL(
+            REPOSITORY_ROOT
+        ).pathname;
 
     debugData.originalPagePath =
         pagePath;
 
-    if (pagePath.startsWith(rootPath)) {
+    /*
+       Remove the repository root from the browser URL.
+
+       Example:
+
+       Repository root:
+       /BriceMcRae-Development-Portfolio/
+
+       Browser page:
+       /BriceMcRae-Development-Portfolio/ProjectsPage/Htmls/game-page/game-page.html
+
+       Result:
+       ProjectsPage/Htmls/game-page/game-page.html
+    */
+
+    if (
+        pagePath.startsWith(repositoryPath)
+    ) {
 
         pagePath = pagePath.slice(
-            rootPath.length
+            repositoryPath.length
         );
 
     } else {
 
         addDebugWarning(
-            "The current page URL does not begin with the calculated repository root.",
+            "The browser page URL does not begin with the calculated repository root.",
             {
 
-                pagePath,
+                browserPath:
+                    pagePath,
 
-                rootPath
+                repositoryPath
 
             }
         );
 
     }
 
+    /*
+       Decode URL characters.
+    */
+
     try {
 
-        pagePath = decodeURIComponent(pagePath);
+        pagePath =
+            decodeURIComponent(pagePath);
 
     } catch (error) {
 
@@ -316,23 +347,22 @@ function getCurrentPageKey() {
 
     }
 
-    pagePath = pagePath.replace(/^\/+/, "");
-
     /*
-       REMOVE WEBSITE SOURCE FOLDER.
-
-       Before:
-       MainPortfolioWebsitePage/Htmls/portfolio/portfolio.html
-
-       After:
-       Htmls/portfolio/portfolio.html
+       Remove leading and trailing slashes.
     */
 
-    if (pagePath.startsWith(WEBSITE_FOLDER)) {
+    pagePath = pagePath.replace(
+        /^\/+|\/+$/g,
+        ""
+    );
 
-        pagePath = pagePath.slice(
-            WEBSITE_FOLDER.length
-        );
+    /*
+       A page with no filename uses index.html.
+    */
+
+    if (!pagePath) {
+
+        pagePath = "index.html";
 
     }
 
@@ -340,25 +370,104 @@ function getCurrentPageKey() {
         pagePath;
 
     debugData.currentPage =
-        pagePath || "index.html";
+        pagePath;
 
     addDebugEvent(
-        "Current page key calculated.",
+        "Current repository-relative page key calculated.",
         {
 
             originalPagePath:
                 debugData.originalPagePath,
 
+            repositoryRoot:
+                repositoryPath,
+
             normalizedPagePath:
-                debugData.normalizedPagePath,
+                pagePath,
 
             finalPageKey:
-                debugData.currentPage
+                pagePath
 
         }
     );
 
-    return debugData.currentPage;
+    return pagePath;
+
+}
+
+
+/* =========================================================
+   CALCULATE PAGE-SPECIFIC JSON LOCATION
+
+   Example:
+
+   Page key:
+   ProjectsPage/Htmls/game-page/game-page.html
+
+   JSON location:
+
+   ENCdata/textedit/
+   ProjectsPage/Htmls/game-page/game-page.html/
+   overrides.json
+
+   This is relative to the repository root.
+========================================================= */
+
+function getOverridesFileURL(pageKey) {
+
+    const encodedPagePath = pageKey
+        .split("/")
+        .map(segment => encodeURIComponent(segment))
+        .join("/");
+
+    const relativeFilePath =
+        TEXTEDIT_FOLDER +
+        encodedPagePath +
+        "/overrides.json";
+
+    return new URL(
+        relativeFilePath,
+        REPOSITORY_ROOT
+    );
+
+}
+
+
+/* =========================================================
+   INITIALIZE PAGE PATHS
+========================================================= */
+
+function initializePagePaths() {
+
+    currentPageKey =
+        getCurrentPageKey();
+
+    overridesURL =
+        getOverridesFileURL(
+            currentPageKey
+        );
+
+    debugData.currentPage =
+        currentPageKey;
+
+    debugData.overridesURL =
+        overridesURL.href;
+
+    addDebugEvent(
+        "Page-specific JSON file location calculated.",
+        {
+
+            repositoryRoot:
+                REPOSITORY_ROOT.href,
+
+            currentPage:
+                currentPageKey,
+
+            jsonFile:
+                overridesURL.href
+
+        }
+    );
 
 }
 
@@ -373,25 +482,28 @@ function generateDebugReport() {
 
         title: "TEXT OVERRIDE LOADER DEBUG REPORT",
 
-        generatedAt: new Date().toISOString(),
+        generatedAt:
+            new Date().toISOString(),
 
         configuration: {
 
-            debugEnabled: DEBUG_ENABLED,
+            debugEnabled:
+                DEBUG_ENABLED,
 
             maxWaitTimeMilliseconds:
                 MAX_WAIT_TIME,
 
-            loaderURL: LOADER_URL,
+            loaderURL:
+                LOADER_URL,
 
             repositoryRoot:
                 REPOSITORY_ROOT.href,
 
-            overridesURL:
-                OVERRIDES_URL.href,
+            textEditFolder:
+                TEXTEDIT_FOLDER,
 
-            websiteFolderRemoved:
-                WEBSITE_FOLDER,
+            overridesURL:
+                overridesURL?.href ?? null,
 
             originalPagePath:
                 debugData.originalPagePath,
@@ -599,14 +711,10 @@ function createDebugPanel() {
         debugPanel = existing;
 
         debugReportElement =
-            existing.querySelector(
-                "textarea"
-            );
+            existing.querySelector("textarea");
 
         debugStatusElement =
-            existing.querySelector(
-                "[data-debug-status]"
-            );
+            existing.querySelector("[data-debug-status]");
 
         return;
 
@@ -671,7 +779,7 @@ function createDebugPanel() {
         document.createElement("div");
 
     instructions.textContent =
-        "This report shows the complete JSON loading and text restoration process. Copy it if anything fails.";
+        "This report shows the repository root, page-specific JSON location, JSON loading, and text restoration. Copy it if anything fails.";
 
     instructions.style.cssText = `
         color: #cccccc;
@@ -859,6 +967,14 @@ function createDebugPanel() {
 
 /* =========================================================
    FIND ORIGINAL TEXT NODE
+
+   Do not modify:
+   - Pencil buttons
+   - Text-edit slots
+   - Text-edit editors
+   - Inputs
+   - Textareas
+   - Script or style elements
 ========================================================= */
 
 function findOriginalTextNode(target) {
@@ -981,6 +1097,9 @@ function restoreText(selector, newText) {
 
         /*
            Preserve existing HTML and pencil slots.
+
+           Add the restored text without replacing
+           the target's existing child elements.
         */
 
         const restoredNode =
@@ -1100,6 +1219,15 @@ function applyPendingOverrides() {
                 }
             );
 
+        } else if (failedOverrides.has(selector)) {
+
+            /*
+               Invalid selectors and restoration errors
+               should not remain pending until timeout.
+            */
+
+            pendingOverrides.delete(selector);
+
         }
 
     }
@@ -1165,17 +1293,23 @@ function dispatchLoadedEvent() {
 
     const detail = {
 
-        page: getCurrentPageKey(),
+        page:
+            currentPageKey,
 
-        restored: appliedOverrides.size,
+        restored:
+            appliedOverrides.size,
 
-        pending: pendingOverrides.size,
+        pending:
+            pendingOverrides.size,
 
-        failed: failedOverrides.size,
+        failed:
+            failedOverrides.size,
 
-        source: OVERRIDES_URL.href,
+        source:
+            overridesURL?.href ?? null,
 
-        status: debugData.status
+        status:
+            debugData.status
 
     };
 
@@ -1208,9 +1342,11 @@ function dispatchFailureEvent(error, stage) {
 
         stage,
 
-        page: getCurrentPageKey(),
+        page:
+            currentPageKey,
 
-        source: OVERRIDES_URL.href,
+        source:
+            overridesURL?.href ?? null,
 
         debugReport:
             generateDebugReport()
@@ -1321,6 +1457,14 @@ function handleUnresolvedSelectors() {
                 "Invalid CSS selector: " +
                 error.message;
 
+            debugData.invalidSelectors.push({
+
+                selector,
+
+                reason
+
+            });
+
         }
 
         debugData.missingSelectors.push({
@@ -1379,7 +1523,10 @@ function startContentObserver() {
     mutationObserver =
         new MutationObserver(() => {
 
-            if (pendingOverrides.size > 0) {
+            if (
+                pendingOverrides.size > 0 &&
+                !loadCompleted
+            ) {
 
                 applyPendingOverrides();
 
@@ -1405,7 +1552,10 @@ function startContentObserver() {
     waitTimeout = setTimeout(
         () => {
 
-            if (pendingOverrides.size > 0) {
+            if (
+                pendingOverrides.size > 0 &&
+                !loadCompleted
+            ) {
 
                 addDebugWarning(
                     "Maximum wait time reached. Some saved selectors were never found.",
@@ -1478,7 +1628,8 @@ function validateOverridesJSON(data) {
         "JSON structure validated.",
         {
 
-            version: data.version ?? null,
+            version:
+                data.version ?? null,
 
             availablePages:
                 debugData.availablePages
@@ -1496,7 +1647,7 @@ function validateOverridesJSON(data) {
 function getCurrentPageOverrides(data) {
 
     const pageKey =
-        getCurrentPageKey();
+        currentPageKey;
 
     const pageOverrides =
         data.pages[pageKey];
@@ -1505,7 +1656,8 @@ function getCurrentPageOverrides(data) {
         "Looking up current page in JSON.",
         {
 
-            currentPageKey: pageKey,
+            currentPageKey:
+                pageKey,
 
             matchingKeyExists:
                 Object.prototype.hasOwnProperty.call(
@@ -1522,10 +1674,11 @@ function getCurrentPageOverrides(data) {
     if (pageOverrides === undefined) {
 
         addDebugWarning(
-            "No saved overrides exist for the current page.",
+            "The JSON file was loaded, but it does not contain the current page key.",
             {
 
-                currentPage: pageKey,
+                currentPage:
+                    pageKey,
 
                 availablePages:
                     Object.keys(data.pages)
@@ -1556,7 +1709,7 @@ function getCurrentPageOverrides(data) {
 
 
 /* =========================================================
-   LOAD LOCAL OVERRIDES.JSON
+   LOAD PAGE-SPECIFIC LOCAL OVERRIDES.JSON
 ========================================================= */
 
 async function loadTextOverrides() {
@@ -1571,9 +1724,6 @@ async function loadTextOverrides() {
 
     debugData.startedAt =
         new Date().toISOString();
-
-    debugData.currentPage =
-        getCurrentPageKey();
 
     debugData.status =
         "Loading";
@@ -1592,35 +1742,36 @@ async function loadTextOverrides() {
         ============================================= */
 
         addDebugEvent(
-            "Starting local text override loading.",
+            "Starting local page-specific text override loading.",
             {
 
-                loaderURL: LOADER_URL,
+                loaderURL:
+                    LOADER_URL,
 
                 repositoryRoot:
                     REPOSITORY_ROOT.href,
 
                 overridesURL:
-                    OVERRIDES_URL.href,
+                    overridesURL.href,
 
                 currentPage:
-                    debugData.currentPage
+                    currentPageKey
 
             }
         );
 
 
         /* =============================================
-           FETCH LOCAL JSON
+           REQUEST LOCAL JSON
         ============================================= */
 
         debugData.stage =
-            "Requesting local overrides.json";
+            "Requesting page-specific overrides.json";
 
         updateDebugPanel();
 
         const response = await fetch(
-            OVERRIDES_URL.href,
+            overridesURL.href,
             {
 
                 method: "GET",
@@ -1645,14 +1796,17 @@ async function loadTextOverrides() {
             response.headers.get("content-type");
 
         addDebugEvent(
-            "Local JSON HTTP response received.",
+            "Local page-specific JSON HTTP response received.",
             {
 
-                status: response.status,
+                status:
+                    response.status,
 
-                statusText: response.statusText,
+                statusText:
+                    response.statusText,
 
-                responseURL: response.url,
+                responseURL:
+                    response.url,
 
                 contentType:
                     debugData.responseContentType
@@ -1663,7 +1817,7 @@ async function loadTextOverrides() {
         if (!response.ok) {
 
             throw new Error(
-                "Could not load local overrides.json.\n\n" +
+                "Could not load the current page's overrides.json.\n\n" +
 
                 "HTTP status: " +
                 response.status + "\n" +
@@ -1671,10 +1825,16 @@ async function loadTextOverrides() {
                 "HTTP status text: " +
                 response.statusText + "\n\n" +
 
-                "Requested location:\n" +
-                OVERRIDES_URL.href + "\n\n" +
+                "Repository root:\n" +
+                REPOSITORY_ROOT.href + "\n\n" +
 
-                "Check the file path, filename, and local server root."
+                "Current page key:\n" +
+                currentPageKey + "\n\n" +
+
+                "Expected JSON file:\n" +
+                overridesURL.href + "\n\n" +
+
+                "Check that the folder and overrides.json file exist."
             );
 
         }
@@ -1709,7 +1869,7 @@ async function loadTextOverrides() {
         if (!responseText.trim()) {
 
             throw new Error(
-                "overrides.json is empty. The file was reached, but contains no JSON data."
+                "The page-specific overrides.json file is empty."
             );
 
         }
@@ -1732,7 +1892,7 @@ async function loadTextOverrides() {
         } catch (error) {
 
             throw new Error(
-                "overrides.json was downloaded, but its JSON syntax is invalid.\n\n" +
+                "The page-specific overrides.json file contains invalid JSON.\n\n" +
                 error.message
             );
 
@@ -1747,7 +1907,7 @@ async function loadTextOverrides() {
 
 
         /* =============================================
-           IDENTIFY PAGE
+           IDENTIFY PAGE OVERRIDES
         ============================================= */
 
         savedOverrides =
@@ -1818,7 +1978,8 @@ async function loadTextOverrides() {
 
                         selector,
 
-                        valueType: typeof value
+                        valueType:
+                            typeof value
 
                     }
                 );
@@ -1860,15 +2021,16 @@ async function loadTextOverrides() {
         ============================================= */
 
         if (
-            pendingOverrides.size === 0 &&
-            failedOverrides.size === 0
+            pendingOverrides.size === 0
         ) {
 
             debugData.status =
-                "Loaded - No overrides";
+                failedOverrides.size > 0
+                    ? "Loaded with invalid overrides"
+                    : "Loaded - No overrides";
 
             debugData.stage =
-                "No saved text exists for this page";
+                "No restorable text overrides remain";
 
             finishRestoration();
 
@@ -1898,7 +2060,10 @@ async function loadTextOverrides() {
            REPORT WAITING SELECTORS
         ============================================= */
 
-        if (pendingOverrides.size > 0) {
+        if (
+            pendingOverrides.size > 0 &&
+            !loadCompleted
+        ) {
 
             addDebugWarning(
                 "Some saved selectors have not appeared yet. Waiting for dynamically loaded content.",
@@ -1936,13 +2101,17 @@ async function loadTextOverrides() {
             error,
             {
 
-                loaderURL: LOADER_URL,
+                loaderURL:
+                    LOADER_URL,
 
                 repositoryRoot:
                     REPOSITORY_ROOT.href,
 
+                currentPage:
+                    currentPageKey,
+
                 overridesURL:
-                    OVERRIDES_URL.href
+                    overridesURL?.href ?? null
 
             }
         );
@@ -1968,6 +2137,13 @@ function initialize() {
     addDebugEvent(
         "Text override loader initialized."
     );
+
+    /*
+       Calculate the current page and its JSON location
+       before attempting to load the file.
+    */
+
+    initializePagePaths();
 
     loadTextOverrides();
 

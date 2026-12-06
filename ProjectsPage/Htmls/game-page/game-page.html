@@ -46,13 +46,46 @@
 
     <script src="../../../js/account/account-status.js" defer></script>
     <script src="../../../js/account/save-account-status.js" defer></script>
-    <script src="../../../MainPortfolioWebsitePage/js/edit-text-toggle.js" defer></script>
-    <script
-        type="module"
-        src="../../../MainPortfolioWebsitePage/js/edit-text-pencil-buttons.js"
-    ></script>
 
-    
+    <!-- ADMIN TOOLBAR VISIBILITY -->
+<script
+    src="../../../MainPortfolioWebsitePage/js/admin-toolbar-toggle.js"
+    defer
+></script>
+
+<link
+    rel="stylesheet"
+    href="../../Css/portfolio/css/text-edit-save-cancel.css"
+>
+
+
+
+<script
+    src="../../../MainPortfolioWebsitePage/js/portfolio/text-edit-button-slots.js"
+    defer>
+</script>
+
+<script
+    src="../../../MainPortfolioWebsitePage/js/portfolio/text-editor.js"
+    defer>
+</script>
+
+<script
+    src="../../../MainPortfolioWebsitePage/js/portfolio/text-edit-save-button-controller.js"
+    defer>
+</script>
+
+<script
+    type="module"
+    src="../../../MainPortfolioWebsitePage/js/portfolio/text-edit-git-controller.js">
+</script>
+
+
+<!-- LOCAL SAVED TEXT LOADER -->
+<script
+    type="module"
+    src="../../../MainPortfolioWebsitePage/js/portfolio/text-load.js">
+</script>
 <!-- <script src="../../../js/portfolio/account-overlay-controller.js" defer></script> -->
 
 <script src="../../js/project-information-loader/project-information-loader.js" defer></script>
@@ -150,6 +183,69 @@
         <a href="#gallery">Gallery</a>
 
     </nav>
+
+
+
+
+<!-- ADMINISTRATION TOOLBAR -->
+<!-- GAME PAGE ADMINISTRATION TOOLBAR -->
+<section
+    id="adminToolbar"
+    class="admin-toolbar"
+    aria-label="Game page administration"
+    hidden
+>
+    <div class="admin-toolbar-title">
+        GAME PAGE ADMINISTRATION
+    </div>
+
+    <div class="admin-toolbar-actions">
+
+        <span
+            id="adminToolbarStatus"
+            class="admin-toolbar-status"
+            aria-live="polite"
+        >
+            ADMIN INACTIVE
+        </span>
+
+        <!-- GAME MANAGEMENT -->
+
+        <button type="button" id="adminEditGameButton">
+            Edit Game Information
+        </button>
+
+        <button type="button" id="adminManageScreenshotsButton">
+            Manage Screenshots
+        </button>
+
+        <button type="button" id="adminManageVideosButton">
+            Manage Game Videos
+        </button>
+
+        <button type="button" id="adminManageDownloadsButton">
+            Manage Downloads
+        </button>
+
+        <button type="button" id="adminManageContentButton">
+            Manage Game Content
+        </button>
+
+        <!-- TEXT EDITING -->
+
+        <button
+            type="button"
+            id="toolbarEditTextButton"
+            data-text-edit-control="true"
+            aria-pressed="false"
+        >
+            Edit Text: OFF
+        </button>
+
+        <!-- SAVE AND CANCEL ARE CREATED BY JAVASCRIPT -->
+
+    </div>
+</section>
 <!-- <section class="game-section" id="about">
 
     <h2>About This Game</h2>
@@ -203,9 +299,8 @@
 
     </section>
 
-    <!-- THREE-COLUMN PAGE LAYOUT -->
-    <div class="page-layout">
-
+<!-- THREE-COLUMN PAGE LAYOUT -->
+<div class="page-layout" data-text-edit-ignore>
         <!-- LEFT ADVERTISEMENTS -->
         <aside class="side-ad side-ad-left" aria-label="Left vertical advertisements">
 

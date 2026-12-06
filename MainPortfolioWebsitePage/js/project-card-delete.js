@@ -1,10 +1,32 @@
 
 "use strict";
 
+/* =========================================================
+   PROJECT DELETE CONTROLLER
+
+   PURPOSE:
+   01. Identify the exact clicked project card.
+   02. Identify its exact JSON file.
+   03. Convert its URL into a GitHub repository path.
+   04. Request a manually entered GitHub token.
+   05. Validate the token.
+   06. Delete only that project's folder.
+   07. Remove only that project's card group.
+
+   GITHUB:
+   Owner: bricemcrae2211
+   Repository: BriceMcRae-Development-Portfolio.io
+   Branch: main
+
+   NO TOKEN RETRIEVAL.
+   NO TOKEN STORAGE.
+   NO OTHER PROJECT DELETION.
+========================================================= */
+
 (function () {
 
     /* =====================================================
-       01. CONFIGURATION
+       01. GITHUB CONFIGURATION
     ===================================================== */
 
     const OWNER = "bricemcrae2211";
@@ -16,7 +38,8 @@
 
     const API =
         "https://api.github.com/repos/" +
-        OWNER + "/" + REPOSITORY;
+        OWNER + "/" +
+        REPOSITORY;
 
     const GITHUB_BASE =
         "https://github.com/" +
@@ -24,48 +47,25 @@
         REPOSITORY +
         "/tree/" + BRANCH + "/";
 
-    const FILE_PATH =
-        "4ENCdata/github-token.enc";
+    const MAX_RETRIES = 3;
 
-    const RAW_FILE_URL =
-        "https://raw.githubusercontent.com/" +
-        OWNER + "/" +
-        REPOSITORY + "/" +
-        BRANCH + "/" +
-        FILE_PATH;
+    let deletionInProgress = false;
 
 
     /* =====================================================
-       02. ENCRYPTION SETTINGS
+       02. GENERAL HELPERS
     ===================================================== */
 
-    const ITERATIONS = 310000;
+    function createError(message, status = 0) {
 
-    const KEY_LENGTH = 32;
-    const SALT_LENGTH = 16;
-    const IV_LENGTH = 12;
-    const GCM_TAG_LENGTH = 16;
+        const error = new Error(message);
 
+        error.status = status;
 
-    /* =====================================================
-       03. INDEXEDDB SETTINGS
-    ===================================================== */
+        return error;
 
-    const DATABASE_NAME =
-        "GitHubEncryptionDatabase";
+    }
 
-    const DATABASE_VERSION = 1;
-
-    const OBJECT_STORE =
-        "encryptionKeys";
-
-    const DEVICE_KEY_NAME =
-        "github-password-device-key";
-
-
-    /* =====================================================
-       04. GENERAL HELPERS
-    ===================================================== */
 
     function encodeGitHubPath(path) {
 
@@ -76,27 +76,64 @@
 
     }
 
-    function sleep(milliseconds) {
 
-        return new Promise(function (resolve) {
-            setTimeout(resolve, milliseconds);
-        });
+    function normalizePath(path) {
 
-    }
-
-    function createError(message, status) {
-
-        const error = new Error(message);
-
-        error.status = status || 0;
-
-        return error;
+        return String(path || "")
+            .trim()
+            .replace(/\\/g, "/")
+            .replace(/^\/+/, "")
+            .replace(/\/+/g, "/")
+            .replace(/\/$/, "");
 
     }
 
 
     /* =====================================================
-       05. GITHUB REQUEST
+       03. MANUALLY REQUEST GITHUB TOKEN
+
+       No automatic token retrieval.
+       No localStorage.
+       No sessionStorage.
+       No IndexedDB.
+    ===================================================== */
+
+    function requestGitHubToken() {
+
+        const token = window.prompt(
+
+            "ENTER YOUR GITHUB PERSONAL ACCESS TOKEN.\n\n" +
+
+            "The token must have permission to read and " +
+            "modify repository contents."
+
+        );
+
+        if (token === null) {
+
+            throw new Error(
+                "Deletion cancelled. No token entered."
+            );
+
+        }
+
+        const cleanToken = token.trim();
+
+        if (!cleanToken) {
+
+            throw new Error(
+                "GitHub token cannot be empty."
+            );
+
+        }
+
+        return cleanToken;
+
+    }
+
+
+    /* =====================================================
+       04. GITHUB API REQUEST
     ===================================================== */
 
     async function githubRequest(
@@ -124,8 +161,11 @@
                     "X-GitHub-Api-Version":
                         "2022-11-28",
 
-                    "Content-Type":
-                        "application/json"
+                    ...(options.body ? {
+                        "Content-Type": "application/json"
+                    } : {}),
+
+                    ...(options.headers || {})
 
                 }
 
@@ -139,8 +179,7 @@
 
         }
 
-        const responseText =
-            await response.text();
+        const responseText = await response.text();
 
         let data = {};
 
@@ -165,9 +204,7 @@
                 operation +
                 "\nHTTP: " + response.status +
                 "\nGitHub: " +
-                (data.message || response.statusText) +
-                "\nDetails: " +
-                JSON.stringify(data.errors || []),
+                (data.message || response.statusText),
 
                 response.status
 
@@ -181,357 +218,22 @@
 
 
     /* =====================================================
-       06. BASE64 DECODING
+       05. VALIDATE GITHUB TOKEN
     ===================================================== */
 
-    function decodeBase64(value) {
+    async function validateToken(token) {
 
-        if (
-            typeof value !== "string" ||
-            !value ||
-            value.length % 4 !== 0 ||
-            !/^[A-Za-z0-9+/]*={0,2}$/.test(value)
-        ) {
+        await githubRequest(
 
-            throw new Error(
-                "Invalid Base64 encryption data."
-            );
+            API,
 
-        }
+            token,
 
-        const binary = atob(value);
+            {},
 
-        const bytes =
-            new Uint8Array(binary.length);
+            "GITHUB TOKEN VALIDATION"
 
-        for (let i = 0; i < binary.length; i++) {
-
-            bytes[i] = binary.charCodeAt(i);
-
-        }
-
-        return bytes;
-
-    }
-
-
-    /* =====================================================
-       07. BASE64 ENCODING
-    ===================================================== */
-
-    function encodeBase64(bytes) {
-
-        let binary = "";
-
-        for (const byte of bytes) {
-
-            binary += String.fromCharCode(byte);
-
-        }
-
-        return btoa(binary);
-
-    }
-
-
-    /* =====================================================
-       08. OPEN INDEXEDDB
-    ===================================================== */
-
-    function openDeviceDatabase() {
-
-        return new Promise(function (resolve, reject) {
-
-            const request = indexedDB.open(
-                DATABASE_NAME,
-                DATABASE_VERSION
-            );
-
-            request.onupgradeneeded = function () {
-
-                const database = request.result;
-
-                if (
-                    !database.objectStoreNames.contains(
-                        OBJECT_STORE
-                    )
-                ) {
-
-                    database.createObjectStore(
-                        OBJECT_STORE
-                    );
-
-                }
-
-            };
-
-            request.onsuccess = function () {
-
-                resolve(request.result);
-
-            };
-
-            request.onerror = function () {
-
-                reject(request.error);
-
-            };
-
-        });
-
-    }
-
-
-    /* =====================================================
-       09. GET SAVED DEVICE RECOVERY KEY
-    ===================================================== */
-
-    async function getDeviceKey() {
-
-        const database =
-            await openDeviceDatabase();
-
-        return new Promise(function (resolve, reject) {
-
-            const transaction =
-                database.transaction(
-                    OBJECT_STORE,
-                    "readonly"
-                );
-
-            const request = transaction
-                .objectStore(OBJECT_STORE)
-                .get(DEVICE_KEY_NAME);
-
-            request.onsuccess = function () {
-
-                const key = request.result || null;
-
-                database.close();
-
-                if (!key) {
-
-                    reject(
-                        new Error(
-                            "Saved IndexedDB recovery key not found. " +
-                            "The encryption controller must first " +
-                            "save the recovery key in this browser origin."
-                        )
-                    );
-
-                    return;
-
-                }
-
-                resolve(key);
-
-            };
-
-            request.onerror = function () {
-
-                database.close();
-
-                reject(request.error);
-
-            };
-
-        });
-
-    }
-
-
-    /* =====================================================
-       10. DOWNLOAD ENCRYPTED GITHUB CREDENTIALS
-    ===================================================== */
-
-    async function loadEncryptedStorage() {
-
-        const response = await fetch(
-            RAW_FILE_URL,
-            {
-                method: "GET",
-                cache: "no-store"
-            }
         );
-
-        if (!response.ok) {
-
-            throw new Error(
-                "Could not load encrypted credential file.\n" +
-                "File: " + FILE_PATH +
-                "\nHTTP: " + response.status
-            );
-
-        }
-
-        const storage = await response.json();
-
-        if (
-            !storage ||
-            typeof storage !== "object" ||
-            Array.isArray(storage)
-        ) {
-
-            throw new Error(
-                "Encrypted credential JSON is invalid."
-            );
-
-        }
-
-        return storage;
-
-    }
-
-
-    /* =====================================================
-       11. VALIDATE ENCRYPTED STORAGE
-    ===================================================== */
-
-    function validateStorage(storage) {
-
-        const requiredFields = [
-
-            "version",
-            "algorithm",
-            "kdf",
-            "iterations",
-            "encryptedPassword",
-            "encryptedKey",
-            "encryptedToken",
-            "createdAt"
-
-        ];
-
-        for (const field of requiredFields) {
-
-            if (
-                !Object.prototype.hasOwnProperty.call(
-                    storage,
-                    field
-                )
-            ) {
-
-                throw new Error(
-                    "Missing encrypted credential field: " +
-                    field
-                );
-
-            }
-
-        }
-
-        if (
-            storage.version !== 2 ||
-            storage.algorithm !== "AES-256-GCM" ||
-            storage.kdf !== "PBKDF2-SHA256" ||
-            storage.iterations !== ITERATIONS
-        ) {
-
-            throw new Error(
-                "Unsupported encryption configuration."
-            );
-
-        }
-
-        const encryptedPassword =
-            storage.encryptedPassword;
-
-        const encryptedKey =
-            storage.encryptedKey;
-
-        const encryptedToken =
-            storage.encryptedToken;
-
-        if (
-            !encryptedPassword ||
-            encryptedPassword.algorithm !== "AES-256-GCM"
-        ) {
-
-            throw new Error(
-                "Encrypted password information is invalid."
-            );
-
-        }
-
-        if (
-            !encryptedKey ||
-            encryptedKey.algorithm !== "AES-256-GCM" ||
-            encryptedKey.kdf !== "PBKDF2-SHA256" ||
-            encryptedKey.iterations !== ITERATIONS
-        ) {
-
-            throw new Error(
-                "Encrypted AES key information is invalid."
-            );
-
-        }
-
-        if (
-            !encryptedToken ||
-            encryptedToken.algorithm !== "AES-256-GCM"
-        ) {
-
-            throw new Error(
-                "Encrypted GitHub token information is invalid."
-            );
-
-        }
-
-        const passwordIV =
-            decodeBase64(encryptedPassword.iv);
-
-        const passwordCiphertext =
-            decodeBase64(encryptedPassword.ciphertext);
-
-        const salt =
-            decodeBase64(encryptedKey.salt);
-
-        const keyIV =
-            decodeBase64(encryptedKey.iv);
-
-        const keyCiphertext =
-            decodeBase64(encryptedKey.ciphertext);
-
-        const tokenIV =
-            decodeBase64(encryptedToken.iv);
-
-        const tokenCiphertext =
-            decodeBase64(encryptedToken.ciphertext);
-
-        if (
-            passwordIV.length !== IV_LENGTH ||
-            passwordCiphertext.length <= GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Invalid encrypted password lengths."
-            );
-
-        }
-
-        if (
-            salt.length !== SALT_LENGTH ||
-            keyIV.length !== IV_LENGTH ||
-            keyCiphertext.length !==
-                KEY_LENGTH + GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Invalid encrypted AES key lengths."
-            );
-
-        }
-
-        if (
-            tokenIV.length !== IV_LENGTH ||
-            tokenCiphertext.length <= GCM_TAG_LENGTH
-        ) {
-
-            throw new Error(
-                "Invalid encrypted token lengths."
-            );
-
-        }
 
         return true;
 
@@ -539,329 +241,419 @@
 
 
     /* =====================================================
-       12. DECRYPT SAVED ENCRYPTION PASSWORD
+       06. IDENTIFY THE EXACT CLICKED CARD
+
+       IMPORTANT:
+
+       The delete button is inside the card iframe.
+
+       window.frameElement identifies the exact iframe
+       containing the clicked button.
+
+       The iframe belongs to one projectGroup.
+
+       We never search for a different project card.
     ===================================================== */
 
-    async function decryptPassword(
-        encryptedPassword,
-        deviceKey
-    ) {
+    function getClickedProjectGroup(button) {
 
-        const decrypted =
-            await crypto.subtle.decrypt(
+        const frame = window.frameElement;
 
-                {
-                    name: "AES-GCM",
+        if (!frame) {
 
-                    iv: decodeBase64(
-                        encryptedPassword.iv
-                    )
-                },
-
-                deviceKey,
-
-                decodeBase64(
-                    encryptedPassword.ciphertext
-                )
-
+            throw new Error(
+                "Cannot identify the project card iframe. " +
+                "The delete controller must run inside " +
+                "the project card."
             );
 
-        return new TextDecoder().decode(
-            decrypted
+        }
+
+        const projectGroup =
+            frame.closest(".projectGroup");
+
+        if (!projectGroup) {
+
+            throw new Error(
+                "The clicked card does not belong to " +
+                "a .projectGroup."
+            );
+
+        }
+
+        const cardFrame =
+            projectGroup.querySelector(
+                'iframe[data-slot-type="project-card"]'
+            );
+
+        if (cardFrame !== frame) {
+
+            throw new Error(
+                "The clicked button does not belong to " +
+                "the registered project card iframe."
+            );
+
+        }
+
+        if (
+            frame.dataset.slotType !== "project-card"
+        ) {
+
+            throw new Error(
+                "Deletion is only permitted from a " +
+                "project-card iframe."
+            );
+
+        }
+
+        return {
+
+            frame,
+
+            projectGroup
+
+        };
+
+    }
+
+
+    /* =====================================================
+       07. GET PROJECT JSON URL
+    ===================================================== */
+
+    function getProjectJSONURL(frame, projectGroup) {
+
+        const framePath =
+            frame.dataset.projectPath;
+
+        const groupPath =
+            projectGroup.dataset.projectPath;
+
+        if (!framePath || !groupPath) {
+
+            throw new Error(
+                "The selected project is missing its " +
+                "project path."
+            );
+
+        }
+
+        let frameURL;
+        let groupURL;
+
+        try {
+
+            frameURL = new URL(
+                framePath,
+                window.location.href
+            );
+
+            groupURL = new URL(
+                groupPath,
+                window.location.href
+            );
+
+        } catch {
+
+            throw new Error(
+                "The selected project contains an invalid URL."
+            );
+
+        }
+
+        if (frameURL.href !== groupURL.href) {
+
+            throw new Error(
+                "The card iframe path does not match " +
+                "its parent project group. Deletion stopped."
+            );
+
+        }
+
+        if (
+            frameURL.origin !== window.location.origin
+        ) {
+
+            throw new Error(
+                "The project card URL is not from " +
+                "the current website."
+            );
+
+        }
+
+        if (!/\.json$/i.test(frameURL.pathname)) {
+
+            throw new Error(
+                "The selected card does not reference " +
+                "a JSON project file."
+            );
+
+        }
+
+        return frameURL;
+
+    }
+
+
+    /* =====================================================
+       08. CONVERT PROJECT URL TO GITHUB PATH
+
+       ProjectLoader supplies the exact projects folder URL.
+
+       Example:
+
+       Website URL:
+       /BriceMcRae-Development-Portfolio.io/projects/
+       /AnchorBound/project.json
+
+       GitHub path:
+       projects/AnchorBound/project.json
+
+       Only direct project JSON files are accepted.
+    ===================================================== */
+
+    function getProjectJSONPath(frame, projectGroup) {
+
+        const projectURL =
+            getProjectJSONURL(frame, projectGroup);
+
+        const parentWindow = window.parent;
+
+        if (
+            !parentWindow ||
+            parentWindow === window
+        ) {
+
+            throw new Error(
+                "Could not access the My Projects parent page."
+            );
+
+        }
+
+        const loader =
+            parentWindow.ProjectLoader;
+
+        if (
+            !loader ||
+            typeof loader.getProjectFolderURL !== "function"
+        ) {
+
+            throw new Error(
+                "ProjectLoader.getProjectFolderURL() " +
+                "is unavailable on the parent page."
+            );
+
+        }
+
+        const projectsRootURL = new URL(
+            loader.getProjectFolderURL()
+        );
+
+        if (
+            projectsRootURL.origin !== projectURL.origin
+        ) {
+
+            throw new Error(
+                "Project URL and projects directory " +
+                "have different origins."
+            );
+
+        }
+
+        const rootPath =
+            projectsRootURL.pathname.endsWith("/")
+                ? projectsRootURL.pathname
+                : projectsRootURL.pathname + "/";
+
+        if (
+            !projectURL.pathname.startsWith(rootPath)
+        ) {
+
+            throw new Error(
+                "The selected JSON file is outside " +
+                "the projects directory."
+            );
+
+        }
+
+        const encodedRelativePath =
+            projectURL.pathname.slice(rootPath.length);
+
+        let relativePath;
+
+        try {
+
+            relativePath = encodedRelativePath
+                .split("/")
+                .map(segment =>
+                    decodeURIComponent(segment)
+                )
+                .join("/");
+
+        } catch {
+
+            throw new Error(
+                "The selected project path contains " +
+                "invalid URL encoding."
+            );
+
+        }
+
+        const jsonPath =
+            normalizePath(
+                "projects/" + relativePath
+            );
+
+        const segments = jsonPath.split("/");
+
+        if (
+            segments.length !== 3 ||
+            segments[0] !== "projects" ||
+            !segments[1] ||
+            !/\.json$/i.test(segments[2])
+        ) {
+
+            throw new Error(
+                "Invalid project JSON structure.\n\n" +
+                "Expected:\n" +
+                "projects/PROJECT_FOLDER/PROJECT.json\n\n" +
+                "Received:\n" +
+                jsonPath
+            );
+
+        }
+
+        if (
+            segments.some(segment =>
+                segment === "." ||
+                segment === ".." ||
+                !segment
+            )
+        ) {
+
+            throw new Error(
+                "Invalid project path segments."
+            );
+
+        }
+
+        return jsonPath;
+
+    }
+
+
+    /* =====================================================
+       09. GET EXACT PROJECT FOLDER
+    ===================================================== */
+
+    function getProjectFolderPath(jsonPath) {
+
+        const segments = jsonPath.split("/");
+
+        if (
+            segments.length !== 3 ||
+            segments[0] !== "projects"
+        ) {
+
+            throw new Error(
+                "Cannot determine the exact project folder."
+            );
+
+        }
+
+        return (
+            segments[0] + "/" +
+            segments[1]
         );
 
     }
 
 
     /* =====================================================
-       13. DERIVE PASSWORD KEY
+       10. GET LATEST BRANCH TREE
     ===================================================== */
 
-    async function derivePasswordKey(
-        password,
-        salt
-    ) {
+    async function getLatestRootTree(token) {
 
-        const material =
-            await crypto.subtle.importKey(
+        const reference = await githubRequest(
 
-                "raw",
-
-                new TextEncoder().encode(password),
-
-                "PBKDF2",
-
-                false,
-
-                ["deriveKey"]
-
-            );
-
-        return crypto.subtle.deriveKey(
-
-            {
-                name: "PBKDF2",
-
-                salt: salt,
-
-                iterations: ITERATIONS,
-
-                hash: "SHA-256"
-            },
-
-            material,
-
-            {
-                name: "AES-GCM",
-
-                length: 256
-            },
-
-            false,
-
-            ["decrypt"]
-
-        );
-
-    }
-
-
-    /* =====================================================
-       14. DECRYPT AES-256 KEY
-    ===================================================== */
-
-    async function decryptAESKey(
-        encryptedKey,
-        password
-    ) {
-
-        const passwordKey =
-            await derivePasswordKey(
-
-                password,
-
-                decodeBase64(
-                    encryptedKey.salt
-                )
-
-            );
-
-        const decrypted =
-            await crypto.subtle.decrypt(
-
-                {
-                    name: "AES-GCM",
-
-                    iv: decodeBase64(
-                        encryptedKey.iv
-                    )
-                },
-
-                passwordKey,
-
-                decodeBase64(
-                    encryptedKey.ciphertext
-                )
-
-            );
-
-        const keyBytes =
-            new Uint8Array(decrypted);
-
-        if (keyBytes.length !== KEY_LENGTH) {
-
-            throw new Error(
-                "Decrypted AES-256 key has an invalid length."
-            );
-
-        }
-
-        return keyBytes;
-
-    }
-
-
-    /* =====================================================
-       15. DECRYPT GITHUB TOKEN
-    ===================================================== */
-
-    async function decryptGitHubToken(
-        encryptedToken,
-        aesKeyBytes
-    ) {
-
-        const aesKey =
-            await crypto.subtle.importKey(
-
-                "raw",
-
-                aesKeyBytes,
-
-                {
-                    name: "AES-GCM"
-                },
-
-                false,
-
-                ["decrypt"]
-
-            );
-
-        const decrypted =
-            await crypto.subtle.decrypt(
-
-                {
-                    name: "AES-GCM",
-
-                    iv: decodeBase64(
-                        encryptedToken.iv
-                    )
-                },
-
-                aesKey,
-
-                decodeBase64(
-                    encryptedToken.ciphertext
-                )
-
-            );
-
-        return new TextDecoder().decode(
-            decrypted
-        );
-
-    }
-
-
-    /* =====================================================
-       16. AUTOMATIC CREDENTIAL DECRYPTION
-
-       PASSWORD:
-       Retrieved through IndexedDB recovery key.
-
-       AES KEY:
-       Decrypted using recovered password.
-
-       TOKEN:
-       Decrypted using AES-256 key.
-    ===================================================== */
-
-    async function getGitHubToken() {
-
-        const storage =
-            await loadEncryptedStorage();
-
-        validateStorage(storage);
-
-        const deviceKey =
-            await getDeviceKey();
-
-        const password =
-            await decryptPassword(
-                storage.encryptedPassword,
-                deviceKey
-            );
-
-        if (!password) {
-
-            throw new Error(
-                "Recovered encryption password is empty."
-            );
-
-        }
-
-        const aesKey =
-            await decryptAESKey(
-                storage.encryptedKey,
-                password
-            );
-
-        const token =
-            await decryptGitHubToken(
-                storage.encryptedToken,
-                aesKey
-            );
-
-        if (!token || !token.trim()) {
-
-            throw new Error(
-                "Decrypted GitHub token is empty."
-            );
-
-        }
-
-        return token.trim();
-
-    }
-
-
-    /* =====================================================
-       17. GET PROJECT FILES
-
-       Traverses Git trees without recursive tree limits.
-    ===================================================== */
-
-    async function getProjectFiles(folderPath, token) {
-
-        const branch = await githubRequest(
-
-            API + "/git/ref/heads/" +
+            API +
+            "/git/ref/heads/" +
             encodeURIComponent(BRANCH),
 
             token,
 
             {},
 
-            "READ BRANCH"
+            "READ GITHUB BRANCH"
 
         );
 
         const commit = await githubRequest(
 
-            API + "/git/commits/" +
-            branch.object.sha,
+            API +
+            "/git/commits/" +
+            reference.object.sha,
 
             token,
 
             {},
 
-            "READ LATEST COMMIT"
+            "READ LATEST GITHUB COMMIT"
 
         );
+
+        return commit.tree.sha;
+
+    }
+
+
+    /* =====================================================
+       11. FIND EXACT PROJECT DIRECTORY
+    ===================================================== */
+
+    async function findProjectDirectory(
+        folderPath,
+        token
+    ) {
 
         const segments =
             folderPath.split("/");
 
-        let currentTreeSHA =
-            commit.tree.sha;
-
-        // Navigate to the requested project directory.
+        let treeSHA =
+            await getLatestRootTree(token);
 
         for (const segment of segments) {
 
-            const currentTree =
-                await githubRequest(
+            const tree = await githubRequest(
 
-                    API + "/git/trees/" +
-                    currentTreeSHA,
+                API +
+                "/git/trees/" +
+                treeSHA,
 
-                    token,
+                token,
 
-                    {},
+                {},
 
-                    "FIND PROJECT DIRECTORY: " + segment
+                "FIND PROJECT DIRECTORY: " +
+                segment
 
+            );
+
+            if (!Array.isArray(tree.tree)) {
+
+                throw new Error(
+                    "GitHub returned an invalid directory tree."
                 );
 
-            const directory =
-                currentTree.tree.find(function (item) {
+            }
 
-                    return (
-                        item.type === "tree" &&
-                        item.path === segment
-                    );
+            const directory = tree.tree.find(item =>
 
-                });
+                item.type === "tree" &&
+                item.path === segment
+
+            );
 
             if (!directory) {
 
@@ -872,34 +664,82 @@
 
             }
 
-            currentTreeSHA = directory.sha;
+            treeSHA = directory.sha;
 
         }
 
-        // Recursively collect all files.
+        return treeSHA;
+
+    }
+
+
+    /* =====================================================
+       12. COLLECT FILES IN SELECTED PROJECT
+
+       Includes nested folders.
+
+       Does not collect files from other projects.
+    ===================================================== */
+
+    async function getProjectFiles(
+        folderPath,
+        token
+    ) {
+
+        const rootSHA =
+            await findProjectDirectory(
+                folderPath,
+                token
+            );
 
         const files = [];
 
-        async function collectFiles(treeSHA, currentPath) {
+        const visitedTrees = new Set();
 
-            const tree =
-                await githubRequest(
+        async function collectFiles(
+            treeSHA,
+            currentPath
+        ) {
 
-                    API + "/git/trees/" + treeSHA,
+            if (visitedTrees.has(treeSHA)) {
 
-                    token,
-
-                    {},
-
-                    "READ PROJECT SUBDIRECTORY: " +
-                    currentPath
-
+                throw new Error(
+                    "Repeated Git tree detected. " +
+                    "Deletion stopped."
                 );
+
+            }
+
+            visitedTrees.add(treeSHA);
+
+            const tree = await githubRequest(
+
+                API +
+                "/git/trees/" +
+                treeSHA,
+
+                token,
+
+                {},
+
+                "READ PROJECT TREE: " +
+                currentPath
+
+            );
 
             if (tree.truncated) {
 
                 throw new Error(
-                    "GitHub returned an incomplete directory tree:\n" +
+                    "GitHub returned an incomplete tree:\n" +
+                    currentPath
+                );
+
+            }
+
+            if (!Array.isArray(tree.tree)) {
+
+                throw new Error(
+                    "Invalid GitHub tree response:\n" +
                     currentPath
                 );
 
@@ -913,7 +753,11 @@
                 if (item.type === "blob") {
 
                     files.push({
-                        path: itemPath
+
+                        path: itemPath,
+
+                        sha: item.sha
+
                     });
 
                 } else if (item.type === "tree") {
@@ -926,9 +770,9 @@
                 } else if (item.type === "commit") {
 
                     throw new Error(
-                        "Project contains a Git submodule that " +
-                        "cannot be deleted as an ordinary file:\n" +
-                        itemPath
+                        "Git submodule detected:\n" +
+                        itemPath +
+                        "\nDeletion stopped."
                     );
 
                 }
@@ -938,7 +782,7 @@
         }
 
         await collectFiles(
-            currentTreeSHA,
+            rootSHA,
             folderPath
         );
 
@@ -957,25 +801,27 @@
 
 
     /* =====================================================
-       18. GET CURRENT FILE SHA
+       13. GET CURRENT FILE SHA
     ===================================================== */
 
-    async function getCurrentFileSHA(
+    async function getCurrentFile(
         filePath,
         token
     ) {
 
         return githubRequest(
 
-            API + "/contents/" +
+            API +
+            "/contents/" +
             encodeGitHubPath(filePath) +
-            "?ref=" + encodeURIComponent(BRANCH),
+            "?ref=" +
+            encodeURIComponent(BRANCH),
 
             token,
 
             {},
 
-            "READ FILE SHA: " + filePath
+            "READ FILE: " + filePath
 
         );
 
@@ -983,57 +829,65 @@
 
 
     /* =====================================================
-       19. DELETE INDIVIDUAL FILE
+       14. DELETE ONE FILE
     ===================================================== */
 
-    async function deleteFile(file, token) {
+    async function deleteFile(
+        filePath,
+        token
+    ) {
 
         let lastError = null;
 
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        for (
+            let attempt = 1;
+            attempt <= MAX_RETRIES;
+            attempt++
+        ) {
 
             try {
 
-                // Always retrieve the latest SHA.
-
                 const currentFile =
-                    await getCurrentFileSHA(
-                        file.path,
+                    await getCurrentFile(
+                        filePath,
                         token
                     );
 
                 if (!currentFile.sha) {
 
                     throw new Error(
-                        "GitHub did not return the file SHA."
+                        "GitHub did not return a file SHA."
                     );
 
                 }
 
                 await githubRequest(
 
-                    API + "/contents/" +
-                    encodeGitHubPath(file.path),
+                    API +
+                    "/contents/" +
+                    encodeGitHubPath(filePath),
 
                     token,
 
                     {
+
                         method: "DELETE",
 
                         body: JSON.stringify({
 
                             message:
                                 "Delete project file: " +
-                                file.path,
+                                filePath,
 
                             sha: currentFile.sha,
 
                             branch: BRANCH
 
                         })
+
                     },
 
-                    "DELETE FILE: " + file.path
+                    "DELETE FILE: " + filePath
 
                 );
 
@@ -1043,33 +897,22 @@
 
                 lastError = error;
 
-                // Check whether the file was already deleted.
-
                 if (error.status === 404) {
+
                     return true;
-                }
-
-                // Check whether a failed request nevertheless
-                // resulted in the file being removed.
-
-                try {
-
-                    await getCurrentFileSHA(
-                        file.path,
-                        token
-                    );
-
-                } catch (checkError) {
-
-                    if (checkError.status === 404) {
-                        return true;
-                    }
 
                 }
 
-                if (attempt < 3) {
+                if (attempt < MAX_RETRIES) {
 
-                    await sleep(500 * attempt);
+                    await new Promise(resolve => {
+
+                        window.setTimeout(
+                            resolve,
+                            500 * attempt
+                        );
+
+                    });
 
                 }
 
@@ -1078,17 +921,19 @@
         }
 
         throw new Error(
-            file.path +
-            "\n" +
-            (lastError?.message ||
-                "GitHub could not delete this file.")
+
+            "Could not delete:\n" +
+            filePath +
+            "\n\n" +
+            (lastError?.message || "Unknown GitHub error.")
+
         );
 
     }
 
 
     /* =====================================================
-       20. DELETE COMPLETE PROJECT FOLDER
+       15. DELETE SELECTED PROJECT FOLDER
     ===================================================== */
 
     async function deleteProjectFolder(
@@ -1096,35 +941,40 @@
         token
     ) {
 
-        const files =
-            await getProjectFiles(
-                folderPath,
-                token
-            );
+        const files = await getProjectFiles(
+            folderPath,
+            token
+        );
 
-        let deletedCount = 0;
+        const result = {
 
-        const failedFiles = [];
+            totalFiles: files.length,
+
+            deletedCount: 0,
+
+            failedFiles: []
+
+        };
 
         for (const file of files) {
 
             try {
 
                 await deleteFile(
-                    file,
+                    file.path,
                     token
                 );
 
-                deletedCount++;
+                result.deletedCount++;
 
                 console.log(
-                    "[PROJECT DELETE] Deleted:",
+                    "[PROJECT DELETE] DELETED:",
                     file.path
                 );
 
             } catch (error) {
 
-                failedFiles.push({
+                result.failedFiles.push({
 
                     path: file.path,
 
@@ -1133,7 +983,7 @@
                 });
 
                 console.error(
-                    "[PROJECT DELETE] Failed:",
+                    "[PROJECT DELETE] FAILED:",
                     file.path,
                     error
                 );
@@ -1142,79 +992,92 @@
 
         }
 
-        return {
-
-            deletedCount: deletedCount,
-
-            totalFiles: files.length,
-
-            failedFiles: failedFiles
-
-        };
+        return result;
 
     }
 
 
     /* =====================================================
-       21. OPEN GITHUB WEBSITE
+       16. OPEN GITHUB PROJECT FOLDER
     ===================================================== */
 
-    function openProjectFolder(
-        folderPath,
-        fallbackTab
-    ) {
+    function openGitHubFolder(folderPath) {
 
         const url =
             GITHUB_BASE +
             encodeGitHubPath(folderPath);
 
-        try {
+        window.open(
+            url,
+            "_blank",
+            "noopener,noreferrer"
+        );
 
-            if (fallbackTab && !fallbackTab.closed) {
+        return url;
 
-                fallbackTab.location.replace(url);
+    }
 
-                return {
-                    success: true,
-                    url: url
-                };
 
-            }
+    /* =====================================================
+       17. UPDATE PROJECT PAGE COUNTERS
 
-            const opened =
-                window.open(url, "_blank");
+       Only called after successful deletion.
+    ===================================================== */
 
-            if (opened) {
+    function updateParentProjectDisplay(projectGroup) {
 
-                return {
-                    success: true,
-                    url: url
-                };
+        const parentDocument =
+            window.parent.document;
 
-            }
+        const container =
+            parentDocument.getElementById(
+                "projectCardsContainer"
+            );
 
-            return {
+        if (!container) return;
 
-                success: false,
+        projectGroup.remove();
 
-                reason:
-                    "The browser blocked the GitHub website tab.",
+        const remainingGroups =
+            container.querySelectorAll(".projectGroup");
 
-                url: url
+        const count =
+            remainingGroups.length;
 
-            };
+        const projectCountElement =
+            parentDocument.getElementById(
+                "projectCount"
+            );
 
-        } catch (error) {
+        const jsonFoundCount =
+            parentDocument.getElementById(
+                "jsonFoundCount"
+            );
 
-            return {
+        const emptyMessage =
+            parentDocument.getElementById(
+                "projectsEmpty"
+            );
 
-                success: false,
+        if (projectCountElement) {
 
-                reason: error.message,
+            projectCountElement.textContent =
+                count + (count === 1
+                    ? " Project"
+                    : " Projects");
 
-                url: url
+        }
 
-            };
+        if (jsonFoundCount) {
+
+            jsonFoundCount.textContent =
+                String(count);
+
+        }
+
+        if (emptyMessage) {
+
+            emptyMessage.hidden = count > 0;
 
         }
 
@@ -1222,30 +1085,26 @@
 
 
     /* =====================================================
-       22. FAILURE REPORT
+       18. DISPLAY FAILURE DETAILS
     ===================================================== */
 
-    function showFailure(
-        folderPath,
-        result,
-        opening
-    ) {
+    function showFailure(folderPath, result) {
 
         let message =
 
             "PROJECT DELETION INCOMPLETE\n\n" +
 
-            "FOLDER:\n" +
+            "PROJECT:\n" +
             folderPath +
 
-            "\n\nFILES DELETED:\n" +
+            "\n\nDELETED FILES:\n" +
             result.deletedCount +
             " / " +
             result.totalFiles +
 
             "\n\nFAILED FILES:\n";
 
-        result.failedFiles.forEach(function (file, index) {
+        result.failedFiles.forEach((file, index) => {
 
             message +=
 
@@ -1254,315 +1113,283 @@
                 ". " +
                 file.path +
 
-                "\nREASON:\n" +
+                "\n" +
                 file.reason +
-
                 "\n";
 
         });
 
-        if (opening.success) {
+        window.alert(message);
 
-            message +=
-                "\nGitHub project folder opened in a new tab.";
-
-        } else {
-
-            message +=
-
-                "\nCOULD NOT OPEN GITHUB WEBSITE:\n" +
-                opening.reason +
-
-                "\n\nOPEN THIS URL MANUALLY:\n" +
-                opening.url;
-
-        }
-
-        alert(message);
+        openGitHubFolder(folderPath);
 
     }
 
 
     /* =====================================================
-       23. INITIALIZE DELETE BUTTON
+       19. HANDLE DELETE BUTTON
+    ===================================================== */
+
+    async function handleDelete(button) {
+
+        if (deletionInProgress) {
+
+            window.alert(
+                "Another project deletion is already running."
+            );
+
+            return;
+
+        }
+
+        let projectGroup = null;
+
+        let folderPath = null;
+
+        const originalButtonText =
+            button.textContent;
+
+        let buttonDisabled = false;
+
+        try {
+
+            /* =============================================
+               IDENTIFY EXACT CARD
+            ============================================= */
+
+            const selected =
+                getClickedProjectGroup(button);
+
+            projectGroup =
+                selected.projectGroup;
+
+            const frame =
+                selected.frame;
+
+
+            /* =============================================
+               IDENTIFY EXACT JSON FILE
+            ============================================= */
+
+            const jsonPath =
+                getProjectJSONPath(
+                    frame,
+                    projectGroup
+                );
+
+            folderPath =
+                getProjectFolderPath(jsonPath);
+
+
+            /* =============================================
+               REQUEST MANUAL TOKEN
+            ============================================= */
+
+            const token =
+                requestGitHubToken();
+
+
+            /* =============================================
+               PREVENT DUPLICATE DELETION
+            ============================================= */
+
+            deletionInProgress = true;
+
+            button.disabled = true;
+
+            buttonDisabled = true;
+
+            button.textContent =
+                "Validating Token...";
+
+
+            /* =============================================
+               VALIDATE TOKEN
+            ============================================= */
+
+            await validateToken(token);
+
+
+            /* =============================================
+               CONFIRM EXACT PROJECT
+            ============================================= */
+
+            const confirmed = window.confirm(
+
+                "DELETE THIS PROJECT FROM GITHUB?\n\n" +
+
+                "PROJECT FOLDER:\n" +
+                folderPath +
+
+                "\n\nPROJECT JSON:\n" +
+                jsonPath +
+
+                "\n\nALL FILES AND NESTED FOLDERS " +
+                "INSIDE THIS PROJECT FOLDER WILL BE DELETED.\n\n" +
+
+                "NO OTHER PROJECT FOLDERS WILL BE DELETED."
+
+            );
+
+            if (!confirmed) {
+
+                return;
+
+            }
+
+
+            /* =============================================
+               DELETE EXACT PROJECT
+            ============================================= */
+
+            button.textContent =
+                "Deleting Project...";
+
+            const result =
+                await deleteProjectFolder(
+                    folderPath,
+                    token
+                );
+
+
+            /* =============================================
+               VERIFY COMPLETE DELETION
+            ============================================= */
+
+            if (
+                result.failedFiles.length > 0 ||
+                result.deletedCount !== result.totalFiles
+            ) {
+
+                showFailure(
+                    folderPath,
+                    result
+                );
+
+                return;
+
+            }
+
+
+            /* =============================================
+               REMOVE ONLY SELECTED CARD GROUP
+            ============================================= */
+
+            updateParentProjectDisplay(
+                projectGroup
+            );
+
+
+            /* =============================================
+               SUCCESS
+            ============================================= */
+
+            console.log(
+                "[PROJECT DELETE] SUCCESS",
+                {
+                    folder: folderPath,
+                    deletedFiles: result.deletedCount
+                }
+            );
+
+            window.alert(
+
+                "PROJECT SUCCESSFULLY DELETED.\n\n" +
+
+                "PROJECT:\n" +
+                folderPath +
+
+                "\n\nFILES DELETED:\n" +
+                result.deletedCount
+
+            );
+
+
+        } catch (error) {
+
+            console.error(
+                "[PROJECT DELETE FAILURE]",
+                error
+            );
+
+            window.alert(
+
+                "PROJECT DELETION FAILED.\n\n" +
+
+                "PROJECT:\n" +
+                (folderPath || "Not identified") +
+
+                "\n\nREASON:\n" +
+                error.message
+
+            );
+
+        } finally {
+
+            deletionInProgress = false;
+
+            if (buttonDisabled) {
+
+                button.disabled = false;
+
+            }
+
+            button.textContent =
+                originalButtonText;
+
+        }
+
+    }
+
+
+    /* =====================================================
+       20. INITIALIZE DELETE BUTTON LISTENER
     ===================================================== */
 
     function initialize() {
 
         document.addEventListener(
             "click",
-            async function (event) {
+
+            function (event) {
+
+                const target = event.target;
+
+                if (
+                    !target ||
+                    typeof target.closest !== "function"
+                ) {
+                    return;
+                }
 
                 const button =
-                    event.target.closest(
+                    target.closest(
                         "[data-delete-project-button]"
                     );
 
                 if (!button) return;
 
-                const projectGroup =
-                    window.frameElement?.closest(
-                        ".projectGroup"
-                    );
+                event.preventDefault();
 
-                if (!projectGroup) {
+                event.stopPropagation();
 
-                    alert(
-                        "PROJECT CARD NOT FOUND.\n\n" +
-                        "Could not identify the clicked project."
-                    );
+                handleDelete(button);
 
-                    return;
+            },
 
-                }
-
-                const jsonPath =
-                    projectGroup.dataset.projectPath;
-
-                if (!jsonPath) {
-
-                    alert(
-                        "PROJECT PATH NOT FOUND.\n\n" +
-                        "Missing data-project-path."
-                    );
-
-                    return;
-
-                }
-
-                const path = jsonPath
-                    .trim()
-                    .replace(/\\/g, "/")
-                    .replace(/^\/+/, "")
-                    .replace(/\/+/g, "/");
-
-                if (
-                    !path.startsWith("projects/") ||
-                    !path.toLowerCase().endsWith(".json")
-                ) {
-
-                    alert(
-                        "INVALID PROJECT PATH:\n\n" +
-                        path
-                    );
-
-                    return;
-
-                }
-
-                // Remove the JSON filename to get its folder.
-
-                const pathParts =
-                    path.split("/");
-
-                pathParts.pop();
-
-                const folderPath =
-                    pathParts.join("/");
-
-                const folderURL =
-                    GITHUB_BASE +
-                    encodeGitHubPath(folderPath);
-
-
-                /* =========================================
-                   ONE DELETION CONFIRMATION
-                ========================================= */
-
-                if (!confirm(
-
-                    "ARE YOU SURE YOU WANT TO DELETE THIS PROJECT?\n\n" +
-
-                    folderPath +
-
-                    "\n\nALL FILES AND SUBFOLDERS WILL BE DELETED."
-
-                )) {
-
-                    return;
-
-                }
-
-
-                /* =========================================
-                   PREPARE FALLBACK WEBSITE TAB
-
-                   Open before asynchronous operations.
-                ========================================= */
-
-                let fallbackTab = null;
-
-                try {
-
-                    fallbackTab =
-                        window.open("about:blank", "_blank");
-
-                    if (fallbackTab) {
-
-                        fallbackTab.document.title =
-                            "Project deletion";
-
-                        fallbackTab.document.body.textContent =
-                            "Processing project deletion...";
-
-                    }
-
-                } catch (error) {
-
-                    console.warn(
-                        "[PROJECT DELETE] Popup:",
-                        error
-                    );
-
-                }
-
-
-                button.disabled = true;
-
-
-                try {
-
-                    /* =====================================
-                       AUTOMATIC CREDENTIAL DECRYPTION
-                    ===================================== */
-
-                    const token =
-                        await getGitHubToken();
-
-
-                    /* =====================================
-                       DELETE PROJECT FILES
-                    ===================================== */
-
-                    const result =
-                        await deleteProjectFolder(
-                            folderPath,
-                            token
-                        );
-
-
-                    /* =====================================
-                       CHECK DELETION RESULT
-                    ===================================== */
-
-                    if (result.failedFiles.length > 0) {
-
-                        const opening =
-                            openProjectFolder(
-                                folderPath,
-                                fallbackTab
-                            );
-
-                        showFailure(
-                            folderPath,
-                            result,
-                            opening
-                        );
-
-                        return;
-
-                    }
-
-
-                    /* =====================================
-                       SUCCESS
-                    ===================================== */
-
-                    if (
-                        fallbackTab &&
-                        !fallbackTab.closed
-                    ) {
-
-                        fallbackTab.close();
-
-                    }
-
-                    console.log(
-                        "[PROJECT DELETE] SUCCESS:",
-                        folderPath,
-                        result.deletedCount,
-                        "files deleted."
-                    );
-
-                    projectGroup.remove();
-
-
-                } catch (error) {
-
-                    console.error(
-                        "[PROJECT DELETE FAILURE]",
-                        error
-                    );
-
-                    const opening =
-                        openProjectFolder(
-                            folderPath,
-                            fallbackTab
-                        );
-
-                    let message =
-
-                        "PROJECT DELETION FAILED\n\n" +
-
-                        "FOLDER:\n" +
-                        folderPath +
-
-                        "\n\nREASON:\n" +
-                        error.message +
-
-                        "\n\nGITHUB WEBSITE:\n" +
-                        folderURL;
-
-                    if (opening.success) {
-
-                        message +=
-                            "\n\nGitHub folder opened.";
-
-                    } else {
-
-                        message +=
-
-                            "\n\nCOULD NOT OPEN WEBSITE:\n" +
-                            opening.reason +
-
-                            "\n\nOPEN THIS URL MANUALLY:\n" +
-                            opening.url;
-
-                    }
-
-                    alert(message);
-
-                } finally {
-
-                    button.disabled = false;
-
-                }
-
-            }
+            true
         );
 
         console.log(
-            "[PROJECT DELETE] Automatic encrypted credential " +
-            "decryption and folder deletion initialized."
+            "[PROJECT DELETE] Controller initialized."
         );
 
     }
 
 
     /* =====================================================
-       24. START
+       21. START
     ===================================================== */
-
-    if (!window.crypto || !crypto.subtle) {
-
-        console.error(
-            "[PROJECT DELETE] Web Crypto unavailable. " +
-            "Use HTTPS or localhost."
-        );
-
-        return;
-
-    }
 
     if (document.readyState === "loading") {
 
