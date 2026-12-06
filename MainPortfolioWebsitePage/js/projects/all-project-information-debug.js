@@ -2,30 +2,37 @@
 "use strict";
 
 /* =========================================================
-   ALL PROJECT INFORMATION DEBUG
+   ALL PROJECT INFORMATION
 
-   PURPOSE:
-   01. Receive information from ProjectInformationLoader.
-   02. Read every successfully loaded project JSON.
-   03. Display one expandable section per JSON file.
-   04. Display the complete original JSON.
-   05. Display every nested property.
-   06. Preserve empty values and arrays.
-   07. Display failed JSON files and their errors.
-   08. Provide project searching.
-   09. Display loading and file counts.
-   10. Provide a visibility toggle.
+   COMPLETELY INDEPENDENT PROJECT JSON VIEWER
 
-   DATA SOURCE:
-   window.ProjectInformationLoader
+   DOES:
+   01. Locate the projects directory.
+   02. Scan direct project folders.
+   03. Find JSON files.
+   04. Fetch JSON contents.
+   05. Display complete JSON information.
+   06. Search project information.
+   07. Display file counts.
+   08. Refresh the information display.
 
    DOES NOT:
-   - Discover project folders.
-   - Fetch JSON files independently.
+   - Call ProjectLoader.discoverProjectFiles().
+   - Read ProjectLoader.getDiscoveredProjectFiles().
+   - Read ProjectSlots.
+   - Read ProjectSlotsReady.
+   - Read ProjectSlotMaker.
+   - Read or modify projectCardsContainer.
    - Create project cards.
-   - Modify project JSON.
-   - Require project cards to exist.
+   - Modify project card iframes.
+   - Listen for card-loading events.
+   - Change project card counters.
+   - Change the projects empty message.
 
+   ONLY MODIFIES:
+   - allProjectInformation
+   - allProjectInformationContent
+   - allProjectInformationCount
 ========================================================= */
 
 window.AllProjectInformationDebug = (() => {
@@ -34,26 +41,47 @@ window.AllProjectInformationDebug = (() => {
        01. SETTINGS
     ===================================================== */
 
-    const SETTINGS = {
+    const SETTINGS = Object.freeze({
 
-        panelId: "allProjectInformation",
+        PANEL_ID: "allProjectInformation",
 
-        contentId: "allProjectInformationContent",
+        CONTENT_ID: "allProjectInformationContent",
 
-        countId: "allProjectInformationCount",
+        COUNT_ID: "allProjectInformationCount",
 
-        searchId: "projectInformationSearch",
+        SEARCH_ID: "projectInformationSearch",
 
-        toggleId: "allProjectInformationToggle",
+        TOGGLE_ID: "allProjectInformationToggle",
 
-        storageKey: "projectInformationPageCache"
+        REFRESH_ID: "allProjectInformationRefresh",
 
-    };
+        GITHUB_OWNER: "bricemcrae2211",
+
+        GITHUB_REPOSITORY:
+            "BriceMcRae-Development-Portfolio.io",
+
+        GITHUB_BRANCH: "main",
+
+        PROJECT_FOLDER: "projects"
+
+    });
 
 
     /* =====================================================
-       02. STATE
+       02. PRIVATE STATE
     ===================================================== */
+
+    let panel = null;
+
+    let content = null;
+
+    let count = null;
+
+    let search = null;
+
+    let toggle = null;
+
+    let refreshButton = null;
 
     let information = [];
 
@@ -63,75 +91,67 @@ window.AllProjectInformationDebug = (() => {
 
     let searchText = "";
 
-    let waitingForProjectSlots = false;
+    let refreshVersion = 0;
 
 
     /* =====================================================
-       03. ELEMENT REFERENCES
+       03. ELEMENT HELPERS
     ===================================================== */
 
-    let panel;
+    function element(tag, className, text) {
 
-    let content;
-
-    let count;
-
-    let search;
-
-    let toggle;
-
-
-    /* =====================================================
-       04. CREATE ELEMENT
-    ===================================================== */
-
-    function createElement(tag, className, text) {
-
-        const element = document.createElement(tag);
+        const node = document.createElement(tag);
 
         if (className) {
-            element.className = className;
+            node.className = className;
         }
 
         if (text !== undefined) {
-            element.textContent = String(text);
+            node.textContent = String(text);
         }
 
-        return element;
+        return node;
+
     }
 
 
     /* =====================================================
-       05. INITIALIZE ELEMENTS
+       04. INITIALIZE ELEMENT REFERENCES
+
+       ONLY THE INFORMATION AREA.
     ===================================================== */
 
     function initializeElements() {
 
         panel = document.getElementById(
-            SETTINGS.panelId
+            SETTINGS.PANEL_ID
         );
 
         content = document.getElementById(
-            SETTINGS.contentId
+            SETTINGS.CONTENT_ID
         );
 
         count = document.getElementById(
-            SETTINGS.countId
+            SETTINGS.COUNT_ID
         );
 
         search = document.getElementById(
-            SETTINGS.searchId
+            SETTINGS.SEARCH_ID
         );
 
         toggle = document.getElementById(
-            SETTINGS.toggleId
+            SETTINGS.TOGGLE_ID
+        );
+
+        refreshButton = document.getElementById(
+            SETTINGS.REFRESH_ID
         );
 
 
         if (!panel || !content || !count) {
 
             console.error(
-                "[ALL PROJECT INFORMATION DEBUG] Missing required HTML elements.",
+                "[ALL PROJECT INFORMATION] Required HTML elements are missing.",
                 {
                     panel: !!panel,
                     content: !!content,
@@ -140,25 +160,651 @@ window.AllProjectInformationDebug = (() => {
             );
 
             return false;
+
         }
 
         return true;
+
     }
 
 
     /* =====================================================
-       06. UPDATE COUNTS
+       05. GET PROJECT DIRECTORY URL
+
+       READ-ONLY ACCESS TO THE EXISTING LOCATOR.
+
+       Does not start its discovery process.
+    ===================================================== */
+
+    function getProjectDirectoryURL() {
+
+        if (
+            !window.ProjectLoader ||
+            typeof window.ProjectLoader.getProjectFolderURL
+                !== "function"
+        ) {
+
+            throw new Error(
+                "ProjectLoader.getProjectFolderURL() is unavailable."
+            );
+
+        }
+
+        return new URL(
+            window.ProjectLoader.getProjectFolderURL(),
+            document.baseURI
+        );
+
+    }
+
+
+    /* =====================================================
+       06. FETCH URL
+    ===================================================== */
+
+    async function fetchText(url) {
+
+        const response = await fetch(url, {
+
+            method: "GET",
+
+            cache: "no-store",
+
+            redirect: "follow"
+
+        });
+
+        if (!response.ok) {
+
+            throw new Error(
+                `HTTP ${response.status}: ${url}`
+            );
+
+        }
+
+        return response;
+
+    }
+
+
+    /* =====================================================
+       07. PARSE HTML DIRECTORY LISTING
+    ===================================================== */
+
+    function parseHTML(html) {
+
+        return new DOMParser().parseFromString(
+            html,
+            "text/html"
+        );
+
+    }
+
+
+    /* =====================================================
+       08. GET DIRECT PROJECT FOLDERS
+
+       Only immediate folders inside /projects/.
+    ===================================================== */
+
+    function getDirectFolders(html, directoryURL) {
+
+        const parsed = parseHTML(html);
+
+        const links = parsed.querySelectorAll("a[href]");
+
+        const folders = new Map();
+
+        const root = new URL(directoryURL);
+
+
+        for (const link of links) {
+
+            const href = link.getAttribute("href");
+
+            if (!href) continue;
+
+            let url;
+
+            try {
+
+                url = new URL(href, root);
+
+            } catch {
+
+                continue;
+
+            }
+
+
+            if (url.origin !== root.origin) continue;
+
+            if (url.search || url.hash) continue;
+
+            if (!url.pathname.startsWith(root.pathname)) {
+                continue;
+            }
+
+            if (!url.pathname.endsWith("/")) continue;
+
+
+            const relative = decodeURIComponent(
+                url.pathname.slice(root.pathname.length)
+            ).replace(/\/+$/, "");
+
+
+            if (!relative) continue;
+
+            if (relative.includes("/")) continue;
+
+            if (relative === "." || relative === "..") {
+                continue;
+            }
+
+
+            folders.set(url.href, {
+
+                name: relative,
+
+                url
+
+            });
+
+        }
+
+
+        return Array.from(folders.values());
+
+    }
+
+
+    /* =====================================================
+       09. GET JSON FILES INSIDE A PROJECT FOLDER
+
+       Only direct JSON files.
+    ===================================================== */
+
+    function getJSONFiles(html, folderURL) {
+
+        const parsed = parseHTML(html);
+
+        const links = parsed.querySelectorAll("a[href]");
+
+        const files = new Map();
+
+        const root = new URL(folderURL);
+
+
+        for (const link of links) {
+
+            const href = link.getAttribute("href");
+
+            if (!href) continue;
+
+            let url;
+
+            try {
+
+                url = new URL(href, root);
+
+            } catch {
+
+                continue;
+
+            }
+
+
+            if (url.origin !== root.origin) continue;
+
+            if (url.search || url.hash) continue;
+
+            if (!url.pathname.startsWith(root.pathname)) {
+                continue;
+            }
+
+            if (url.pathname.endsWith("/")) continue;
+
+
+            const relative = decodeURIComponent(
+                url.pathname.slice(root.pathname.length)
+            );
+
+
+            if (!relative) continue;
+
+            if (relative.includes("/")) continue;
+
+            if (!/\.json$/i.test(relative)) continue;
+
+
+            files.set(url.href, {
+
+                filename: relative,
+
+                folder: root.href,
+
+                url: url.href
+
+            });
+
+        }
+
+
+        return Array.from(files.values());
+
+    }
+
+
+    /* =====================================================
+       10. INDEPENDENT LOCAL DIRECTORY SCAN
+
+       Does not call ProjectLoader discovery.
+    ===================================================== */
+
+    async function scanLocalDirectory() {
+
+        const rootURL = getProjectDirectoryURL();
+
+
+        const rootResponse = await fetchText(
+            rootURL.href
+        );
+
+
+        const contentType =
+            rootResponse.headers.get("content-type") || "";
+
+
+        if (
+            !contentType.includes("text/html") &&
+            !contentType.includes("application/xhtml+xml")
+        ) {
+
+            throw new Error(
+                "Project directory did not return an HTML listing."
+            );
+
+        }
+
+
+        const rootHTML = await rootResponse.text();
+
+
+        const folders = getDirectFolders(
+            rootHTML,
+            rootURL.href
+        );
+
+
+        const discovered = [];
+
+
+        for (const folder of folders) {
+
+            try {
+
+                const response = await fetchText(
+                    folder.url.href
+                );
+
+
+                const folderHTML = await response.text();
+
+
+                const jsonFiles = getJSONFiles(
+                    folderHTML,
+                    folder.url.href
+                );
+
+
+                discovered.push(...jsonFiles);
+
+
+            } catch (error) {
+
+                console.warn(
+                    "[ALL PROJECT INFORMATION] Could not scan folder:",
+                    folder.name,
+                    error
+                );
+
+            }
+
+        }
+
+
+        return discovered;
+
+    }
+
+
+    /* =====================================================
+       11. INDEPENDENT GITHUB FALLBACK
+
+       Uses the repository API directly.
+
+       Does not use the ProjectLoader scanner.
+    ===================================================== */
+
+    function getGitHubContentsURL(path) {
+
+        const encodedPath = path
+            .split("/")
+            .map(encodeURIComponent)
+            .join("/");
+
+
+        return (
+            "https://api.github.com/repos/" +
+            SETTINGS.GITHUB_OWNER + "/" +
+            SETTINGS.GITHUB_REPOSITORY +
+            "/contents/" + encodedPath +
+            "?ref=" +
+            encodeURIComponent(SETTINGS.GITHUB_BRANCH)
+        );
+
+    }
+
+
+    async function getGitHubContents(path) {
+
+        const response = await fetchText(
+            getGitHubContentsURL(path)
+        );
+
+
+        const entries = await response.json();
+
+
+        if (!Array.isArray(entries)) {
+
+            throw new Error(
+                "GitHub returned an invalid directory listing."
+            );
+
+        }
+
+
+        return entries;
+
+    }
+
+
+    async function scanGitHubDirectory() {
+
+        const projectFolders = await getGitHubContents(
+            SETTINGS.PROJECT_FOLDER
+        );
+
+
+        const folders = projectFolders.filter(entry =>
+
+            entry &&
+            entry.type === "dir" &&
+            entry.path
+
+        );
+
+
+        const discovered = [];
+
+
+        const results = await Promise.all(
+
+            folders.map(async folder => {
+
+                try {
+
+                    const entries = await getGitHubContents(
+                        folder.path
+                    );
+
+
+                    return entries
+                        .filter(file =>
+
+                            file &&
+                            file.type === "file" &&
+                            file.path &&
+                            /\.json$/i.test(file.name || "")
+
+                        )
+                        .map(file => ({
+
+                            filename: file.name,
+
+                            folder: folder.path,
+
+                            url: new URL(
+                                file.path
+                                    .split("/")
+                                    .map(encodeURIComponent)
+                                    .join("/"),
+                                getProjectDirectoryURL().origin + "/"
+                            ).href,
+
+                            downloadURL: file.download_url || null
+
+                        }));
+
+
+                } catch (error) {
+
+                    console.warn(
+                        "[ALL PROJECT INFORMATION] GitHub folder failed:",
+                        folder.path,
+                        error
+                    );
+
+                    return [];
+
+                }
+
+            })
+
+        );
+
+
+        results.forEach(files => {
+            discovered.push(...files);
+        });
+
+
+        return discovered;
+
+    }
+
+
+    /* =====================================================
+       12. DISCOVER FILES
+
+       LOCAL DIRECTORY FIRST.
+       GITHUB FALLBACK SECOND.
+
+       No card loader calls.
+    ===================================================== */
+
+    async function discoverFiles() {
+
+        let files = [];
+
+        let localError = null;
+
+
+        try {
+
+            files = await scanLocalDirectory();
+
+        } catch (error) {
+
+            localError = error;
+
+            console.warn(
+                "[ALL PROJECT INFORMATION] Local directory scan failed:",
+                error
+            );
+
+        }
+
+
+        if (files.length === 0) {
+
+            try {
+
+                files = await scanGitHubDirectory();
+
+            } catch (error) {
+
+                if (localError) {
+
+                    throw new Error(
+                        "Local scan failed: " +
+                        localError.message +
+                        " | GitHub scan failed: " +
+                        error.message
+                    );
+
+                }
+
+                throw error;
+
+            }
+
+        }
+
+
+        const unique = new Map();
+
+
+        files.forEach(file => {
+
+            if (!file.url) return;
+
+            if (!unique.has(file.url)) {
+
+                unique.set(file.url, file);
+
+            }
+
+        });
+
+
+        return Array.from(unique.values());
+
+    }
+
+
+    /* =====================================================
+       13. FETCH AND PARSE JSON
+
+       Each JSON file is fetched independently.
+    ===================================================== */
+
+    async function fetchJSON(file) {
+
+        const result = {
+
+            filename: file.filename,
+
+            folder: file.folder,
+
+            url: file.url,
+
+            success: false,
+
+            information: null,
+
+            error: null
+
+        };
+
+
+        try {
+
+            let response;
+
+
+            if (file.downloadURL) {
+
+                response = await fetchText(
+                    file.downloadURL
+                );
+
+            } else {
+
+                response = await fetchText(
+                    file.url
+                );
+
+            }
+
+
+            const rawText = await response.text();
+
+
+            if (!rawText.trim()) {
+
+                throw new Error(
+                    "The JSON file is empty."
+                );
+
+            }
+
+
+            try {
+
+                result.information = JSON.parse(
+                    rawText
+                );
+
+            } catch (error) {
+
+                throw new Error(
+                    "Invalid JSON: " + error.message
+                );
+
+            }
+
+
+            result.success = true;
+
+
+        } catch (error) {
+
+            result.error = error.message;
+
+            console.error(
+                "[ALL PROJECT INFORMATION] JSON fetch failed:",
+                file.url,
+                error
+            );
+
+        }
+
+
+        return result;
+
+    }
+
+
+    /* =====================================================
+       14. UPDATE FILE COUNTS
     ===================================================== */
 
     function updateCounts() {
+
+        if (!count) return;
+
 
         const successful = information.filter(
             item => item.success
         ).length;
 
+
         const failed = information.filter(
             item => !item.success
         ).length;
+
 
         count.textContent =
             `${information.length} files | ` +
@@ -169,28 +815,7 @@ window.AllProjectInformationDebug = (() => {
 
 
     /* =====================================================
-       07. DISPLAY STATUS
-    ===================================================== */
-
-    function displayStatus(message, type = "info") {
-
-        content.replaceChildren();
-
-        content.appendChild(
-            createElement(
-                "div",
-                `all-project-information-status ${type}`,
-                message
-            )
-        );
-
-        updateCounts();
-
-    }
-
-
-    /* =====================================================
-       08. FORMAT VALUES
+       15. VALUE TYPE
     ===================================================== */
 
     function getType(value) {
@@ -210,30 +835,11 @@ window.AllProjectInformationDebug = (() => {
     }
 
 
-    function formatPrimitive(value) {
-
-        if (typeof value === "string") {
-            return JSON.stringify(value);
-        }
-
-        if (value === null) {
-            return "null";
-        }
-
-        return String(value);
-
-    }
-
-
     /* =====================================================
-       09. RENDER COMPLETE JSON
+       16. RENDER COMPLETE JSON VALUES
     ===================================================== */
 
     function renderJSON(value, parent, depth = 0) {
-
-        /* -----------------------------------------
-           PRIMITIVE VALUES
-        ----------------------------------------- */
 
         if (
             value === null ||
@@ -241,34 +847,31 @@ window.AllProjectInformationDebug = (() => {
         ) {
 
             parent.appendChild(
-                createElement(
+                element(
                     "div",
                     "all-project-json-value",
-                    formatPrimitive(value)
+                    typeof value === "string"
+                        ? JSON.stringify(value)
+                        : String(value)
                 )
             );
 
             return;
+
         }
 
 
-        /* -----------------------------------------
-           OBJECT / ARRAY ENTRIES
-        ----------------------------------------- */
-
         const entries = Array.isArray(value)
+
             ? value.map((item, index) => [index, item])
+
             : Object.entries(value);
 
-
-        /* -----------------------------------------
-           EMPTY OBJECT / ARRAY
-        ----------------------------------------- */
 
         if (entries.length === 0) {
 
             parent.appendChild(
-                createElement(
+                element(
                     "div",
                     "all-project-json-empty",
                     Array.isArray(value)
@@ -278,31 +881,29 @@ window.AllProjectInformationDebug = (() => {
             );
 
             return;
+
         }
 
 
-        /* -----------------------------------------
-           RECURSIVE PROPERTY RENDERING
-        ----------------------------------------- */
+        entries.forEach(([key, childValue]) => {
 
-        for (const [key, childValue] of entries) {
-
-            const entry = createElement(
+            const details = element(
                 "details",
                 "all-project-json-entry"
             );
 
-            entry.open = depth === 0;
+
+            details.open = depth === 0;
 
 
-            const summary = createElement(
+            const summary = element(
                 "summary",
                 "all-project-json-summary"
             );
 
 
             summary.appendChild(
-                createElement(
+                element(
                     "span",
                     "all-project-json-key",
                     Array.isArray(value)
@@ -313,7 +914,7 @@ window.AllProjectInformationDebug = (() => {
 
 
             summary.appendChild(
-                createElement(
+                element(
                     "span",
                     "all-project-json-type",
                     getType(childValue)
@@ -321,10 +922,10 @@ window.AllProjectInformationDebug = (() => {
             );
 
 
-            entry.appendChild(summary);
+            details.appendChild(summary);
 
 
-            const childContainer = createElement(
+            const child = element(
                 "div",
                 "all-project-json-child"
             );
@@ -332,66 +933,60 @@ window.AllProjectInformationDebug = (() => {
 
             renderJSON(
                 childValue,
-                childContainer,
+                child,
                 depth + 1
             );
 
 
-            entry.appendChild(childContainer);
+            details.appendChild(child);
 
-            parent.appendChild(entry);
+            parent.appendChild(details);
 
-        }
+        });
 
     }
 
 
     /* =====================================================
-       10. CREATE ONE FILE INFORMATION SECTION
+       17. CREATE FILE DISPLAY
     ===================================================== */
 
-    function createFileSection(item, index) {
+    function createFileDisplay(file, index) {
 
-        const section = createElement(
+        const section = element(
             "section",
             "all-project-information-file"
         );
 
 
-        /* -----------------------------------------
-           FILE HEADER
-        ----------------------------------------- */
-
-        const details = createElement(
+        const details = element(
             "details",
             "all-project-information-details"
         );
 
-        details.open = false;
 
-
-        const summary = createElement(
+        const summary = element(
             "summary",
             "all-project-information-header"
         );
 
 
         summary.appendChild(
-            createElement(
+            element(
                 "strong",
                 "all-project-information-filename",
-                `${index + 1}. ${item.filename || "Unknown filename"}`
+                `${index + 1}. ${file.filename}`
             )
         );
 
 
         summary.appendChild(
-            createElement(
+            element(
                 "span",
-                item.success
+                file.success
                     ? "all-project-information-success"
                     : "all-project-information-failure",
-                item.success ? "SUCCESS" : "FAILED"
+                file.success ? "SUCCESS" : "FAILED"
             )
         );
 
@@ -399,109 +994,81 @@ window.AllProjectInformationDebug = (() => {
         details.appendChild(summary);
 
 
-        /* -----------------------------------------
-           FILE METADATA
-        ----------------------------------------- */
-
-        const metadata = createElement(
+        const metadata = element(
             "div",
             "all-project-information-metadata"
         );
 
 
-        const metadataRows = [
+        [
+            ["Filename", file.filename],
+            ["Folder", file.folder],
+            ["URL", file.url]
+        ].forEach(([label, value]) => {
 
-            ["Filename", item.filename],
-
-            ["Folder", item.folder],
-
-            ["URL", item.url],
-
-            ["Status", item.success ? "Successful" : "Failed"]
-
-        ];
-
-
-        metadataRows.forEach(([label, value]) => {
-
-            const row = createElement(
+            const row = element(
                 "div",
                 "all-project-information-metadata-row"
             );
 
-            row.appendChild(
-                createElement("strong", "", `${label}: `)
-            );
 
             row.appendChild(
-                createElement(
-                    "span",
-                    "",
-                    value ?? "Not supplied"
-                )
+                element("strong", "", label + ": ")
             );
+
+
+            row.appendChild(
+                element("span", "", value || "Not supplied")
+            );
+
 
             metadata.appendChild(row);
 
         });
 
 
-        section.appendChild(metadata);
+        details.appendChild(metadata);
 
 
-        /* -----------------------------------------
-           FAILED FILE
-        ----------------------------------------- */
+        if (!file.success) {
 
-        if (!item.success) {
-
-            metadata.appendChild(
-                createElement(
+            details.appendChild(
+                element(
                     "div",
                     "all-project-information-error",
-                    `ERROR: ${item.error || "Unknown error"}`
+                    "ERROR: " + file.error
                 )
             );
 
-            details.appendChild(section);
+        } else {
 
-            section.appendChild(details);
+            details.appendChild(
+                element(
+                    "h3",
+                    "all-project-information-json-title",
+                    "Complete JSON Information"
+                )
+            );
 
-            return section;
+
+            const json = element(
+                "div",
+                "all-project-information-json"
+            );
+
+
+            renderJSON(
+                file.information,
+                json
+            );
+
+
+            details.appendChild(json);
+
         }
 
 
-        /* -----------------------------------------
-           COMPLETE JSON INFORMATION
-        ----------------------------------------- */
-
-        const heading = createElement(
-            "h3",
-            "all-project-information-json-title",
-            "Complete JSON Information"
-        );
-
-
-        const jsonContainer = createElement(
-            "div",
-            "all-project-information-json"
-        );
-
-
-        renderJSON(
-            item.information,
-            jsonContainer
-        );
-
-
-        details.appendChild(metadata);
-
-        details.appendChild(heading);
-
-        details.appendChild(jsonContainer);
-
         section.appendChild(details);
-
 
         return section;
 
@@ -509,29 +1076,41 @@ window.AllProjectInformationDebug = (() => {
 
 
     /* =====================================================
-       11. SEARCH PROJECT FILES
+       18. SEARCH
     ===================================================== */
 
-    function matchesSearch(item) {
+    function matchesSearch(file) {
 
-        if (!searchText) {
-            return true;
+        if (!searchText) return true;
+
+
+        let jsonText = "";
+
+
+        try {
+
+            jsonText = JSON.stringify(
+                file.information
+            );
+
+        } catch {
+
+            jsonText = "";
+
         }
 
 
         const searchable = [
 
-            item.filename,
+            file.filename,
 
-            item.folder,
+            file.folder,
 
-            item.url,
+            file.url,
 
-            item.error,
+            file.error,
 
-            item.information === null
-                ? "null"
-                : JSON.stringify(item.information)
+            jsonText
 
         ].join(" ").toLowerCase();
 
@@ -544,37 +1123,57 @@ window.AllProjectInformationDebug = (() => {
 
 
     /* =====================================================
-       12. DISPLAY ALL PROJECT INFORMATION
+       19. DISPLAY MESSAGE
+    ===================================================== */
+
+    function showMessage(message, className = "") {
+
+        content.replaceChildren();
+
+        content.appendChild(
+            element(
+                "div",
+                "all-project-information-status " + className,
+                message
+            )
+        );
+
+        updateCounts();
+
+    }
+
+
+    /* =====================================================
+       20. RENDER INFORMATION AREA
+
+       Only modifies allProjectInformationContent.
     ===================================================== */
 
     function render() {
 
-        if (!content) {
-            return;
-        }
+        if (!content) return;
 
 
         if (loading) {
 
-            displayStatus(
-                "Loading all project JSON files..."
+            showMessage(
+                "Searching the project directory for JSON files..."
             );
 
             return;
+
         }
 
 
         if (information.length === 0) {
 
-            displayStatus(
-                "0 project files loaded. Waiting for ProjectInformationLoader."
+            showMessage(
+                "No project JSON files were found in the projects directory."
             );
 
             return;
+
         }
-
-
-        content.replaceChildren();
 
 
         const filtered = information.filter(
@@ -582,241 +1181,164 @@ window.AllProjectInformationDebug = (() => {
         );
 
 
+        content.replaceChildren();
+
         updateCounts();
 
 
         if (filtered.length === 0) {
 
-            displayStatus(
-                "No project files match your search."
+            showMessage(
+                "No project information matches your search."
             );
 
             return;
+
         }
 
 
-        filtered.forEach(item => {
-
-            const index = information.indexOf(item);
+        filtered.forEach(file => {
 
             content.appendChild(
-                createFileSection(item, index)
+                createFileDisplay(
+                    file,
+                    information.indexOf(file)
+                )
             );
 
         });
 
-
-        console.log(
-            "[ALL PROJECT INFORMATION DEBUG] DISPLAYED:",
-            {
-                total: information.length,
-                visible: filtered.length
-            }
-        );
-
     }
 
 
     /* =====================================================
-       13. RECEIVE LOADED INFORMATION
+       21. LOAD ALL INFORMATION
+
+       Completely independent scan and fetch.
     ===================================================== */
 
-    function setInformation(results) {
+    async function loadAll() {
 
-        if (!Array.isArray(results)) {
-
-            console.error(
-                "[ALL PROJECT INFORMATION DEBUG] Invalid information array.",
-                results
-            );
-
-            return;
-        }
+        if (loading) return;
 
 
-        information = results.slice();
-
-        loading = false;
-
-
-        console.log(
-            "[ALL PROJECT INFORMATION DEBUG] RECEIVED:",
-            information
-        );
-
-
-        render();
-
-    }
-
-
-    /* =====================================================
-       14. READ DIRECTLY FROM PROJECT INFORMATION LOADER
-    ===================================================== */
-
-    function loadFromInformationLoader() {
-
-        if (window.ProjectSlotsReady !== true) {
-
-            loading = true;
-            render();
-
-            if (!waitingForProjectSlots) {
-
-                waitingForProjectSlots = true;
-
-                window.addEventListener(
-                    "projectSlotsCreated",
-                    handleProjectSlotsCreated,
-                    { once: true }
-                );
-
-                window.addEventListener(
-                    "projectSlotsCreationFailed",
-                    handleProjectSlotsCreationFailed,
-                    { once: true }
-                );
-
-            }
-
-            return;
-
-        }
-
-        waitingForProjectSlots = false;
-
-        const loader = window.ProjectInformationLoader;
-
-
-        if (!loader) {
-
-            console.error(
-                "[ALL PROJECT INFORMATION DEBUG] ProjectInformationLoader is missing."
-            );
-
-            displayStatus(
-                "ProjectInformationLoader is not available.",
-                "error"
-            );
-
-            return;
-        }
-
-
-        const loaded = loader.getLoadedInformation();
-
-
-        if (loaded.length > 0) {
-
-            setInformation(loaded);
-
-            return;
-        }
-
-
-        const stored = loader.getStoredInformation();
-
-
-        if (
-            stored &&
-            Array.isArray(stored.information)
-        ) {
-
-            setInformation(
-                stored.information
-            );
-
-            return;
-        }
-
-
-        if (loader.isLoading()) {
-
-            loading = true;
-
-            render();
-
-            return;
-        }
-
+        const currentVersion = ++refreshVersion;
 
         loading = true;
 
+        information = [];
+
         render();
 
 
-        loader.loadAll().then(cache => {
+        try {
 
-            if (
-                !cache ||
-                !Array.isArray(cache.information)
-            ) {
+            /* FIND JSON FILES */
 
-                loading = false;
+            const files = await discoverFiles();
 
-                displayStatus(
-                    "ProjectInformationLoader could not load project information.",
-                    "error"
-                );
 
+            if (currentVersion !== refreshVersion) {
                 return;
             }
 
 
-            setInformation(
-                cache.information
+            if (files.length === 0) {
+
+                information = [];
+
+                loading = false;
+
+                render();
+
+                return;
+
+            }
+
+
+            /* FETCH ALL JSON FILES */
+
+            const results = await Promise.all(
+
+                files.map(file =>
+                    fetchJSON(file)
+                )
+
             );
 
-        }).catch(error => {
+
+            if (currentVersion !== refreshVersion) {
+                return;
+            }
+
+
+            information = results;
 
             loading = false;
 
-            displayStatus(
+
+            console.log(
+                "[ALL PROJECT INFORMATION] COMPLETE",
+                {
+                    filesFound: files.length,
+
+                    successful: results.filter(
+                        file => file.success
+                    ).length,
+
+                    failed: results.filter(
+                        file => !file.success
+                    ).length
+                }
+            );
+
+
+            render();
+
+
+        } catch (error) {
+
+            if (currentVersion !== refreshVersion) {
+                return;
+            }
+
+
+            information = [];
+
+            loading = false;
+
+
+            console.error(
+                "[ALL PROJECT INFORMATION] FAILED:",
+                error
+            );
+
+
+            showMessage(
+                "Could not load project information: " +
                 error.message,
                 "error"
             );
 
-        });
-
-    }
-
-    function handleProjectSlotsCreated() {
-
-        waitingForProjectSlots = false;
-        loadFromInformationLoader();
-
-    }
-
-    function handleProjectSlotsCreationFailed(event) {
-
-        waitingForProjectSlots = false;
-        loading = false;
-
-        const message =
-            event.detail?.message ||
-            "Project slots could not be created.";
-
-        displayStatus(message, "error");
+        }
 
     }
 
 
     /* =====================================================
-       15. SEARCH INPUT
+       22. SEARCH EVENT
     ===================================================== */
 
     function initializeSearch() {
 
-        if (!search) {
-            return;
-        }
+        if (!search) return;
 
 
         search.addEventListener(
             "input",
-            event => {
+            () => {
 
-                searchText = event.target.value;
+                searchText = search.value;
 
                 render();
 
@@ -827,20 +1349,18 @@ window.AllProjectInformationDebug = (() => {
 
 
     /* =====================================================
-       16. VISIBILITY TOGGLE
+       23. VISIBILITY TOGGLE
     ===================================================== */
 
     function initializeToggle() {
 
-        if (!toggle) {
-
-            panel.hidden = false;
-
-            return;
-        }
+        if (!toggle) return;
 
 
-        panel.hidden = false;
+        toggle.setAttribute(
+            "aria-expanded",
+            String(!panel.hidden)
+        );
 
 
         toggle.addEventListener(
@@ -861,16 +1381,35 @@ window.AllProjectInformationDebug = (() => {
 
 
     /* =====================================================
-       17. INITIALIZATION
+       24. REFRESH BUTTON
+    ===================================================== */
+
+    function initializeRefresh() {
+
+        if (!refreshButton) return;
+
+
+        refreshButton.addEventListener(
+            "click",
+            () => {
+
+                if (loading) return;
+
+                loadAll();
+
+            }
+        );
+
+    }
+
+
+    /* =====================================================
+       25. INITIALIZE
     ===================================================== */
 
     function initialize() {
 
-        if (initialized) {
-            return;
-        }
-
-        initialized = true;
+        if (initialized) return;
 
 
         if (!initializeElements()) {
@@ -878,39 +1417,39 @@ window.AllProjectInformationDebug = (() => {
         }
 
 
+        initialized = true;
+
+
         initializeSearch();
 
         initializeToggle();
 
-
-        loading = true;
-
-        render();
+        initializeRefresh();
 
 
-        loadFromInformationLoader();
+        loadAll();
 
 
         console.log(
-            "[ALL PROJECT INFORMATION DEBUG] INITIALIZED."
+            "[ALL PROJECT INFORMATION] Initialized independently."
         );
 
     }
 
 
     /* =====================================================
-       18. PUBLIC API
+       26. PUBLIC API
     ===================================================== */
 
     return Object.freeze({
 
         initialize,
 
+        loadAll,
+
+        refresh: loadAll,
+
         render,
-
-        setInformation,
-
-        loadFromInformationLoader,
 
         getInformation() {
             return information.slice();
@@ -918,6 +1457,10 @@ window.AllProjectInformationDebug = (() => {
 
         getTotalFiles() {
             return information.length;
+        },
+
+        isLoading() {
+            return loading;
         }
 
     });
@@ -926,34 +1469,51 @@ window.AllProjectInformationDebug = (() => {
 
 
 /* =========================================================
-   19. START
+   27. START INFORMATION VIEWER
+
+   Waits only for its own HTML component.
+
+   Does not wait for project card slots.
 ========================================================= */
 
-function startAllProjectInformationDebug() {
+function startAllProjectInformation() {
 
-    if (document.getElementById("allProjectInformation")) {
+    if (
+        document.getElementById(
+            "allProjectInformation"
+        )
+    ) {
+
         window.AllProjectInformationDebug.initialize();
+
         return;
+
     }
+
 
     window.addEventListener(
         "allProjectInformationLoaded",
-        () => window.AllProjectInformationDebug.initialize(),
+        () => {
+
+            window.AllProjectInformationDebug.initialize();
+
+        },
         { once: true }
     );
 
 }
 
+
 if (document.readyState === "loading") {
 
     document.addEventListener(
         "DOMContentLoaded",
-        startAllProjectInformationDebug,
+        startAllProjectInformation,
         { once: true }
     );
 
 } else {
 
-    startAllProjectInformationDebug();
+    startAllProjectInformation();
 
 }
