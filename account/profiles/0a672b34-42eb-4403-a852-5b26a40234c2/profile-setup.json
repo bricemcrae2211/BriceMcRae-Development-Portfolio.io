@@ -1,0 +1,15 @@
+{
+    "version": 1,
+    "accountId": "0a672b34-42eb-4403-a852-5b26a40234c2",
+    "profilePicture": {
+        "folder": "profile-picture",
+        "file": "profile-picture.png",
+        "path": "profile-picture/profile-picture.png",
+        "isDefault": true
+    },
+    "profileSetup": {
+        "initialized": true,
+        "createdAt": "2026-12-04T19:08:07.888Z",
+        "completed": true
+    }
+}
