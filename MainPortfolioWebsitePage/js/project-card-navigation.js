@@ -9,16 +9,18 @@
        RESPONSIBILITIES:
        01. Listen for the View Game button click.
        02. Ask ProjectCardURLLoader to build the URL.
-       03. Display navigation debug information.
-       04. Navigate the parent page to the destination.
+       03. Save the selected project to local storage.
+       04. Display navigation debug information.
+       05. Navigate the parent page.
 
        DOES NOT:
-       - Read project JSON directly.
+       - Fetch project JSON directly.
        - Build query parameters.
-       - Gather card information.
        - Create debug windows.
-       - Fetch project JSON.
+       - Clear selected project information.
     ===================================================== */
+
+    const STORAGE_KEY = "selectedProjectInformation";
 
     let navigationInProgress = false;
     let buttonClickListenerInstalled = false;
@@ -78,9 +80,254 @@
 
 
     /* =====================================================
-       NAVIGATE TO GAME PAGE
+       GET PROJECT FILENAME
+    ===================================================== */
 
-       URL creation is handled by ProjectCardURLLoader.
+    function getProjectFilename(result) {
+
+        if (result.information?.filename) {
+            return result.information.filename;
+        }
+
+        try {
+
+            return new URL(
+                result.jsonURL
+            ).pathname.split("/").pop() || "";
+
+        } catch (error) {
+
+            return "";
+        }
+    }
+
+
+    /* =====================================================
+       SAVE SELECTED PROJECT
+
+       Uses the actual project ID returned by
+       ProjectCardURLLoader.
+
+       Storage key:
+       selectedProjectInformation
+    ===================================================== */
+
+    function saveSelectedProject(result) {
+
+        if (!result || typeof result !== "object") {
+            throw new Error(
+                "PROJECT INFORMATION WAS NOT SUPPLIED."
+            );
+        }
+
+        const project = result.project;
+
+        const projectID = String(
+            result.projectID || ""
+        ).trim();
+
+        if (!projectID) {
+            throw new Error(
+                "CANNOT SAVE SELECTED PROJECT.\n\n" +
+                "The actual project ID is missing."
+            );
+        }
+
+        if (
+            !project ||
+            typeof project !== "object" ||
+            Array.isArray(project)
+        ) {
+            throw new Error(
+                "CANNOT SAVE SELECTED PROJECT.\n\n" +
+                "The project JSON is invalid."
+            );
+        }
+
+        if (
+            typeof result.jsonURL !== "string" ||
+            !result.jsonURL.trim()
+        ) {
+            throw new Error(
+                "CANNOT SAVE SELECTED PROJECT.\n\n" +
+                "The project JSON URL is missing."
+            );
+        }
+
+        const information =
+            result.information || {};
+
+        const button =
+            information.button || {};
+
+        const card =
+            information.card || {};
+
+        const filename =
+            getProjectFilename(result);
+
+        const selectedProject = {
+
+            success: true,
+
+            version: 1,
+
+            selectedAt: new Date().toISOString(),
+
+            totalProjects: null,
+
+            button: {
+
+                id: button.id || null,
+
+                number: button.number ?? null,
+
+                name: button.name || "View Game"
+
+            },
+
+            card: {
+
+                id: card.id || null,
+
+                number: card.number ?? null,
+
+                gridPosition: card.gridPosition ?? null,
+
+                originalOrder: card.originalOrder ?? null,
+
+                masonryColumn: card.masonryColumn ?? null,
+
+                positionInColumn: card.positionInColumn ?? null
+
+            },
+
+            projectMetadata: {
+
+                id: projectID,
+
+                title:
+                    project.projectTitle ||
+                    project.title ||
+                    project.name ||
+                    filename
+
+            },
+
+            jsonFile: {
+
+                name: filename,
+
+                path: result.jsonURL
+
+            },
+
+            project: project,
+
+            pageInformation: {
+
+                destination: result.destination,
+
+                projectID: projectID
+
+            },
+
+            transferReport: {
+
+                saved: true,
+
+                storageKey: STORAGE_KEY,
+
+                projectID: projectID,
+
+                jsonURL: result.jsonURL
+
+            },
+
+            completeSavedRecord: {
+
+                projectID: projectID,
+
+                filename: filename,
+
+                buttonNumber: button.number ?? null,
+
+                cardNumber: card.number ?? null
+
+            }
+
+        };
+
+
+        /* =============================================
+           SAVE TO LOCAL STORAGE
+        ============================================= */
+
+        try {
+
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(selectedProject)
+            );
+
+        } catch (error) {
+
+            throw new Error(
+                "FAILED TO SAVE THE SELECTED PROJECT TO LOCAL STORAGE.\n\n" +
+                error.message
+            );
+        }
+
+
+        /* =============================================
+           VERIFY SAVED INFORMATION
+        ============================================= */
+
+        let savedProject;
+
+        try {
+
+            savedProject = JSON.parse(
+                localStorage.getItem(STORAGE_KEY)
+            );
+
+        } catch (error) {
+
+            throw new Error(
+                "THE SAVED PROJECT COULD NOT BE VERIFIED."
+            );
+        }
+
+        if (
+            !savedProject ||
+            savedProject.projectMetadata?.id !== projectID
+        ) {
+            throw new Error(
+                "THE SAVED PROJECT ID DOES NOT MATCH THE LOADED PROJECT ID."
+            );
+        }
+
+        logDebug(
+            "SELECTED PROJECT SAVED SUCCESSFULLY.",
+            {
+                storageKey: STORAGE_KEY,
+
+                projectID: projectID,
+
+                projectTitle:
+                    savedProject.projectMetadata.title,
+
+                jsonURL:
+                    savedProject.jsonFile.path
+            }
+        );
+
+        return savedProject;
+    }
+
+
+    /* =====================================================
+       NAVIGATE TO GAME PAGE
     ===================================================== */
 
     function navigateToGamePage(button) {
@@ -105,12 +352,12 @@
                GET URL LOADER
             ============================================= */
 
-            const urlLoader = window.ProjectCardURLLoader;
+            const urlLoader =
+                window.ProjectCardURLLoader;
 
             if (!urlLoader) {
                 throw new Error(
-                    "PROJECT CARD URL LOADER NOT FOUND.\n\n" +
-                    "Expected window.ProjectCardURLLoader."
+                    "PROJECT CARD URL LOADER NOT FOUND."
                 );
             }
 
@@ -118,13 +365,13 @@
                 typeof urlLoader.createDestination !== "function"
             ) {
                 throw new Error(
-                    "ProjectCardURLLoader.createDestination() is unavailable."
+                    "ProjectCardURLLoader.createDestination() IS UNAVAILABLE."
                 );
             }
 
 
             /* =============================================
-               GET COMPLETED DESTINATION URL
+               CREATE DESTINATION
             ============================================= */
 
             const result =
@@ -142,10 +389,18 @@
 
 
             /* =============================================
-               DEBUG REPORT
+               SAVE SELECTED PROJECT
 
-               Debug only. Navigation does not depend on
-               the debug window being enabled.
+               IMPORTANT:
+               This happens BEFORE navigation.
+            ============================================= */
+
+            const savedProject =
+                saveSelectedProject(result);
+
+
+            /* =============================================
+               DEBUG REPORT
             ============================================= */
 
             const report = [
@@ -162,11 +417,19 @@
 
                 "PROJECT DATA FOUND: YES",
 
+                "PROJECT SAVED TO LOCAL STORAGE: YES",
+
                 "",
 
-                "PROJECT ID:",
+                "STORAGE KEY:",
 
-                result.projectID,
+                STORAGE_KEY,
+
+                "",
+
+                "SAVED PROJECT ID:",
+
+                savedProject.projectMetadata.id,
 
                 "",
 
@@ -178,12 +441,7 @@
 
                 "PROJECT JSON TITLE:",
 
-                String(
-                    result.project?.projectTitle ||
-                    result.project?.title ||
-                    result.project?.name ||
-                    "Not supplied"
-                ),
+                savedProject.projectMetadata.title,
 
                 "",
 
@@ -207,12 +465,6 @@
 
                 "",
 
-                "JSON FILENAME:",
-
-                result.information.filename || "Not supplied",
-
-                "",
-
                 "DESTINATION URL:",
 
                 result.destination,
@@ -221,11 +473,11 @@
 
                 "PROJECT JSON FETCHED AGAIN: NO",
 
-                "LOCAL STORAGE: NOT USED",
-
-                "SESSION STORAGE: NOT USED",
-
                 "PROJECT INFORMATION CACHE: NOT USED",
+
+                "",
+
+                "LOCAL STORAGE SAVE: VERIFIED",
 
                 "",
 
@@ -237,14 +489,12 @@
 
             getDebug()?.showMessage(
                 report.join("\n"),
-                "Project Data Found - Opening Game Page"
+                "Project Saved - Opening Game Page"
             );
 
 
             /* =============================================
                NAVIGATE PARENT PAGE
-
-               This is the only navigation operation.
             ============================================= */
 
             window.parent.location.assign(
@@ -316,9 +566,6 @@
 
     /* =====================================================
        PROJECT DATA LOADED EVENT
-
-       Navigation does not load the data.
-       This event is only used for debug logging.
     ===================================================== */
 
     document.addEventListener(
@@ -344,9 +591,6 @@
 
     /* =====================================================
        PROJECT DATA FAILED EVENT
-
-       Navigation does not handle JSON loading.
-       This only reports the existing loader's failure.
     ===================================================== */
 
     document.addEventListener(
@@ -405,9 +649,11 @@
             "[data-view-game-button]"
         );
 
-        const urlLoader = window.ProjectCardURLLoader;
+        const urlLoader =
+            window.ProjectCardURLLoader;
 
-        const dataAPI = window.ProjectCardData;
+        const dataAPI =
+            window.ProjectCardData;
 
         logDebug(
             "PROJECT CARD NAVIGATION INITIALIZED.",
@@ -426,6 +672,7 @@
 
                 destination:
                     urlLoader?.getGamePageURL?.() || null
+
             }
         );
     }
@@ -462,9 +709,24 @@
 
     window.showProjectCardNavigationDebug = function() {
 
-        const urlLoader = window.ProjectCardURLLoader;
+        const urlLoader =
+            window.ProjectCardURLLoader;
 
-        const api = window.ProjectCardData;
+        const api =
+            window.ProjectCardData;
+
+        let savedProject = null;
+
+        try {
+
+            savedProject = JSON.parse(
+                localStorage.getItem(STORAGE_KEY)
+            );
+
+        } catch (error) {
+
+            savedProject = null;
+        }
 
         const report = {
 
@@ -485,24 +747,16 @@
             projectJSONLoaded:
                 Boolean(api?.isLoaded?.()),
 
+            selectedProjectSaved:
+                Boolean(savedProject),
+
+            savedProjectID:
+                savedProject?.projectMetadata?.id || null,
+
             destination:
                 urlLoader?.getGamePageURL?.() || null
+
         };
-
-        if (api) {
-
-            report.loaderData = {
-
-                isLoaded:
-                    api.isLoaded?.() ?? false,
-
-                attempts:
-                    api.getAttempts?.() ?? null,
-
-                jsonURL:
-                    api.getJSONURL?.() ?? null
-            };
-        }
 
         getDebug()?.showMessage(
             JSON.stringify(report, null, 4),
