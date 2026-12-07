@@ -1,21 +1,11 @@
 {
     "projects": [
         {
-            "name": "AnchorBound",
-            "folder": "AnchorBound/",
-            "jsonFiles": []
-        },
-        {
             "name": "AnchorRouglike",
             "folder": "AnchorRouglike/",
             "jsonFiles": [
                 "project.json"
             ]
-        },
-        {
-            "name": "maintain-project-index",
-            "folder": "maintain-project-index/",
-            "jsonFiles": []
         }
     ]
 }
