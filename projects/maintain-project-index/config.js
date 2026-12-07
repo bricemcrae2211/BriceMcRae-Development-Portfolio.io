@@ -3,55 +3,48 @@
 
 /* =========================================================
    PROJECT INDEX CONFIGURATION
-
-   GITHUB-BASED PROJECT DISCOVERY
-
-   No local server required.
+   GITHUB REST API
 ========================================================= */
 
-const GITHUB_OWNER = "bricemcrae2211";
-
-const GITHUB_REPOSITORY =
-    "BriceMcRae-Development-Portfolio.io";
-
-const GITHUB_BRANCH = "main";
-
+const OWNER = "bricemcrae2211";
+const REPOSITORY = "BriceMcRae-Development-Portfolio.io";
+const BRANCH = "main";
 const PROJECTS_PATH = "projects";
 
-const PROJECTS_DIRECTORY_API =
-    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPOSITORY}/contents/${PROJECTS_PATH}?ref=${GITHUB_BRANCH}`;
+const API_ROOT = "https://api.github.com";
+
+const ENCODED_PROJECTS_PATH = PROJECTS_PATH
+    .split("/")
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join("/");
+
+const PROJECTS_API_URL =
+    `${API_ROOT}/repos/${OWNER}/${REPOSITORY}/contents/` +
+    `${ENCODED_PROJECTS_PATH}?ref=${encodeURIComponent(BRANCH)}`;
 
 export const CONFIG = Object.freeze({
 
-    /* =========================================
-       PROJECT DISCOVERY
-    ========================================= */
+    /* PROJECT DISCOVERY */
 
-    projectsDirectoryURL: PROJECTS_DIRECTORY_API,
-
+    projectsDirectoryURL: PROJECTS_API_URL,
     projectsDirectoryPath: PROJECTS_PATH,
 
     requiredJSONFilename: "project.json",
 
     scanDepth: 1,
-
     recursiveScanning: false,
 
-    folderRule: "GitHub API entries with type dir are project folders.",
+    folderRule: "GitHub API entry type dir identifies a directory.",
+    fileRule: "GitHub API entry type file identifies a file.",
 
-    fileRule: "GitHub API entries with type file are files.",
-
-    /* =========================================
-       AUTOMATIC REFRESH
-    ========================================= */
+    /* AUTOMATIC REFRESH */
 
     schedule: {
         intervalMinutes: 30
     },
 
-    /* =========================================
-       LOCAL REFRESH STORAGE
-    ========================================= */
+    /* LOCAL STORAGE */
 
     storage: {
         lastRefreshKey: "projectIndexLastSuccessfulRefresh",
@@ -59,26 +52,22 @@ export const CONFIG = Object.freeze({
         lockDurationMs: 5 * 60 * 1000
     },
 
-    /* =========================================
-       GITHUB REPOSITORY
-    ========================================= */
+    /* GITHUB */
 
     github: {
 
-        owner: GITHUB_OWNER,
-
-        repository: GITHUB_REPOSITORY,
-
-        branch: GITHUB_BRANCH,
+        owner: OWNER,
+        repository: REPOSITORY,
+        branch: BRANCH,
 
         projectsPath: PROJECTS_PATH,
 
         filePath: "projects/project-index.json",
 
-        apiRoot: "https://api.github.com",
+        apiRoot: API_ROOT,
 
         repositoryURL:
-            `https://github.com/${GITHUB_OWNER}/${GITHUB_REPOSITORY}`,
+            `https://github.com/${OWNER}/${REPOSITORY}`,
 
         tokenRetrieverURL:
             new URL(

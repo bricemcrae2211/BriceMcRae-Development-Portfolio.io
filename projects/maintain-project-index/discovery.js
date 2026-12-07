@@ -4,61 +4,74 @@
 import { CONFIG } from "./config.js";
 import { log } from "./logging.js";
 
-const API_ROOT = "https://api.github.com";
+/* =========================================================
+   PROJECT FOLDER DISCOVERY
 
-function getProjectsAPIURL() {
-    const { owner, repository, branch } = CONFIG.github;
+   Reads direct project folders from GitHub.
 
-    const path = (CONFIG.github.projectsPath || "projects")
-        .split("/")
-        .filter(Boolean)
-        .map(encodeURIComponent)
-        .join("/");
+   DOES NOT USE:
+   - GitHub Pages directory listings
+   - Apache directory listings
+   - Local Node server
+   - Recursive folder scanning
+========================================================= */
 
-    return `${API_ROOT}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/contents/${path}?ref=${encodeURIComponent(branch)}`;
-}
+async function requestGitHubDirectory(url) {
 
-async function getGitHubDirectory(url) {
     const response = await fetch(url, {
         method: "GET",
+
         headers: {
             Accept: "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28"
         },
+
         cache: "no-store"
     });
 
     if (!response.ok) {
-        let details = "";
+
+        let message = "";
 
         try {
             const result = await response.json();
-            details = result.message || "";
+            message = result.message || "";
         } catch {}
 
         throw new Error(
             `GitHub projects directory request failed: HTTP ${response.status}` +
-            (details ? ` - ${details}` : "")
+            (message ? ` - ${message}` : "")
         );
     }
 
-    const data = await response.json();
+    const entries = await response.json();
 
-    if (!Array.isArray(data)) {
-        throw new Error("GitHub returned an invalid projects directory listing.");
+    if (!Array.isArray(entries)) {
+        throw new Error(
+            "GitHub did not return a valid directory listing."
+        );
     }
 
-    return data;
+    return entries;
 }
 
 export async function discoverProjectFolders(results) {
 
-    const rootURL = getProjectsAPIURL();
+    const apiURL = CONFIG.projectsDirectoryURL;
 
-    log(results, "CONNECTING TO GITHUB REST API.");
-    log(results, `GITHUB PROJECTS DIRECTORY: ${rootURL}`);
+    results.projectsDirectory = apiURL;
+    results.projectsDirectoryPath =
+        CONFIG.projectsDirectoryPath;
 
-    const entries = await getGitHubDirectory(rootURL);
+    log(results, "PROJECT DISCOVERY METHOD: GITHUB REST API");
+    log(results, `GITHUB PROJECTS API: ${apiURL}`);
+
+    log(
+        results,
+        "READING DIRECT PROJECT FOLDERS FROM GITHUB."
+    );
+
+    const entries = await requestGitHubDirectory(apiURL);
 
     const folders = entries
         .filter(entry =>
@@ -67,21 +80,48 @@ export async function discoverProjectFolders(results) {
             typeof entry.path === "string"
         )
         .map(entry => ({
+
             name: entry.name,
+
             path: entry.path,
+
             url: entry.html_url || "",
+
             apiURL: entry.url || "",
+
             discoveredFromListing: true
+
         }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) =>
+            a.name.localeCompare(b.name)
+        );
 
     results.projectFolders = folders;
 
-    log(results, `GITHUB DIRECTORY ENTRIES: ${entries.length}`);
-    log(results, `DIRECT PROJECT FOLDERS DISCOVERED: ${folders.length}`);
+    log(results, `TOTAL GITHUB ENTRIES: ${entries.length}`);
+
+    log(
+        results,
+        `DIRECT PROJECT FOLDERS FOUND: ${folders.length}`
+    );
+
+    for (const folder of folders) {
+
+        log(
+            results,
+            `PROJECT FOLDER FOUND: ${folder.name}`
+        );
+
+    }
 
     if (!folders.length) {
-        log(results, "NO PROJECT DIRECTORIES WERE FOUND.", "WARNING");
+
+        log(
+            results,
+            "NO DIRECT PROJECT FOLDERS FOUND.",
+            "WARNING"
+        );
+
     }
 
     return folders;
