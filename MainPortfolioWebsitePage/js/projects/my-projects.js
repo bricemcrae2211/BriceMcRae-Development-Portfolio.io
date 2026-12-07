@@ -330,8 +330,11 @@
         frame.className = className;
 
         frame.title = title;
+frame.style.border = "none";
+frame.style.outline = "none";
+frame.style.boxShadow = "none";
 
-        frame.src = "about:blank";
+frame.src = "about:blank";
 
         frame.dataset.cardNumber =
             String(cardNumber);

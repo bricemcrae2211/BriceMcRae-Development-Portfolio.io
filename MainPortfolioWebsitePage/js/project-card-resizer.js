@@ -15,7 +15,7 @@
        SETTINGS
     ========================================= */
 
-    const SLOT_IFRAME_EXTRA_HEIGHT = 10;
+    const SLOT_IFRAME_EXTRA_HEIGHT = 3;
 
 
     /* =========================================
