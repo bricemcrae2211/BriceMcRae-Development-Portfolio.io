@@ -1,26 +1,3 @@
-
 {
-    "projects": [
-        {
-            "name": "AnchorRouglike",
-            "folder": "AnchorRouglike/",
-            "jsonFiles": [
-                "project.json"
-            ]
-        },
-        {
-            "name": "AnchorRouglike copy",
-            "folder": "AnchorRouglike copy/",
-            "jsonFiles": [
-                "project.json"
-            ]
-        },
-        {
-            "name": "AnchorRouglike copy 2",
-            "folder": "AnchorRouglike copy 2/",
-            "jsonFiles": [
-                "project.json"
-            ]
-        }
-    ]
+    "projects": []
 }
