@@ -6,6 +6,18 @@
             "jsonFiles": [
                 "project.json"
             ]
+        },
+        {
+            "name": "maintain-project-index",
+            "folder": "maintain-project-index/",
+            "jsonFiles": []
+        },
+        {
+            "name": "Project Z",
+            "folder": "Project Z/",
+            "jsonFiles": [
+                "project.json"
+            ]
         }
     ]
 }
