@@ -15,6 +15,13 @@
             ]
         },
         {
+            "name": "AnchorRouglike copy 10",
+            "folder": "AnchorRouglike copy 10/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
             "name": "AnchorRouglike copy 2",
             "folder": "AnchorRouglike copy 2/",
             "jsonFiles": [
