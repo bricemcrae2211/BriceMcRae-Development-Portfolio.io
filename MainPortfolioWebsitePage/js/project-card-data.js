@@ -5,63 +5,257 @@
    PROJECT CARD DATA
 
    PURPOSE:
-   01. Read the existing project JSON cache.
-   02. Identify the JSON belonging to this iframe.
-   03. Match the JSON using the parent card's filename.
-   04. Fill the card's existing HTML fields.
-   05. Fill tags and platforms.
-   06. Fill project links.
-   07. Update card metadata.
-   08. Hide empty information sections.
-
-   IMPORTANT:
-   This script does NOT load project images.
-   Project images are handled by:
-   project-card-image-loader.js
+   01. Identify this card's exact JSON URL.
+   02. Fetch the actual JSON file directly.
+   03. Read the latest JSON information.
+   04. Match information using the exact URL assigned
+       by ProjectSlotMaker.
+   05. Fill the card's existing HTML fields.
+   06. Fill tags and platforms.
+   07. Fill project links.
+   08. Update card metadata.
+   09. Hide empty information sections.
+   10. Notify other card scripts when loading completes.
 
    DATA SOURCE:
-   projectInformationPageCache
+   Actual project JSON files.
+
+   IMPORTANT:
+   - NO projectInformationPageCache.
+   - NO localStorage.
+   - NO sessionStorage.
+   - NO cached project information.
+   - NO filename-only matching.
+   - NO project-name matching.
+   - NO GitHub API.
+   - NO project image loading.
+   - NO directory discovery.
+
+   JSON IDENTIFICATION:
+   ProjectSlotMaker supplies:
+   iframe.dataset.projectPath
+
+   Each card fetches ONLY its assigned JSON URL.
+
+   FETCH:
+   cache: no-store
 ========================================================= */
 
 (() => {
 
-    const STORAGE_KEY = "projectInformationPageCache";
+    /* =====================================================
+       SETTINGS
+    ===================================================== */
 
-    const card = document.querySelector("[data-project-card]");
+    const SETTINGS = Object.freeze({
+
+        MAX_ATTEMPTS: 80,
+
+        RETRY_DELAY: 250,
+
+        FETCH_CACHE: "no-store"
+
+    });
+
+
+    /* =====================================================
+       ELEMENT REFERENCES
+    ===================================================== */
+
+    const card = document.querySelector(
+        "[data-project-card]"
+    );
 
     if (!card) {
-        console.error("[ProjectCardData] Card element not found.");
+
+        console.error(
+            "[ProjectCardData] Card element not found."
+        );
+
         return;
+
     }
 
+
+    /* =====================================================
+       PRIVATE STATE
+    ===================================================== */
+
     let loaded = false;
+
+    let loading = false;
+
     let attempts = 0;
 
-    const MAX_ATTEMPTS = 80;
-    const RETRY_DELAY = 250;
+    let retryTimer = null;
+
+    let loadedProject = null;
+
+    let loadedRecord = null;
 
 
     /* =====================================================
        PATH HELPERS
     ===================================================== */
 
-    function normalizePath(value) {
+    function normalizeURL(value) {
 
-        return String(value || "")
-            .replace(/\\/g, "/")
-            .split("?")[0]
-            .split("#")[0]
-            .replace(/\/+/g, "/")
-            .replace(/\/$/, "");
+        if (
+            typeof value !== "string" ||
+            !value.trim()
+        ) {
+            return "";
+        }
+
+        try {
+
+            const url = new URL(
+                value.trim(),
+                document.baseURI
+            );
+
+            if (
+                url.protocol !== "http:" &&
+                url.protocol !== "https:"
+            ) {
+                return "";
+            }
+
+            url.hash = "";
+
+            return url.href;
+
+        } catch (error) {
+
+            console.error(
+                "[ProjectCardData] Invalid JSON URL.",
+                value,
+                error
+            );
+
+            return "";
+
+        }
 
     }
 
 
     function getFilename(value) {
 
-        const path = normalizePath(value);
+        const url = normalizeURL(value);
 
-        return path.split("/").pop() || "";
+        if (!url) {
+            return "";
+        }
+
+        try {
+
+            return new URL(url)
+                .pathname
+                .split("/")
+                .pop() || "";
+
+        } catch {
+
+            return "";
+
+        }
+
+    }
+
+
+    /* =====================================================
+       IDENTIFY THIS CARD'S JSON FILE
+
+       ProjectSlotMaker supplies the exact URL.
+
+       Priority:
+       01. Card iframe.
+       02. Project group.
+       03. Card container.
+
+       No filename matching.
+    ===================================================== */
+
+    function getCardJSONFile() {
+
+        try {
+
+            const frame = window.frameElement;
+
+            if (!frame) {
+
+                console.error(
+                    "[ProjectCardData] This page is not inside a project iframe."
+                );
+
+                return "";
+
+            }
+
+            const wrapper = frame.closest(
+                ".projectGroup"
+            );
+
+            const cardContainer = frame.closest(
+                ".projectCardContainer"
+            );
+
+            const candidates = [
+
+                frame.dataset.projectPath,
+
+                frame.dataset.jsonPath,
+
+                frame.dataset.jsonFile,
+
+                wrapper?.dataset.projectPath,
+
+                wrapper?.dataset.jsonFile,
+
+                cardContainer?.dataset.projectPath
+
+            ];
+
+            for (const candidate of candidates) {
+
+                const normalized = normalizeURL(candidate);
+
+                if (normalized) {
+                    return normalized;
+                }
+
+            }
+
+            console.error(
+                "[ProjectCardData] No JSON URL was assigned to this card.",
+                {
+                    frameDataset: {
+                        ...frame.dataset
+                    },
+
+                    wrapperDataset: wrapper
+                        ? { ...wrapper.dataset }
+                        : null,
+
+                    cardContainerDataset: cardContainer
+                        ? { ...cardContainer.dataset }
+                        : null
+                }
+            );
+
+            return "";
+
+        } catch (error) {
+
+            console.error(
+                "[ProjectCardData] Could not identify card JSON file.",
+                error
+            );
+
+            return "";
+
+        }
 
     }
 
@@ -72,26 +266,32 @@
 
     function getNestedValue(object, path) {
 
-        return path.split(".").reduce((current, key) => {
+        return path.split(".").reduce(
+            (current, key) => {
 
-            if (
-                current === null ||
-                current === undefined ||
-                typeof current !== "object"
-            ) {
-                return undefined;
-            }
+                if (
+                    current === null ||
+                    current === undefined ||
+                    typeof current !== "object"
+                ) {
+                    return undefined;
+                }
 
-            return current[key];
+                return current[key];
 
-        }, object);
+            },
+            object
+        );
 
     }
 
 
     function toText(value) {
 
-        if (value === null || value === undefined) {
+        if (
+            value === null ||
+            value === undefined
+        ) {
             return "";
         }
 
@@ -122,7 +322,9 @@
 
                     const text = toText(item);
 
-                    return text ? `${key}: ${text}` : "";
+                    return text
+                        ? `${key}: ${text}`
+                        : "";
 
                 })
                 .filter(Boolean)
@@ -136,186 +338,83 @@
 
 
     /* =====================================================
-       IDENTIFY THIS CARD'S JSON FILE
+       FETCH THE ACTUAL PROJECT JSON
+
+       Every card fetches its own assigned JSON file.
+
+       NO CACHE STORAGE.
+       NO SHARED CACHE.
+       NO LOCALSTORAGE.
+
+       cache: no-store requests the current server file
+       instead of relying on the browser's HTTP cache.
     ===================================================== */
 
-    function getCardJSONFile() {
-
-        try {
-
-            const frame = window.frameElement;
-
-            if (!frame) {
-                return "";
-            }
-
-            const wrapper = frame.closest(".projectGroup");
-
-            return (
-                frame.dataset.projectPath ||
-                frame.dataset.jsonFile ||
-                wrapper?.dataset.projectPath ||
-                wrapper?.dataset.jsonFile ||
-                wrapper?.dataset.filename ||
-                ""
-            );
-
-        } catch (error) {
-
-            console.error(
-                "[ProjectCardData] Could not identify JSON file.",
-                error
-            );
-
-            return "";
-
-        }
-
-    }
-
-
-    /* =====================================================
-       READ PROJECT INFORMATION CACHE
-    ===================================================== */
-
-    function readCache() {
-
-        try {
-
-            if (
-                window.parent.ProjectInformationLoader &&
-                typeof window.parent.ProjectInformationLoader
-                    .getStoredInformation === "function"
-            ) {
-
-                const stored =
-                    window.parent.ProjectInformationLoader
-                        .getStoredInformation();
-
-                if (Array.isArray(stored)) {
-                    return { information: stored };
-                }
-
-                if (
-                    stored &&
-                    Array.isArray(stored.information)
-                ) {
-                    return stored;
-                }
-
-            }
-
-        } catch (error) {
-
-            console.warn(
-                "[ProjectCardData] Parent loader unavailable.",
-                error
-            );
-
-        }
-
-
-        try {
-
-            const storage =
-                window.parent.localStorage.getItem(STORAGE_KEY);
-
-            if (!storage) {
-                return null;
-            }
-
-            const cache = JSON.parse(storage);
-
-            if (Array.isArray(cache)) {
-                return { information: cache };
-            }
-
-            if (
-                cache &&
-                Array.isArray(cache.information)
-            ) {
-                return cache;
-            }
-
-            console.error(
-                "[ProjectCardData] Invalid project cache.",
-                cache
-            );
-
-            return null;
-
-        } catch (error) {
-
-            console.error(
-                "[ProjectCardData] Could not read project cache.",
-                error
-            );
-
-            return null;
-
-        }
-
-    }
-
-
-    /* =====================================================
-       MATCH THE JSON RECORD TO THIS CARD
-    ===================================================== */
-
-    function findMatchingRecord(cache) {
-
-        if (!cache?.information) {
-            return null;
-        }
-
-        const cardFile = getCardJSONFile();
-
-        if (!cardFile) {
-
-            console.error(
-                "[ProjectCardData] Parent card has no JSON path."
-            );
-
-            return null;
-
-        }
-
-        const targetPath = normalizePath(cardFile);
-        const targetFilename = getFilename(cardFile);
+    async function fetchProjectJSON(jsonURL) {
 
         console.log(
-            "[ProjectCardData] Searching for:",
-            cardFile
+            "[ProjectCardData] FETCHING PROJECT JSON:",
+            jsonURL
         );
 
+        const response = await fetch(jsonURL, {
 
-        // Exact path match.
+            method: "GET",
 
-        let match = cache.information.find(record => {
+            cache: SETTINGS.FETCH_CACHE,
 
-            return (
-                normalizePath(record.url) === targetPath
-            );
+            headers: {
+
+                "Accept": "application/json"
+
+            }
 
         });
 
-        if (match) {
-            return match;
+        if (!response.ok) {
+
+            throw new Error(
+                `JSON request failed. HTTP ${response.status}: ${jsonURL}`
+            );
+
         }
 
+        const contentType =
+            response.headers.get("content-type") || "";
 
-        // Filename match.
+        if (
+            contentType.includes("text/html") ||
+            contentType.includes("application/xhtml+xml")
+        ) {
 
-        match = cache.information.find(record => {
-
-            return (
-                getFilename(record.url) === targetFilename ||
-                getFilename(record.filename) === targetFilename
+            throw new Error(
+                "The server returned HTML instead of project JSON: " +
+                jsonURL
             );
 
-        });
+        }
 
-        return match || null;
+        const project = await response.json();
+
+        if (
+            !project ||
+            typeof project !== "object" ||
+            Array.isArray(project)
+        ) {
+
+            throw new Error(
+                "Project JSON must contain a valid object: " +
+                jsonURL
+            );
+
+        }
+
+        console.log(
+            "[ProjectCardData] PROJECT JSON FETCH SUCCESSFUL:",
+            jsonURL
+        );
+
+        return project;
 
     }
 
@@ -466,6 +565,10 @@
     };
 
 
+    /* =====================================================
+       GET PROJECT FIELD
+    ===================================================== */
+
     function getField(project, fieldName) {
 
         const aliases =
@@ -473,14 +576,19 @@
 
         for (const alias of aliases) {
 
-            const value = getNestedValue(project, alias);
+            const value = getNestedValue(
+                project,
+                alias
+            );
 
             if (
                 value !== undefined &&
                 value !== null &&
                 value !== ""
             ) {
+
                 return value;
+
             }
 
         }
@@ -511,7 +619,9 @@
                 element.textContent = value;
 
                 if (element.tagName !== "A") {
+
                     element.hidden = !value;
+
                 }
 
             });
@@ -557,16 +667,19 @@
                 return;
             }
 
-            const element = document.createElement("span");
+            const element =
+                document.createElement("span");
 
             element.className = "project-tag";
+
             element.textContent = text;
 
             container.appendChild(element);
 
         });
 
-        container.hidden = container.children.length === 0;
+        container.hidden =
+            container.children.length === 0;
 
     }
 
@@ -587,7 +700,10 @@
 
         container.replaceChildren();
 
-        const platforms = getField(project, "platforms");
+        const platforms = getField(
+            project,
+            "platforms"
+        );
 
         const list = Array.isArray(platforms)
             ? platforms
@@ -603,16 +719,19 @@
                 return;
             }
 
-            const element = document.createElement("span");
+            const element =
+                document.createElement("span");
 
             element.className = "platform-item";
+
             element.textContent = text;
 
             container.appendChild(element);
 
         });
 
-        container.hidden = container.children.length === 0;
+        container.hidden =
+            container.children.length === 0;
 
     }
 
@@ -679,9 +798,16 @@
 
                 for (const alias of aliases) {
 
-                    value = getNestedValue(project, alias);
+                    value = getNestedValue(
+                        project,
+                        alias
+                    );
 
-                    if (value) {
+                    if (
+                        value !== undefined &&
+                        value !== null &&
+                        value !== ""
+                    ) {
                         break;
                     }
 
@@ -690,6 +816,7 @@
                 const url = toText(value).trim();
 
                 link.hidden = true;
+
                 link.removeAttribute("href");
 
                 if (!url) {
@@ -698,7 +825,10 @@
 
                 try {
 
-                    const parsed = new URL(url);
+                    const parsed = new URL(
+                        url,
+                        document.baseURI
+                    );
 
                     if (
                         parsed.protocol !== "http:" &&
@@ -708,13 +838,15 @@
                     }
 
                     link.href = parsed.href;
+
                     link.hidden = false;
 
                 } catch (error) {
 
                     console.warn(
                         "[ProjectCardData] Invalid project link:",
-                        url
+                        url,
+                        error
                     );
 
                 }
@@ -729,16 +861,16 @@
        CARD METADATA
     ===================================================== */
 
-    function fillMetadata(record) {
+    function fillMetadata(jsonURL) {
 
-        const wrapper =
-            window.frameElement?.closest(".projectGroup");
+        const frame = window.frameElement;
+
+        const wrapper = frame?.closest(
+            ".projectGroup"
+        );
 
         const filename =
-            record.filename ||
-            getFilename(record.url) ||
-            wrapper?.dataset.projectFilename ||
-            "";
+            getFilename(jsonURL);
 
         const number =
             wrapper?.dataset.cardNumber || "";
@@ -753,14 +885,18 @@
 
         if (numberElement && number) {
 
-            numberElement.textContent = `#${number}`;
+            numberElement.textContent =
+                `#${number}`;
+
             numberElement.hidden = false;
 
         }
 
         if (filenameElement && filename) {
 
-            filenameElement.textContent = filename;
+            filenameElement.textContent =
+                filename;
+
             filenameElement.hidden = false;
 
         }
@@ -779,7 +915,9 @@
         ).forEach(section => {
 
             const fields = Array.from(
-                section.querySelectorAll("[data-project-field]")
+                section.querySelectorAll(
+                    "[data-project-field]"
+                )
             );
 
             const hasContent = fields.some(element => {
@@ -795,7 +933,23 @@
                     return false;
                 }
 
-                return element.textContent.trim().length > 0;
+                if (
+                    element.textContent.trim().length > 0
+                ) {
+                    return true;
+                }
+
+                // A link can be valid even when its label
+                // is supplied by an icon or child element.
+
+                if (
+                    element.tagName === "A" &&
+                    element.getAttribute("href")
+                ) {
+                    return true;
+                }
+
+                return false;
 
             });
 
@@ -807,33 +961,51 @@
 
 
     /* =====================================================
-       FILL CARD
+       UNWRAP PROJECT JSON
+
+       Supports:
+
+       {
+           "projectTitle": "Example"
+       }
+
+       AND:
+
+       {
+           "project": {
+               "projectTitle": "Example"
+           }
+       }
+
+       AND:
+
+       {
+           "data": {
+               "projectTitle": "Example"
+           }
+       }
     ===================================================== */
 
-    function fillCard(record) {
+    function unwrapProjectData(data) {
 
-        if (!record || record.success !== true) {
-
-            console.error(
-                "[ProjectCardData] JSON record was unsuccessful.",
-                record
-            );
-
-            return false;
-
-        }
-
-        let project =
-            record.information ??
-            record.project ??
-            record.data;
+        let project = data;
 
         if (
-            project &&
             project.project &&
-            typeof project.project === "object"
+            typeof project.project === "object" &&
+            !Array.isArray(project.project)
         ) {
+
             project = project.project;
+
+        } else if (
+            project.data &&
+            typeof project.data === "object" &&
+            !Array.isArray(project.data)
+        ) {
+
+            project = project.data;
+
         }
 
         if (
@@ -842,89 +1014,189 @@
             Array.isArray(project)
         ) {
 
+            throw new Error(
+                "Invalid project information structure."
+            );
+
+        }
+
+        return project;
+
+    }
+
+
+    /* =====================================================
+       FILL CARD
+
+       Uses ONLY the JSON fetched for this card.
+    ===================================================== */
+
+    function fillCard(project, jsonURL) {
+
+        try {
+
+            fillTextFields(project);
+
+            fillTags(project);
+
+            fillPlatforms(project);
+
+            fillLinks(project);
+
+            fillMetadata(jsonURL);
+
+            updateSections();
+
+            loadedProject = project;
+
+            loadedRecord = {
+
+                url: jsonURL,
+
+                filename: getFilename(jsonURL),
+
+                information: project,
+
+                success: true
+
+            };
+
+            card.dataset.projectLoaded = "true";
+
+            card.dataset.projectJsonURL = jsonURL;
+
+            card.projectInformation = project;
+
+            console.log(
+                "[ProjectCardData] CARD INFORMATION LOADED:",
+                {
+                    jsonURL,
+                    project
+                }
+            );
+
+            card.dispatchEvent(
+                new CustomEvent(
+                    "projectCardDataLoaded",
+                    {
+                        bubbles: true,
+
+                        detail: {
+
+                            record: loadedRecord,
+
+                            project,
+
+                            jsonURL
+
+                        }
+                    }
+                )
+            );
+
+            return true;
+
+        } catch (error) {
+
             console.error(
-                "[ProjectCardData] Invalid project information.",
-                record
+                "[ProjectCardData] Failed to populate card.",
+                error
             );
 
             return false;
 
         }
 
-
-        // Information only. No image loading here.
-
-        fillTextFields(project);
-        fillTags(project);
-        fillPlatforms(project);
-        fillLinks(project);
-        fillMetadata(record);
-        updateSections();
-
-        card.dataset.projectLoaded = "true";
-
-        card.projectInformation = project;
-
-        console.log(
-            "[ProjectCardData] CARD INFORMATION LOADED:",
-            record.filename || record.url,
-            project
-        );
-
-        card.dispatchEvent(
-            new CustomEvent("projectCardDataLoaded", {
-                bubbles: true,
-                detail: {
-                    record,
-                    project
-                }
-            })
-        );
-
-        return true;
-
     }
 
 
     /* =====================================================
-       LOAD THIS CARD
+       LOAD THIS CARD'S JSON
+
+       The card fetches only the JSON URL assigned
+       to its own iframe.
+
+       It cannot accidentally load another project's
+       JSON through a shared filename.
     ===================================================== */
 
-    function loadCardData() {
+    async function loadCardData() {
 
         if (loaded) {
             return true;
         }
 
+        if (loading) {
+            return false;
+        }
+
+        loading = true;
+
         attempts++;
 
-        const cache = readCache();
+        try {
 
-        if (!cache) {
-            return false;
-        }
+            const jsonURL = getCardJSONFile();
 
-        const record = findMatchingRecord(cache);
+            if (!jsonURL) {
 
-        if (!record) {
-            return false;
-        }
+                throw new Error(
+                    "The card has not received its JSON URL."
+                );
 
-        if (fillCard(record)) {
+            }
+
+            const rawJSON = await fetchProjectJSON(
+                jsonURL
+            );
+
+            const project = unwrapProjectData(
+                rawJSON
+            );
+
+            const success = fillCard(
+                project,
+                jsonURL
+            );
+
+            if (!success) {
+
+                throw new Error(
+                    "Project information could not be inserted into the card."
+                );
+
+            }
 
             loaded = true;
 
             return true;
 
-        }
+        } catch (error) {
 
-        return false;
+            console.warn(
+                "[ProjectCardData] JSON loading attempt failed.",
+                {
+                    attempt: attempts,
+
+                    error: error.message
+                }
+            );
+
+            return false;
+
+        } finally {
+
+            loading = false;
+
+        }
 
     }
 
 
     /* =====================================================
-       RETRY WHILE CACHE IS LOADING
+       RETRY WHILE CARD IS WAITING FOR ITS JSON URL
+
+       Also retries temporary server/network failures.
     ===================================================== */
 
     function checkForProjectData() {
@@ -933,29 +1205,58 @@
             return;
         }
 
-        if (loadCardData()) {
-            return;
-        }
+        if (attempts >= SETTINGS.MAX_ATTEMPTS) {
 
-        if (attempts >= MAX_ATTEMPTS) {
+            card.dataset.projectLoaded = "false";
 
             console.error(
-                "[ProjectCardData] FAILED TO LOAD CARD INFORMATION.",
+                "[ProjectCardData] FAILED TO LOAD PROJECT INFORMATION.",
                 {
                     expectedJSON: getCardJSONFile(),
-                    storageKey: STORAGE_KEY,
-                    cache: readCache()
+
+                    attempts,
+
+                    cardNumber:
+                        window.frameElement?.dataset.cardNumber,
+
+                    projectFilename:
+                        window.frameElement?.dataset.projectFilename
                 }
+            );
+
+            card.dispatchEvent(
+                new CustomEvent(
+                    "projectCardDataLoadFailed",
+                    {
+                        bubbles: true,
+
+                        detail: {
+
+                            jsonURL: getCardJSONFile(),
+
+                            attempts
+
+                        }
+                    }
+                )
             );
 
             return;
 
         }
 
-        window.setTimeout(
-            checkForProjectData,
-            RETRY_DELAY
-        );
+        loadCardData().then(success => {
+
+            if (success || loaded) {
+                return;
+            }
+
+            retryTimer = window.setTimeout(
+                checkForProjectData,
+                SETTINGS.RETRY_DELAY
+            );
+
+        });
 
     }
 
@@ -964,15 +1265,21 @@
        PUBLIC API
     ===================================================== */
 
-    window.ProjectCardData = {
+    window.ProjectCardData = Object.freeze({
 
         load: loadCardData,
 
-        getProject: () => card.projectInformation || null,
+        getProject: () => loadedProject,
 
-        isLoaded: () => loaded
+        getRecord: () => loadedRecord,
 
-    };
+        getJSONURL: getCardJSONFile,
+
+        isLoaded: () => loaded,
+
+        getAttempts: () => attempts
+
+    });
 
 
     /* =====================================================
@@ -980,13 +1287,22 @@
     ===================================================== */
 
     console.log(
-        "[ProjectCardData] Starting information loader.",
+        "[ProjectCardData] Starting direct JSON loader.",
         {
-            jsonFile: getCardJSONFile(),
-            storageKey: STORAGE_KEY
+            jsonURL: getCardJSONFile(),
+
+            cache: "DISABLED",
+
+            storage: "DISABLED",
+
+            matching: "EXACT JSON URL",
+
+            cardNumber:
+                window.frameElement?.dataset.cardNumber
         }
     );
 
     checkForProjectData();
+
 
 })();
