@@ -1,33 +1,92 @@
+
 "use strict";
 
 import { CONFIG } from "./config.js";
 import { log } from "./logging.js";
 
-function safeDecode(value) {
-    try { return decodeURIComponent(value); }
-    catch { return value; }
+const API_ROOT = "https://api.github.com";
+
+function getFolderAPIURL(path) {
+
+    const { owner, repository, branch } = CONFIG.github;
+
+    const encodedPath = path
+        .split("/")
+        .filter(Boolean)
+        .map(encodeURIComponent)
+        .join("/");
+
+    return `${API_ROOT}/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`;
 }
 
-function isDirectRequiredJSON(anchor, folderURL) {
-    const href = anchor.getAttribute("href") || "";
-    if (!href || href.startsWith("?") || href.startsWith("#")) return false;
+async function requestGitHubDirectory(url) {
 
-    let url;
-    try { url = new URL(href, folderURL); }
-    catch { return false; }
+    const response = await fetch(url, {
+        method: "GET",
+        headers: {
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28"
+        },
+        cache: "no-store"
+    });
 
-    const folder = new URL(folderURL);
-    if (url.origin !== folder.origin) return false;
-    if (!url.pathname.startsWith(folder.pathname)) return false;
+    if (!response.ok) {
+        let message = "";
 
-    const relative = url.pathname.slice(folder.pathname.length);
-    if (!relative || relative.includes("/")) return false;
+        try {
+            const result = await response.json();
+            message = result.message || "";
+        } catch {}
 
-    return safeDecode(relative) === CONFIG.requiredJSONFilename;
+        throw new Error(
+            `GitHub directory scan failed: HTTP ${response.status}` +
+            (message ? ` - ${message}` : "")
+        );
+    }
+
+    const result = await response.json();
+
+    if (!Array.isArray(result)) {
+        throw new Error("GitHub returned invalid folder contents.");
+    }
+
+    return result;
+}
+
+async function readProjectJSON(file) {
+
+    if (!file.download_url) {
+        throw new Error("GitHub did not provide a project.json download URL.");
+    }
+
+    const response = await fetch(file.download_url, {
+        method: "GET",
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            `project.json download failed: HTTP ${response.status}`
+        );
+    }
+
+    const parsed = await response.json();
+
+    if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed)
+    ) {
+        throw new Error("project.json does not contain a valid JSON object.");
+    }
+
+    return parsed;
 }
 
 export async function scanProjectFolders(results) {
+
     for (const folder of results.projectFolders) {
+
         const attempt = {
             folder: folder.name,
             url: folder.url,
@@ -36,44 +95,52 @@ export async function scanProjectFolders(results) {
             jsonURL: "",
             error: ""
         };
+
         results.scanAttempts.push(attempt);
 
         try {
-            const response = await fetch(folder.url, { cache: "no-store" });
-            if (!response.ok) throw new Error(`Folder request failed: HTTP ${response.status}`);
 
-            const html = await response.text();
-            const doc = new DOMParser().parseFromString(html, "text/html");
-            const target = [...doc.querySelectorAll("a[href]")].find(anchor =>
-                isDirectRequiredJSON(anchor, folder.url)
+            log(results, `SCANNING GITHUB FOLDER: ${folder.path}`);
+
+            const apiURL = getFolderAPIURL(folder.path);
+            const entries = await requestGitHubDirectory(apiURL);
+
+            // Only direct files named project.json are accepted.
+            const projectFile = entries.find(entry =>
+                entry.type === "file" &&
+                entry.name === CONFIG.requiredJSONFilename &&
+                entry.path === `${folder.path}/${CONFIG.requiredJSONFilename}`
             );
 
-            if (!target) {
+            if (!projectFile) {
+
                 attempt.status = "MISSING_JSON";
-                attempt.error = `${CONFIG.requiredJSONFilename} is missing directly inside this folder.`;
+                attempt.error =
+                    `${CONFIG.requiredJSONFilename} is missing directly inside this folder.`;
+
                 results.failedFolders.push({
                     name: folder.name,
                     url: folder.url,
                     reason: attempt.error,
                     missingJSON: true
                 });
-                log(results, `MISSING JSON ${folder.name}: ${attempt.error}`, "WARNING");
+
+                log(
+                    results,
+                    `MISSING JSON: ${folder.name}`,
+                    "WARNING"
+                );
+
                 continue;
             }
 
-            const jsonURL = new URL(target.getAttribute("href"), folder.url).href;
-            const jsonResponse = await fetch(jsonURL, { cache: "no-store" });
-            if (!jsonResponse.ok) throw new Error(`${CONFIG.requiredJSONFilename} request failed: HTTP ${jsonResponse.status}`);
-
-            const parsed = await jsonResponse.json();
-            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-                throw new Error(`${CONFIG.requiredJSONFilename} does not contain a valid JSON object.`);
-            }
+            const parsed = await readProjectJSON(projectFile);
 
             results.discoveredJSONFiles.push({
                 folder: folder.name,
                 name: CONFIG.requiredJSONFilename,
-                url: jsonURL,
+                url: projectFile.download_url,
+                path: projectFile.path,
                 valid: true
             });
 
@@ -81,24 +148,37 @@ export async function scanProjectFolders(results) {
                 name: folder.name,
                 url: folder.url,
                 jsonFound: true,
-                jsonURL
+                jsonURL: projectFile.download_url
             };
+
             results.successfulFolders.push(success);
 
             attempt.status = "SUCCESS";
             attempt.jsonFound = true;
-            attempt.jsonURL = jsonURL;
-            log(results, `SCANNED ${folder.name}: valid ${CONFIG.requiredJSONFilename} found.`);
+            attempt.jsonURL = projectFile.download_url;
+
+            log(
+                results,
+                `SUCCESS: ${folder.name} contains valid project.json.`
+            );
+
         } catch (error) {
+
             attempt.status = "FAILED";
             attempt.error = error.message;
+
             results.failedFolders.push({
                 name: folder.name,
                 url: folder.url,
                 reason: error.message,
                 missingJSON: false
             });
-            log(results, `SCAN FAILED ${folder.name}: ${error.message}`, "WARNING");
+
+            log(
+                results,
+                `SCAN FAILED: ${folder.name}: ${error.message}`,
+                "WARNING"
+            );
         }
     }
 
