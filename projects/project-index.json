@@ -1,3 +1,60 @@
 {
-    "projects": []
+    "projects": [
+        {
+            "name": "AnchorRouglike",
+            "folder": "AnchorRouglike/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy",
+            "folder": "AnchorRouglike copy/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 2",
+            "folder": "AnchorRouglike copy 2/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 3",
+            "folder": "AnchorRouglike copy 3/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 4",
+            "folder": "AnchorRouglike copy 4/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 5",
+            "folder": "AnchorRouglike copy 5/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 6",
+            "folder": "AnchorRouglike copy 6/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        },
+        {
+            "name": "AnchorRouglike copy 7",
+            "folder": "AnchorRouglike copy 7/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        }
+    ]
 }
