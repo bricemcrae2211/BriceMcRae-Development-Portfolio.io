@@ -62,6 +62,13 @@
             "jsonFiles": [
                 "project.json"
             ]
+        },
+        {
+            "name": "AnchorRouglike copy 9",
+            "folder": "AnchorRouglike copy 9/",
+            "jsonFiles": [
+                "project.json"
+            ]
         }
     ]
 }
