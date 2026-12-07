@@ -4,32 +4,28 @@
 /* =========================================================
    PROJECT JSON FILE LOCATOR
 
-   SELF-CONTAINED PRIVATE DISCOVERY SYSTEM
+   GITHUB PAGES + LOCAL SERVER
 
-   RESPONSIBILITIES:
-   01. Automatically start discovery when this script loads.
-   02. Locate projects/ relative to this script.
-   03. Discover every direct project folder.
-   04. Scan each project folder for JSON files.
-   05. Scan immediate subfolders for JSON files.
-   06. Verify JSON files.
-   07. Count verified JSON files.
-   08. Maintain the complete discovery report.
-   09. Provide read-only results to other scripts.
+   GITHUB PAGES:
+   - Reads projects/project-index.json.
+   - Does not use the GitHub API.
+   - Discovers every direct project folder listed in the index.
+   - Reads JSON files in each project folder and its
+     immediate subfolders.
+
+   LOCAL SERVER:
+   - First tries the project index.
+   - If no index exists, falls back to directory scanning.
 
    PRIVATE:
-   - Discovery functions remain inside this closure.
-   - No public discovery-start function exists.
-   - No public discovery-restart function exists.
-   - No other script can start another scan.
+   - Discovery starts automatically once.
+   - No public start, restart, or stop functions.
+   - Public API is read-only.
 
-   DOES NOT:
-   - Create project cards.
-   - Create iframes.
-   - Modify project information.
-   - Modify JSON files.
-   - Scan deeper nested folders.
-   - Depend on a debug script.
+   SCAN DEPTH:
+   - Project folder.
+   - Immediate project subfolders.
+   - No deeper folders.
 ========================================================= */
 
 window.ProjectLoader = (() => {
@@ -41,6 +37,7 @@ window.ProjectLoader = (() => {
     const SETTINGS = Object.freeze({
         FOLDERS_BACK: 3,
         PROJECT_FOLDER: "projects",
+        INDEX_FILENAME: "project-index.json",
         CACHE: "no-store"
     });
 
@@ -49,19 +46,15 @@ window.ProjectLoader = (() => {
     ===================================================== */
 
     let projectFolderURL = null;
+    let indexURL = null;
 
     let discoveredFolders = [];
-
     let discoveredProjectFiles = [];
-
     let reportLines = [];
 
     let isScanning = false;
-
     let scanStarted = false;
-
     let scanCompleted = false;
-
     let scanError = null;
 
     let discoveryPromise = null;
@@ -87,67 +80,70 @@ window.ProjectLoader = (() => {
             if (!item.src) return false;
 
             try {
+                const url = new URL(item.src, document.baseURI);
 
-                const url = new URL(
-                    item.src,
-                    document.baseURI
-                );
-
-                return url.pathname.endsWith(
-                    "/project-loader.js"
-                );
+                return url.pathname.endsWith("/project-loader.js");
 
             } catch {
-
                 return false;
             }
         });
 
         if (!script) {
-
-            throw new Error(
-                "Could not locate project-loader.js."
-            );
+            throw new Error("Could not locate project-loader.js.");
         }
 
-        return new URL(
-            script.src,
-            document.baseURI
-        );
+        return new URL(script.src, document.baseURI);
     }
 
     /* =====================================================
        LOCATE PROJECT DIRECTORY
 
-       Goes back three folders from this script,
-       then enters projects/.
+       Three folders back from this script, then projects/.
     ===================================================== */
 
     function locateProjectFolder() {
 
         const scriptURL = getScriptURL();
 
-        const parentURL = new URL(
+        const repositoryRoot = new URL(
             "../".repeat(SETTINGS.FOLDERS_BACK),
             scriptURL
         );
 
         projectFolderURL = new URL(
             SETTINGS.PROJECT_FOLDER + "/",
-            parentURL
+            repositoryRoot
+        );
+
+        indexURL = new URL(
+            SETTINGS.INDEX_FILENAME,
+            projectFolderURL
         );
 
         return projectFolderURL.href;
     }
 
     /* =====================================================
-       FETCH DIRECTORY LISTING
+       HOST DETECTION
     ===================================================== */
 
-    async function fetchDirectory(url) {
+    function isGitHubPages() {
+
+        return (
+            window.location.hostname === "github.io" ||
+            window.location.hostname.endsWith(".github.io")
+        );
+    }
+
+    /* =====================================================
+       FETCH TEXT
+    ===================================================== */
+
+    async function fetchText(url) {
 
         log("");
-        log("CHECKING DIRECTORY: " + url);
+        log("FETCHING: " + url);
 
         const response = await fetch(url, {
             method: "GET",
@@ -157,243 +153,110 @@ window.ProjectLoader = (() => {
         log("HTTP STATUS: " + response.status);
 
         if (!response.ok) {
+            throw new Error("HTTP " + response.status + " | " + url);
+        }
 
+        return response.text();
+    }
+
+    /* =====================================================
+       FETCH PROJECT INDEX
+
+       This is the discovery method used by GitHub Pages.
+    ===================================================== */
+
+    async function fetchProjectIndex() {
+
+        log("");
+        log("========================================");
+        log("CHECKING PROJECT INDEX");
+        log("========================================");
+
+        log("INDEX URL: " + indexURL.href);
+
+        const response = await fetch(indexURL.href, {
+            method: "GET",
+            cache: SETTINGS.CACHE
+        });
+
+        log("INDEX HTTP STATUS: " + response.status);
+
+        if (!response.ok) {
             throw new Error(
-                "HTTP " + response.status + " | " + url
+                "PROJECT INDEX HTTP " +
+                response.status +
+                " | " +
+                indexURL.href
             );
         }
 
         const contentType =
             response.headers.get("content-type") || "";
 
-        log("CONTENT TYPE: " + contentType);
+        log("INDEX CONTENT TYPE: " + contentType);
 
         if (
-            !contentType.includes("text/html") &&
-            !contentType.includes("application/xhtml+xml")
+            contentType.includes("text/html") ||
+            contentType.includes("application/xhtml+xml")
         ) {
-
             throw new Error(
-                "Server did not return a directory listing: " +
-                url
+                "Project index returned HTML instead of JSON."
             );
         }
 
-        log("DIRECTORY ACCESS: SUCCESS");
+        const index = await response.json();
 
-        return response.text();
-    }
-
-    /* =====================================================
-       PARSE DIRECTORY HTML
-    ===================================================== */
-
-    function parseHTML(html) {
-
-        return new DOMParser().parseFromString(
-            html,
-            "text/html"
-        );
-    }
-
-    /* =====================================================
-       IDENTIFY FILE PATHS
-
-       project.json = FILE
-       AnchorBound/ = FOLDER
-    ===================================================== */
-
-    function isFilePath(pathname) {
-
-        const name = pathname
-            .split("/")
-            .filter(Boolean)
-            .pop() || "";
-
-        return /\.[a-z0-9]{1,12}$/i.test(name);
-    }
-
-    /* =====================================================
-       DISCOVER IMMEDIATE FOLDERS
-
-       Only returns folders directly inside the
-       directory being examined.
-    ===================================================== */
-
-    function findFolders(html, directoryURL) {
-
-        const documentHTML = parseHTML(html);
-
-        const links = documentHTML.querySelectorAll(
-            "a[href]"
-        );
-
-        const root = new URL(directoryURL);
-
-        const folders = new Map();
-
-        log("DIRECTORY LINKS FOUND: " + links.length);
-
-        for (const link of links) {
-
-            const href = link.getAttribute("href");
-
-            if (!href) continue;
-
-            let url;
-
-            try {
-
-                url = new URL(href, root);
-
-            } catch {
-
-                log("IGNORED INVALID LINK: " + href);
-
-                continue;
-            }
-
-            if (url.origin !== root.origin) continue;
-
-            if (url.search || url.hash) continue;
-
-            if (!url.pathname.startsWith(root.pathname)) {
-                continue;
-            }
-
-            if (
-                url.pathname === root.pathname ||
-                url.pathname === root.pathname.replace(/\/$/, "")
-            ) {
-                continue;
-            }
-
-            // A filename must never become a folder.
-            if (isFilePath(url.pathname)) {
-
-                log(
-                    "IGNORED FILE, NOT A FOLDER: " +
-                    url.pathname
-                );
-
-                continue;
-            }
-
-            if (!url.pathname.endsWith("/")) {
-                url.pathname += "/";
-            }
-
-            const relativePath = decodeURIComponent(
-                url.pathname.slice(root.pathname.length)
+        if (
+            !index ||
+            !Array.isArray(index.projects)
+        ) {
+            throw new Error(
+                "Invalid project-index.json format. " +
+                "Expected an object containing a projects array."
             );
-
-            const name = relativePath.replace(/\/+$/, "");
-
-            // Only immediate folders.
-            if (!name || name.includes("/")) continue;
-
-            if (name === "." || name === "..") continue;
-
-            if (!folders.has(url.href)) {
-
-                folders.set(url.href, {
-                    name,
-                    url: url.href
-                });
-
-                log("FOLDER FOUND: " + name);
-
-                log("FOLDER URL: " + url.href);
-            }
         }
 
-        return Array.from(folders.values());
+        log("PROJECT INDEX LOADED SUCCESSFULLY.");
+
+        log("PROJECT ENTRIES: " + index.projects.length);
+
+        return index;
     }
 
     /* =====================================================
-       DISCOVER DIRECT JSON FILES
+       NORMALIZE INDEX URL
 
-       Only finds JSON files directly inside the
-       directory being examined.
+       Accepts:
+       - Relative paths such as AnchorRouglike/project.json
+       - Absolute URLs on this same website
+
+       Rejects external URLs and paths outside projects/.
     ===================================================== */
 
-    function findJSONFiles(html, directoryURL) {
+    function normalizeProjectURL(value) {
 
-        const documentHTML = parseHTML(html);
-
-        const links = documentHTML.querySelectorAll(
-            "a[href]"
-        );
-
-        const root = new URL(directoryURL);
-
-        const files = new Map();
-
-        for (const link of links) {
-
-            const href = link.getAttribute("href");
-
-            if (!href) continue;
-
-            let url;
-
-            try {
-
-                url = new URL(href, root);
-
-            } catch {
-
-                log("IGNORED INVALID FILE LINK: " + href);
-
-                continue;
-            }
-
-            if (url.origin !== root.origin) continue;
-
-            if (url.search || url.hash) continue;
-
-            if (!url.pathname.startsWith(root.pathname)) {
-                continue;
-            }
-
-            // Directory links are not files.
-            if (url.pathname.endsWith("/")) continue;
-
-            const relativePath = decodeURIComponent(
-                url.pathname.slice(root.pathname.length)
-            );
-
-            // Only direct files.
-            if (
-                !relativePath ||
-                relativePath.includes("/")
-            ) {
-                continue;
-            }
-
-            // Only JSON files.
-            if (!/\.json$/i.test(relativePath)) continue;
-
-            files.set(url.href, {
-                url: url.href,
-                filename: relativePath
-            });
+        if (typeof value !== "string" || !value.trim()) {
+            throw new Error("Project index contains an invalid URL.");
         }
 
-        log("JSON CANDIDATES FOUND: " + files.size);
+        const url = new URL(value, projectFolderURL);
 
-        for (const file of files.values()) {
-            log("JSON CANDIDATE: " + file.filename);
+        if (url.origin !== projectFolderURL.origin) {
+            throw new Error("External project URLs are not allowed: " + value);
         }
 
-        return Array.from(files.values());
+        if (!url.pathname.startsWith(projectFolderURL.pathname)) {
+            throw new Error("Project URL is outside the projects folder: " + value);
+        }
+
+        return url.href;
     }
 
     /* =====================================================
        VERIFY JSON FILE
 
-       HEAD verifies that the file exists and that
-       the server is not returning an HTML error page.
+       Fetch and parse the actual JSON.
+       This is more reliable than relying on HEAD requests.
     ===================================================== */
 
     async function verifyJSONFile(file) {
@@ -404,43 +267,33 @@ window.ProjectLoader = (() => {
         try {
 
             const response = await fetch(file.url, {
-                method: "HEAD",
+                method: "GET",
                 cache: SETTINGS.CACHE
             });
 
             log("VERIFICATION HTTP STATUS: " + response.status);
 
             if (!response.ok) {
-
-                const reason = "HTTP " + response.status;
-
-                log("JSON VERIFICATION FAILED: " + reason);
-
-                return {
-                    exists: false,
-                    error: reason
-                };
+                throw new Error("HTTP " + response.status);
             }
 
             const contentType =
                 response.headers.get("content-type") || "";
 
-            log("JSON CONTENT TYPE: " + contentType);
-
             if (
                 contentType.includes("text/html") ||
                 contentType.includes("application/xhtml+xml")
             ) {
+                throw new Error("Server returned HTML instead of JSON.");
+            }
 
-                const reason =
-                    "Server returned HTML instead of a file.";
+            const data = await response.json();
 
-                log("JSON VERIFICATION FAILED: " + reason);
-
-                return {
-                    exists: false,
-                    error: reason
-                };
+            if (
+                data === null ||
+                typeof data !== "object"
+            ) {
+                throw new Error("JSON file does not contain a valid object.");
             }
 
             log("JSON VERIFIED: " + file.url);
@@ -453,10 +306,7 @@ window.ProjectLoader = (() => {
 
         } catch (error) {
 
-            log(
-                "JSON VERIFICATION ERROR: " +
-                error.message
-            );
+            log("JSON VERIFICATION FAILED: " + error.message);
 
             return {
                 exists: false,
@@ -466,32 +316,293 @@ window.ProjectLoader = (() => {
     }
 
     /* =====================================================
-       SCAN ONE JSON DIRECTORY
+       CREATE PROJECT RECORDS FROM INDEX
     ===================================================== */
 
-    async function scanJSONDirectory(url, project) {
+    function createRecordsFromIndex(index) {
 
-        project.directoriesChecked++;
+        discoveredFolders = index.projects.map((entry, indexNumber) => {
+
+            if (!entry || typeof entry !== "object") {
+                throw new Error(
+                    "Invalid project entry at index " + indexNumber
+                );
+            }
+
+            const projectURL = normalizeProjectURL(entry.url);
+
+            const projectName =
+                typeof entry.name === "string" && entry.name.trim()
+                    ? entry.name.trim()
+                    : decodeURIComponent(
+                        new URL(projectURL).pathname
+                            .replace(/\/$/, "")
+                            .split("/")
+                            .pop()
+                    );
+
+            const nestedFolders = Array.isArray(entry.nestedFolders)
+                ? entry.nestedFolders.map(folder => ({
+                    name: String(folder.name || ""),
+                    url: normalizeProjectURL(folder.url)
+                }))
+                : [];
+
+            const files = Array.isArray(entry.files)
+                ? entry.files
+                : [];
+
+            return {
+                name: projectName,
+                url: projectURL,
+                status: "SCANNING",
+                jsonCount: 0,
+                jsonCandidates: files.length,
+                jsonFiles: [],
+                directoriesChecked: 1 + nestedFolders.length,
+                successfulDirectories: 0,
+                failedDirectories: [],
+                failedFiles: [],
+                nestedFolders,
+                indexedFiles: files
+            };
+        });
+    }
+
+    /* =====================================================
+       SCAN PROJECT FROM INDEX
+    ===================================================== */
+
+    async function scanIndexedProject(project) {
 
         log("");
-        log("----------------------------------------");
+        log("========================================");
+        log("PROJECT: " + project.name);
+        log("PROJECT URL: " + project.url);
+        log("SOURCE: PROJECT INDEX");
+        log("========================================");
 
-        log("SCANNING JSON DIRECTORY:");
+        const checkedDirectories = new Set();
 
-        log(url);
+        for (const entry of project.indexedFiles) {
+
+            try {
+
+                if (!entry || typeof entry !== "object") {
+                    throw new Error("Invalid JSON file entry in project index.");
+                }
+
+                const fileURL = normalizeProjectURL(entry.url);
+
+                const filename =
+                    typeof entry.filename === "string" && entry.filename.trim()
+                        ? entry.filename
+                        : decodeURIComponent(
+                            new URL(fileURL).pathname.split("/").pop()
+                        );
+
+                const directoryURL = new URL(".", fileURL).href;
+
+                checkedDirectories.add(directoryURL);
+
+                if (!/\.json$/i.test(filename)) {
+                    log("IGNORED NON-JSON FILE: " + filename);
+                    continue;
+                }
+
+                const result = await verifyJSONFile({
+                    url: fileURL,
+                    filename
+                });
+
+                if (!result.exists) {
+
+                    project.failedFiles.push({
+                        url: fileURL,
+                        error: result.error
+                    });
+
+                    continue;
+                }
+
+                const file = {
+                    url: result.url,
+                    folder: project.url,
+                    filename: result.filename
+                };
+
+                discoveredProjectFiles.push(file);
+                project.jsonFiles.push(file.url);
+                project.jsonCount++;
+
+            } catch (error) {
+
+                project.failedFiles.push({
+                    url: entry && entry.url ? String(entry.url) : "",
+                    error: error.message
+                });
+
+                log("INDEX FILE ENTRY FAILED: " + error.message);
+            }
+        }
+
+        project.directoriesChecked = Math.max(
+            project.directoriesChecked,
+            checkedDirectories.size
+        );
+
+        project.successfulDirectories =
+            project.directoriesChecked -
+            project.failedDirectories.length;
+
+        updateProjectStatus(project);
+    }
+
+    /* =====================================================
+       LOCAL SERVER DIRECTORY SCANNING
+
+       Used only when no project index is available
+       and the site is not running on GitHub Pages.
+    ===================================================== */
+
+    function parseHTML(html) {
+
+        return new DOMParser().parseFromString(
+            html,
+            "text/html"
+        );
+    }
+
+    function isFilePath(pathname) {
+
+        const name = pathname
+            .split("/")
+            .filter(Boolean)
+            .pop() || "";
+
+        return /\.[a-z0-9]{1,12}$/i.test(name);
+    }
+
+    function findFolders(html, directoryURL) {
+
+        const parsed = parseHTML(html);
+        const links = parsed.querySelectorAll("a[href]");
+        const root = new URL(directoryURL);
+        const folders = new Map();
+
+        for (const link of links) {
+
+            const href = link.getAttribute("href");
+
+            if (!href) continue;
+
+            let url;
+
+            try {
+                url = new URL(href, root);
+            } catch {
+                continue;
+            }
+
+            if (url.origin !== root.origin) continue;
+            if (url.search || url.hash) continue;
+            if (!url.pathname.startsWith(root.pathname)) continue;
+
+            if (
+                url.pathname === root.pathname ||
+                url.pathname === root.pathname.replace(/\/$/, "")
+            ) {
+                continue;
+            }
+
+            if (isFilePath(url.pathname)) continue;
+
+            if (!url.pathname.endsWith("/")) {
+                url.pathname += "/";
+            }
+
+            const relativePath = decodeURIComponent(
+                url.pathname.slice(root.pathname.length)
+            );
+
+            const name = relativePath.replace(/\/+$/, "");
+
+            if (!name || name.includes("/")) continue;
+            if (name === "." || name === "..") continue;
+
+            folders.set(url.href, {
+                name,
+                url: url.href
+            });
+        }
+
+        return Array.from(folders.values());
+    }
+
+    function findJSONFiles(html, directoryURL) {
+
+        const parsed = parseHTML(html);
+        const links = parsed.querySelectorAll("a[href]");
+        const root = new URL(directoryURL);
+        const files = new Map();
+
+        for (const link of links) {
+
+            const href = link.getAttribute("href");
+
+            if (!href) continue;
+
+            let url;
+
+            try {
+                url = new URL(href, root);
+            } catch {
+                continue;
+            }
+
+            if (url.origin !== root.origin) continue;
+            if (url.search || url.hash) continue;
+            if (!url.pathname.startsWith(root.pathname)) continue;
+            if (url.pathname.endsWith("/")) continue;
+
+            const relativePath = decodeURIComponent(
+                url.pathname.slice(root.pathname.length)
+            );
+
+            if (!relativePath || relativePath.includes("/")) continue;
+            if (!/\.json$/i.test(relativePath)) continue;
+
+            files.set(url.href, {
+                url: url.href,
+                filename: relativePath
+            });
+        }
+
+        return Array.from(files.values());
+    }
+
+    async function fetchDirectory(url) {
+
+        log("");
+        log("CHECKING DIRECTORY: " + url);
+
+        const html = await fetchText(url);
+
+        log("DIRECTORY ACCESS: SUCCESS");
+
+        return html;
+    }
+
+    async function scanLocalJSONDirectory(url, project) {
+
+        project.directoriesChecked++;
 
         try {
 
             const html = await fetchDirectory(url);
-
             const candidates = findJSONFiles(html, url);
 
             project.jsonCandidates += candidates.length;
-
-            if (candidates.length === 0) {
-
-                log("NO JSON FILES FOUND IN THIS DIRECTORY.");
-            }
 
             for (const candidate of candidates) {
 
@@ -514,17 +625,11 @@ window.ProjectLoader = (() => {
                 };
 
                 discoveredProjectFiles.push(file);
-
                 project.jsonFiles.push(file.url);
-
                 project.jsonCount++;
-
-                log("VERIFIED FILE ADDED TO DISCOVERY RESULTS.");
             }
 
             project.successfulDirectories++;
-
-            log("DIRECTORY SCAN COMPLETED: " + url);
 
         } catch (error) {
 
@@ -533,99 +638,24 @@ window.ProjectLoader = (() => {
                 error: error.message
             });
 
-            log("DIRECTORY SCAN FAILED: " + url);
-
-            log("REASON: " + error.message);
+            log("DIRECTORY SCAN FAILED: " + error.message);
         }
     }
 
-    /* =====================================================
-       CREATE PROJECT RECORDS
-    ===================================================== */
-
-    function createProjectRecords(folders) {
-
-        discoveredFolders = folders.map(folder => ({
-
-            name: folder.name,
-
-            url: folder.url,
-
-            status: "SCANNING",
-
-            jsonCount: 0,
-
-            jsonCandidates: 0,
-
-            jsonFiles: [],
-
-            directoriesChecked: 0,
-
-            successfulDirectories: 0,
-
-            failedDirectories: [],
-
-            failedFiles: [],
-
-            nestedFolders: []
-
-        }));
-    }
-
-    /* =====================================================
-       UPDATE PROJECT STATUS
-    ===================================================== */
-
-    function updateProjectStatus(project) {
-
-        if (project.successfulDirectories === 0) {
-
-            project.status = "SCAN FAILED";
-
-        } else if (project.jsonCount > 0) {
-
-            project.status = "JSON FILES FOUND";
-
-        } else {
-
-            project.status = "NO JSON FILES FOUND";
-        }
-
-        log("PROJECT STATUS: " + project.status);
-
-        log("PROJECT JSON COUNT: " + project.jsonCount);
-
-        log(
-            "PROJECT JSON CANDIDATES: " +
-            project.jsonCandidates
-        );
-    }
-
-    /* =====================================================
-       SCAN PROJECT AND IMMEDIATE SUBFOLDERS
-    ===================================================== */
-
-    async function scanProject(project) {
+    async function scanLocalProject(project) {
 
         log("");
         log("========================================");
-
         log("PROJECT: " + project.name);
-
         log("PROJECT URL: " + project.url);
+        log("SOURCE: LOCAL DIRECTORY LISTING");
+        log("========================================");
 
-        log("LEVEL 1: PROJECT FOLDER");
-
-        // Scan the project folder itself.
-        await scanJSONDirectory(project.url, project);
-
-        log("");
-        log("LEVEL 2: IMMEDIATE SUBFOLDERS");
+        await scanLocalJSONDirectory(project.url, project);
 
         try {
 
             const html = await fetchDirectory(project.url);
-
             const nested = findFolders(html, project.url);
 
             project.nestedFolders = nested.map(folder => ({
@@ -633,19 +663,8 @@ window.ProjectLoader = (() => {
                 url: folder.url
             }));
 
-            log(
-                "IMMEDIATE SUBFOLDERS FOUND: " +
-                nested.length
-            );
-
             for (const folder of nested) {
-
-                log("");
-                log("SUBFOLDER: " + folder.name);
-
-                log("SUBFOLDER URL: " + folder.url);
-
-                await scanJSONDirectory(folder.url, project);
+                await scanLocalJSONDirectory(folder.url, project);
             }
 
         } catch (error) {
@@ -655,17 +674,63 @@ window.ProjectLoader = (() => {
                 error: error.message
             });
 
-            log(
-                "SUBFOLDER DISCOVERY FAILED: " +
-                error.message
-            );
+            log("SUBFOLDER DISCOVERY FAILED: " + error.message);
         }
 
         updateProjectStatus(project);
     }
 
+    async function runLocalDirectoryDiscovery() {
+
+        log("");
+        log("USING LOCAL DIRECTORY SCANNING.");
+
+        const rootHTML = await fetchDirectory(projectFolderURL.href);
+        const folders = findFolders(rootHTML, projectFolderURL.href);
+
+        discoveredFolders = folders.map(folder => ({
+            name: folder.name,
+            url: folder.url,
+            status: "SCANNING",
+            jsonCount: 0,
+            jsonCandidates: 0,
+            jsonFiles: [],
+            directoriesChecked: 0,
+            successfulDirectories: 0,
+            failedDirectories: [],
+            failedFiles: [],
+            nestedFolders: [],
+            indexedFiles: []
+        }));
+
+        log("PROJECT FOLDERS FOUND: " + folders.length);
+
+        for (const project of discoveredFolders) {
+            await scanLocalProject(project);
+        }
+    }
+
     /* =====================================================
-       GENERATE FINAL REPORT
+       UPDATE PROJECT STATUS
+    ===================================================== */
+
+    function updateProjectStatus(project) {
+
+        if (project.successfulDirectories === 0) {
+            project.status = "SCAN FAILED";
+        } else if (project.jsonCount > 0) {
+            project.status = "JSON FILES FOUND";
+        } else {
+            project.status = "NO JSON FILES FOUND";
+        }
+
+        log("PROJECT STATUS: " + project.status);
+        log("PROJECT JSON COUNT: " + project.jsonCount);
+        log("PROJECT JSON CANDIDATES: " + project.jsonCandidates);
+    }
+
+    /* =====================================================
+       FINAL REPORT
     ===================================================== */
 
     function generateFinalReport() {
@@ -673,60 +738,46 @@ window.ProjectLoader = (() => {
         const totalJSON = discoveredProjectFiles.length;
 
         const totalDirectories = discoveredFolders.reduce(
-            (sum, project) =>
-                sum + project.directoriesChecked,
+            (sum, project) => sum + project.directoriesChecked,
             0
         );
 
         const failedDirectories = discoveredFolders.reduce(
-            (sum, project) =>
-                sum + project.failedDirectories.length,
+            (sum, project) => sum + project.failedDirectories.length,
             0
         );
 
         const failedFiles = discoveredFolders.reduce(
-            (sum, project) =>
-                sum + project.failedFiles.length,
+            (sum, project) => sum + project.failedFiles.length,
             0
         );
 
         const totalCandidates = discoveredFolders.reduce(
-            (sum, project) =>
-                sum + project.jsonCandidates,
+            (sum, project) => sum + project.jsonCandidates,
             0
         );
 
         log("");
         log("========================================");
-
         log("FINAL DISCOVERY SUMMARY");
-
         log("========================================");
 
         log("PROJECTS FOUND: " + discoveredFolders.length);
 
         log(
             "PROJECTS WITH JSON: " +
-            discoveredFolders.filter(
-                project => project.jsonCount > 0
-            ).length
+            discoveredFolders.filter(project => project.jsonCount > 0).length
         );
 
         log(
             "PROJECTS WITHOUT VERIFIED JSON: " +
-            discoveredFolders.filter(
-                project => project.jsonCount === 0
-            ).length
+            discoveredFolders.filter(project => project.jsonCount === 0).length
         );
 
         log("JSON CANDIDATES FOUND: " + totalCandidates);
-
         log("TOTAL JSON FILES VERIFIED: " + totalJSON);
-
         log("DIRECTORIES CHECKED: " + totalDirectories);
-
         log("FAILED DIRECTORIES: " + failedDirectories);
-
         log("FAILED JSON VERIFICATIONS: " + failedFiles);
 
         log("");
@@ -736,185 +787,149 @@ window.ProjectLoader = (() => {
 
             log("");
             log("----------------------------------------");
-
             log("PROJECT: " + project.name);
-
             log("PROJECT URL: " + project.url);
-
             log("STATUS: " + project.status);
-
             log("JSON CANDIDATES: " + project.jsonCandidates);
-
             log("VERIFIED JSON COUNT: " + project.jsonCount);
-
-            log(
-                "DIRECTORIES CHECKED: " +
-                project.directoriesChecked
-            );
+            log("DIRECTORIES CHECKED: " + project.directoriesChecked);
 
             log("IMMEDIATE SUBFOLDERS:");
 
             if (project.nestedFolders.length) {
-
                 for (const folder of project.nestedFolders) {
-
-                    log(
-                        folder.name + " | " + folder.url
-                    );
+                    log(folder.name + " | " + folder.url);
                 }
-
             } else {
-
                 log("NONE");
             }
 
             log("VERIFIED JSON FILES:");
 
             if (project.jsonFiles.length) {
-
                 for (const file of project.jsonFiles) {
-
                     log(file);
                 }
-
             } else {
-
                 log("NONE");
             }
 
             log("FAILED DIRECTORIES:");
 
             if (project.failedDirectories.length) {
-
                 for (const failure of project.failedDirectories) {
-
                     log("URL: " + failure.url);
-
                     log("REASON: " + failure.error);
                 }
-
             } else {
-
                 log("NONE");
             }
 
             log("FAILED JSON FILES:");
 
             if (project.failedFiles.length) {
-
                 for (const failure of project.failedFiles) {
-
                     log("URL: " + failure.url);
-
                     log("REASON: " + failure.error);
                 }
-
             } else {
-
                 log("NONE");
             }
         }
 
         log("");
         log("========================================");
-
         log("ALL VERIFIED JSON FILES");
-
         log("========================================");
 
         for (const file of discoveredProjectFiles) {
-
-            log(
-                file.filename + " | " + file.url
-            );
+            log(file.filename + " | " + file.url);
         }
 
         log("");
         log("SCAN RULES");
-
         log("Every direct folder in projects/ is a project.");
-
         log("The project folder itself is scanned.");
-
         log("Immediate project subfolders are scanned.");
-
         log("Deeper nested folders are not scanned.");
-
         log("Only JSON files are considered.");
-
-        log("JSON files are verified using HEAD requests.");
-
+        log("JSON files are verified by fetching and parsing them.");
         log("Unverified JSON files are excluded from results.");
-
         log("Projects are retained even when they contain no JSON.");
 
         return totalJSON;
     }
 
     /* =====================================================
-       MAIN PRIVATE DISCOVERY OPERATION
-
-       This function cannot be called by other scripts.
+       PRIVATE DISCOVERY
     ===================================================== */
 
     async function runDiscovery() {
 
         if (scanStarted) {
-
-            return discoveredProjectFiles.slice();
+            return discoveredProjectFiles.map(file => ({ ...file }));
         }
 
         scanStarted = true;
-
         isScanning = true;
-
         scanCompleted = false;
-
         scanError = null;
 
         discoveredFolders = [];
-
         discoveredProjectFiles = [];
-
         reportLines = [];
 
         log("PROJECT DISCOVERY STARTED");
-
         log("DATE: " + new Date().toISOString());
-
         log("SCAN DEPTH: 2");
-
         log("RECURSIVE SCANNING: FALSE");
-
         log("PROJECT RULE: EVERY DIRECT FOLDER IS A PROJECT.");
-
-        log(
-            "JSON RULE: PROJECT FOLDER AND IMMEDIATE SUBFOLDERS."
-        );
+        log("JSON RULE: PROJECT FOLDER AND IMMEDIATE SUBFOLDERS.");
 
         try {
 
-            const rootURL = locateProjectFolder();
+            locateProjectFolder();
 
             log("");
-            log("PROJECT ROOT: " + rootURL);
+            log("PROJECT ROOT: " + projectFolderURL.href);
+            log("PROJECT INDEX: " + indexURL.href);
 
-            const rootHTML = await fetchDirectory(rootURL);
+            let index = null;
 
-            const folders = findFolders(rootHTML, rootURL);
+            try {
 
-            createProjectRecords(folders);
+                index = await fetchProjectIndex();
 
-            log("");
-            log(
-                "TOTAL PROJECT FOLDERS FOUND: " +
-                folders.length
-            );
+            } catch (indexError) {
 
-            // Scan every direct project folder.
-            for (const project of discoveredFolders) {
+                log("");
+                log("PROJECT INDEX COULD NOT BE LOADED.");
+                log("REASON: " + indexError.message);
 
-                await scanProject(project);
+                if (isGitHubPages()) {
+                    throw new Error(
+                        "GitHub Pages requires " +
+                        SETTINGS.PROJECT_FOLDER + "/" +
+                        SETTINGS.INDEX_FILENAME +
+                        ". The index was not found or was invalid. " +
+                        "Check the GitHub Actions workflow and wait for it to publish."
+                    );
+                }
+
+                log("NOT GITHUB PAGES: TRYING LOCAL DIRECTORY SCANNING.");
+            }
+
+            if (index) {
+
+                createRecordsFromIndex(index);
+
+                for (const project of discoveredFolders) {
+                    await scanIndexedProject(project);
+                }
+
+            } else {
+
+                await runLocalDirectoryDiscovery();
             }
 
             generateFinalReport();
@@ -923,15 +938,9 @@ window.ProjectLoader = (() => {
 
             log("");
             log("PROJECT DISCOVERY COMPLETED SUCCESSFULLY");
+            log("FINAL VERIFIED JSON COUNT: " + discoveredProjectFiles.length);
 
-            log(
-                "FINAL VERIFIED JSON COUNT: " +
-                discoveredProjectFiles.length
-            );
-
-            return discoveredProjectFiles.map(file => ({
-                ...file
-            }));
+            return discoveredProjectFiles.map(file => ({ ...file }));
 
         } catch (error) {
 
@@ -939,13 +948,9 @@ window.ProjectLoader = (() => {
 
             log("");
             log("PROJECT DISCOVERY FAILED");
-
             log("ERROR: " + error.message);
 
-            console.error(
-                "PROJECT DISCOVERY FAILED:",
-                error
-            );
+            console.error("PROJECT DISCOVERY FAILED:", error);
 
             throw error;
 
@@ -957,11 +962,6 @@ window.ProjectLoader = (() => {
 
     /* =====================================================
        PUBLIC READ-ONLY API
-
-       There is deliberately NO public function that
-       starts, restarts, or stops discovery.
-
-       Other scripts can only read the results.
     ===================================================== */
 
     const publicAPI = Object.freeze({
@@ -974,60 +974,49 @@ window.ProjectLoader = (() => {
 
                 jsonFiles: project.jsonFiles.slice(),
 
-                nestedFolders:
-                    project.nestedFolders.map(item => ({
-                        ...item
-                    })),
+                nestedFolders: project.nestedFolders.map(item => ({
+                    ...item
+                })),
 
-                failedDirectories:
-                    project.failedDirectories.map(item => ({
-                        ...item
-                    })),
+                failedDirectories: project.failedDirectories.map(item => ({
+                    ...item
+                })),
 
-                failedFiles:
-                    project.failedFiles.map(item => ({
-                        ...item
-                    }))
+                failedFiles: project.failedFiles.map(item => ({
+                    ...item
+                })),
+
+                indexedFiles: undefined
 
             }));
         },
 
         getDiscoveredProjectFiles() {
 
-            return discoveredProjectFiles.map(file => ({
-                ...file
-            }));
+            return discoveredProjectFiles.map(file => ({ ...file }));
         },
 
         getDiscoveryReport() {
-
             return reportLines.join("\n");
         },
 
         getProjectFolderURL() {
-
-            return projectFolderURL
-                ? projectFolderURL.href
-                : null;
+            return projectFolderURL ? projectFolderURL.href : null;
         },
 
         isScanning() {
-
             return isScanning;
         },
 
         isScanStarted() {
-
             return scanStarted;
         },
 
         isScanCompleted() {
-
             return scanCompleted;
         },
 
         getScanError() {
-
             return scanError;
         }
 
@@ -1035,25 +1024,12 @@ window.ProjectLoader = (() => {
 
     /* =====================================================
        AUTOMATIC PRIVATE STARTUP
-
-       THIS IS THE ONLY PLACE DISCOVERY STARTS.
-
-       It executes once when project-loader.js loads.
-
-       The private function is not exported.
-       No other script can invoke it.
     ===================================================== */
 
     discoveryPromise = runDiscovery();
 
-    // Handle the rejection without exposing a restart API.
     discoveryPromise.catch(error => {
-
-        console.error(
-            "PROJECT LOADER AUTOMATIC DISCOVERY ERROR:",
-            error
-        );
-
+        console.error("PROJECT LOADER AUTOMATIC DISCOVERY ERROR:", error);
     });
 
     return publicAPI;
