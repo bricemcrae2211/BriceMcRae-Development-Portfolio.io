@@ -1,3 +1,10 @@
 {
+    "generatedAt": "2026-12-07T02:47:11.639Z",
+    "totalProjects": 0,
+    "totalJsonFiles": 1,
+    "scannedDirectories": 1,
+    "jsonFiles": [
+        "project-index.json"
+    ],
     "projects": []
 }
