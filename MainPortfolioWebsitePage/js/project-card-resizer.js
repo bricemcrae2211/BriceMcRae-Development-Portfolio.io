@@ -10,7 +10,14 @@
     const root = document.getElementById("cardContentRoot");
     const card = document.getElementById("projectCard");
 
- 
+
+    /* =========================================
+       SETTINGS
+    ========================================= */
+
+    const SLOT_IFRAME_EXTRA_HEIGHT = 10;
+
+
     /* =========================================
        RESIZE SYSTEM
     ========================================= */
@@ -25,6 +32,9 @@
 
     /* =========================================
        GET CARD HEIGHT
+
+       Measures the existing card.
+       Does not modify the card.
     ========================================= */
 
     function getCardHeight() {
@@ -56,6 +66,9 @@
 
     /* =========================================
        UPDATE FRAME HEIGHT
+
+       Adds 100px to the containing iframe.
+       Does not change the card itself.
     ========================================= */
 
     function updateFrameHeight() {
@@ -73,14 +86,17 @@
 
             if (!height) return;
 
-            if (height === lastHeight) return;
+            const adjustedHeight =
+                height + SLOT_IFRAME_EXTRA_HEIGHT;
 
-            lastHeight = height;
+            if (adjustedHeight === lastHeight) return;
+
+            lastHeight = adjustedHeight;
 
 
-            /*
-               Resize the iframe.
-            */
+            /* =================================
+               RESIZE CONTAINING SLOT IFRAME
+            ================================= */
 
             if (frame) {
 
@@ -98,7 +114,7 @@
 
                 frame.style.setProperty(
                     "height",
-                    `${height}px`,
+                    `${adjustedHeight}px`,
                     "important"
                 );
 
@@ -122,21 +138,21 @@
 
                 frame.setAttribute(
                     "height",
-                    String(height)
+                    String(adjustedHeight)
                 );
             }
 
 
-            /*
-               Notify the parent page.
-            */
+            /* =================================
+               NOTIFY PARENT PAGE
+            ================================= */
 
             if (window.parent !== window) {
 
                 window.parent.postMessage(
                     {
                         type: "project-card-resized",
-                        height: height
+                        height: adjustedHeight
                     },
                     window.location.origin
                 );
@@ -197,9 +213,9 @@
         mutationObserver?.disconnect();
 
 
-        /*
-           Watch card dimensions.
-        */
+        /* =================================
+           WATCH CARD DIMENSIONS
+        ================================= */
 
         resizeObserver = new ResizeObserver(() => {
             requestCardResize();
@@ -211,9 +227,9 @@
         observeElements(root);
 
 
-        /*
-           Watch content changes.
-        */
+        /* =================================
+           WATCH CONTENT CHANGES
+        ================================= */
 
         mutationObserver = new MutationObserver(mutations => {
 
@@ -240,11 +256,9 @@
         });
 
 
-        /*
-           Watch dropdown changes.
-           Capture phase handles dynamically
-           added details elements too.
-        */
+        /* =================================
+           WATCH DROPDOWN CHANGES
+        ================================= */
 
         root.addEventListener(
             "toggle",
@@ -253,9 +267,9 @@
         );
 
 
-        /*
-           Watch image loading.
-        */
+        /* =================================
+           WATCH IMAGE LOADING
+        ================================= */
 
         root.addEventListener(
             "load",
@@ -270,9 +284,9 @@
         );
 
 
-        /*
-           Watch browser font loading.
-        */
+        /* =================================
+           WATCH BROWSER FONT LOADING
+        ================================= */
 
         if (document.fonts) {
 
@@ -287,9 +301,9 @@
         }
 
 
-        /*
-           Watch viewport changes.
-        */
+        /* =================================
+           WATCH VIEWPORT CHANGES
+        ================================= */
 
         window.addEventListener(
             "resize",
@@ -297,9 +311,9 @@
         );
 
 
-        /*
-           Initial measurements.
-        */
+        /* =================================
+           INITIAL MEASUREMENTS
+        ================================= */
 
         requestCardResize();
 

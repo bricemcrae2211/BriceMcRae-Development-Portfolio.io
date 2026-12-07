@@ -18,6 +18,42 @@
     let saveButton = null;
     let cancelButton = null;
 
+    let initialized = false;
+
+    const DEBUG = window.TextEditToolbarDebug;
+
+
+    /* =============================================
+       DEBUG MESSAGE HELPERS
+
+       No browser alerts.
+       No browser confirmation dialogs.
+    ============================================= */
+
+    function debugInfo(message, details = null) {
+
+        DEBUG?.info(message, details);
+
+    }
+
+    function debugSuccess(message, details = null) {
+
+        DEBUG?.success(message, details);
+
+    }
+
+    function debugWarning(message, details = null) {
+
+        DEBUG?.warning(message, details);
+
+    }
+
+    function debugError(message, details = null) {
+
+        DEBUG?.error(message, details);
+
+    }
+
 
     /* =============================================
        ACCOUNT STATUS
@@ -26,16 +62,26 @@
     function getAccountStatus() {
 
         if (window.AccountStatus) {
+
             return window.AccountStatus;
+
         }
 
         try {
+
             return JSON.parse(
                 localStorage.getItem(STORAGE_KEY) || "null"
             );
+
         } catch (error) {
-            console.error(error);
+
+            debugError(
+                "Could not read account status from localStorage.",
+                error.message
+            );
+
             return null;
+
         }
 
     }
@@ -59,7 +105,7 @@
 
 
     /* =============================================
-       CREATE BUTTONS
+       CREATE TOOLBAR BUTTONS
     ============================================= */
 
     function createToolbarButtons() {
@@ -68,9 +114,11 @@
 
         if (!editTextButton) {
 
-            alert(
-                "[EDIT TEXT] INITIALIZATION FAILED\n\n" +
-                "The Edit Text toolbar button could not be found."
+            debugError(
+                "Initialization failed: Edit Text toolbar button could not be found.",
+                {
+                    expectedButtonID: BUTTON_ID
+                }
             );
 
             return false;
@@ -81,9 +129,8 @@
 
         if (!toolbar) {
 
-            alert(
-                "[EDIT TEXT] INITIALIZATION FAILED\n\n" +
-                "The toolbar container does not exist."
+            debugError(
+                "Initialization failed: toolbar container does not exist."
             );
 
             return false;
@@ -91,7 +138,9 @@
         }
 
 
-        /* SAVE BUTTON */
+        /* =============================================
+           SAVE BUTTON
+        ============================================= */
 
         saveButton = document.getElementById(SAVE_BUTTON_ID);
 
@@ -100,7 +149,9 @@
             saveButton = document.createElement("button");
 
             saveButton.type = "button";
+
             saveButton.id = SAVE_BUTTON_ID;
+
             saveButton.textContent = "Save";
 
             saveButton.setAttribute(
@@ -116,7 +167,9 @@
         }
 
 
-        /* CANCEL BUTTON */
+        /* =============================================
+           CANCEL BUTTON
+        ============================================= */
 
         cancelButton = document.getElementById(CANCEL_BUTTON_ID);
 
@@ -125,7 +178,9 @@
             cancelButton = document.createElement("button");
 
             cancelButton.type = "button";
+
             cancelButton.id = CANCEL_BUTTON_ID;
+
             cancelButton.textContent = "Cancel";
 
             cancelButton.setAttribute(
@@ -141,10 +196,25 @@
         }
 
 
-        /* BUTTON ORDER */
+        /* =============================================
+           BUTTON ORDER
 
-        toolbar.insertBefore(cancelButton, editTextButton);
-        toolbar.insertBefore(saveButton, editTextButton);
+           Cancel | Save | Edit Text
+        ============================================= */
+
+        toolbar.insertBefore(
+            cancelButton,
+            editTextButton
+        );
+
+        toolbar.insertBefore(
+            saveButton,
+            editTextButton
+        );
+
+        debugSuccess(
+            "Save, Cancel, and Edit Text toolbar buttons are ready."
+        );
 
         return true;
 
@@ -157,55 +227,38 @@
 
     function handleSave() {
 
-        alert(
-            "[SAVE BUTTON PRESSED]\n\n" +
-            "Checking save conditions..."
+        debugInfo(
+            "Save button pressed. Checking save conditions."
         );
+
+
+        /* =============================================
+           CHECK AUTHORIZATION
+        ============================================= */
 
         if (!isAuthorized()) {
 
-            alert(
-                "[SAVE BLOCKED]\n\n" +
-                "You are not authorized.\n\n" +
-                "Requirements:\n" +
-                "- Signed in\n" +
-                "- isanadmin must be true"
+            debugWarning(
+                "Save blocked: user is not authorized.",
+                {
+                    signedIn: getAccountStatus()?.isSignedIn === true,
+                    isAdmin: getAccountStatus()?.isanadmin === true
+                }
             );
 
             return;
 
         }
+
+
+        /* =============================================
+           CHECK EDIT MODE
+        ============================================= */
 
         if (!editingEnabled) {
 
-            alert(
-                "[SAVE BLOCKED]\n\n" +
-                "Text Edit Mode is OFF.\n\n" +
-                "Turn Edit Text ON before saving."
-            );
-
-            return;
-
-        }
-
-        const confirmed = window.confirm(
-            "SAVE TEXT CHANGES?\n\n" +
-            "The system will:\n\n" +
-            "1. Confirm the currently active editor.\n" +
-            "2. Collect all confirmed text changes.\n" +
-            "3. Request your GitHub token.\n" +
-            "4. Read the existing overrides.json file.\n" +
-            "5. Merge your changes.\n" +
-            "6. Commit the updated file to GitHub.\n\n" +
-            "Continue?"
-        );
-
-        if (!confirmed) {
-
-            alert(
-                "[SAVE CANCELLED]\n\n" +
-                "You declined the GitHub save confirmation.\n\n" +
-                "No GitHub save request was sent."
+            debugWarning(
+                "Save blocked: Text Edit Mode is OFF."
             );
 
             return;
@@ -213,7 +266,9 @@
         }
 
 
-        /* CONFIRM ACTIVE EDITOR FIRST */
+        /* =============================================
+           CONFIRM ACTIVE EDITOR
+        ============================================= */
 
         document.dispatchEvent(
             new CustomEvent(
@@ -221,8 +276,14 @@
             )
         );
 
+        debugInfo(
+            "Active text editor confirmation requested."
+        );
 
-        /* REQUEST GITHUB SAVE */
+
+        /* =============================================
+           REQUEST GITHUB SAVE
+        ============================================= */
 
         window.dispatchEvent(
             new CustomEvent(
@@ -230,15 +291,11 @@
             )
         );
 
-        alert(
-            "[SAVE REQUEST SENT]\n\n" +
-            "The GitHub save controller has been requested.\n\n" +
-            "Check the next alert for the actual result:\n\n" +
-            "- No pending changes\n" +
-            "- GitHub token failure\n" +
-            "- GitHub read failure\n" +
-            "- GitHub commit failure\n" +
-            "- Successful commit"
+        debugSuccess(
+            "GitHub save request dispatched.",
+            {
+                event: "textEditGitSaveRequested"
+            }
         );
 
     }
@@ -250,48 +307,34 @@
 
     function handleCancel() {
 
-        alert(
-            "[CANCEL BUTTON PRESSED]\n\n" +
-            "Checking cancellation conditions..."
+        debugInfo(
+            "Cancel button pressed. Checking cancellation conditions."
         );
+
+
+        /* =============================================
+           CHECK AUTHORIZATION
+        ============================================= */
 
         if (!isAuthorized()) {
 
-            alert(
-                "[CANCEL BLOCKED]\n\n" +
-                "You are not signed in as an administrator."
+            debugWarning(
+                "Cancel blocked: user is not authorized."
             );
 
             return;
 
         }
+
+
+        /* =============================================
+           CHECK EDIT MODE
+        ============================================= */
 
         if (!editingEnabled) {
 
-            alert(
-                "[CANCEL BLOCKED]\n\n" +
-                "Text Edit Mode is OFF."
-            );
-
-            return;
-
-        }
-
-        const confirmed = window.confirm(
-            "CANCEL ALL TEXT CHANGES?\n\n" +
-            "This will:\n\n" +
-            "1. Cancel the currently active editor.\n" +
-            "2. Restore previously confirmed text changes.\n" +
-            "3. Clear all pending changes.\n\n" +
-            "Continue?"
-        );
-
-        if (!confirmed) {
-
-            alert(
-                "[CANCEL ABORTED]\n\n" +
-                "You declined the cancellation confirmation.\n\n" +
-                "Your changes have not been discarded."
+            debugWarning(
+                "Cancel blocked: Text Edit Mode is OFF."
             );
 
             return;
@@ -299,7 +342,9 @@
         }
 
 
-        /* CANCEL ACTIVE EDITOR */
+        /* =============================================
+           CANCEL ACTIVE EDITOR
+        ============================================= */
 
         document.dispatchEvent(
             new CustomEvent(
@@ -307,8 +352,14 @@
             )
         );
 
+        debugInfo(
+            "Active text editor cancellation requested."
+        );
 
-        /* CANCEL ALL CONFIRMED CHANGES */
+
+        /* =============================================
+           CANCEL ALL CONFIRMED CHANGES
+        ============================================= */
 
         window.dispatchEvent(
             new CustomEvent(
@@ -316,10 +367,11 @@
             )
         );
 
-        alert(
-            "[CANCEL REQUEST SENT]\n\n" +
-            "The active editor was asked to cancel.\n\n" +
-            "All pending changes were asked to restore their original text."
+        debugSuccess(
+            "All pending text changes cancellation requested.",
+            {
+                event: "textEditCancelAllRequested"
+            }
         );
 
     }
@@ -331,8 +383,10 @@
 
     function setEditingEnabled(enabled) {
 
+        const requestedState = enabled === true;
+
         editingEnabled =
-            enabled === true && isAuthorized();
+            requestedState && isAuthorized();
 
         if (editTextButton) {
 
@@ -359,6 +413,11 @@
 
         updateButtons();
 
+
+        /* =============================================
+           REPORT STATE CHANGE
+        ============================================= */
+
         window.dispatchEvent(
             new CustomEvent("editTextModeChanged", {
                 detail: {
@@ -367,11 +426,36 @@
             })
         );
 
+        if (editingEnabled) {
+
+            debugSuccess(
+                "Text Edit Mode enabled."
+            );
+
+        } else {
+
+            debugInfo(
+                "Text Edit Mode disabled."
+            );
+
+        }
+
+        if (
+            requestedState &&
+            !editingEnabled
+        ) {
+
+            debugWarning(
+                "Text Edit Mode could not be enabled because the account is not authorized."
+            );
+
+        }
+
     }
 
 
     /* =============================================
-       UPDATE BUTTONS
+       UPDATE BUTTON VISIBILITY
     ============================================= */
 
     function updateButtons() {
@@ -381,6 +465,7 @@
         if (editTextButton) {
 
             editTextButton.hidden = !authorized;
+
             editTextButton.disabled = !authorized;
 
         }
@@ -406,8 +491,53 @@
         }
 
         if (!authorized && editingEnabled) {
+
+            debugWarning(
+                "Administrator authorization was lost. Text Edit Mode has been disabled."
+            );
+
             setEditingEnabled(false);
+
         }
+
+    }
+
+
+    /* =============================================
+       ACCOUNT STATUS CHANGED
+    ============================================= */
+
+    function handleAccountStatusChanged() {
+
+        const authorized = isAuthorized();
+
+        debugInfo(
+            "Account status changed.",
+            {
+                authorized,
+                signedIn: getAccountStatus()?.isSignedIn === true,
+                isAdmin: getAccountStatus()?.isanadmin === true
+            }
+        );
+
+        updateButtons();
+
+    }
+
+
+    /* =============================================
+       STORAGE CHANGED
+    ============================================= */
+
+    function handleStorageChanged(event) {
+
+        if (event.key !== STORAGE_KEY) return;
+
+        debugInfo(
+            "Portfolio account status storage changed."
+        );
+
+        updateButtons();
 
     }
 
@@ -418,9 +548,24 @@
 
     function initialize() {
 
+        if (initialized) return;
+
+        initialized = true;
+
+        debugInfo(
+            "Initializing Text Edit Toolbar controller."
+        );
+
         if (!createToolbarButtons()) {
+
             return;
+
         }
+
+
+        /* =============================================
+           EDIT TEXT BUTTON
+        ============================================= */
 
         editTextButton.addEventListener(
             "click",
@@ -431,41 +576,52 @@
             }
         );
 
+
+        /* =============================================
+           PUBLIC TEXT EDIT MODE API
+        ============================================= */
+
         window.TextEditMode = {
 
             setEnabled: setEditingEnabled,
 
             isEnabled: function () {
+
                 return editingEnabled;
+
             }
 
         };
 
+
+        /* =============================================
+           ACCOUNT STATUS EVENTS
+        ============================================= */
+
         window.addEventListener(
             "accountStatusChanged",
-            updateButtons
+            handleAccountStatusChanged
         );
 
         window.addEventListener(
             "storage",
-            function (event) {
-
-                if (event.key === STORAGE_KEY) {
-                    updateButtons();
-                }
-
-            }
+            handleStorageChanged
         );
+
+
+        /* =============================================
+           INITIAL BUTTON STATE
+        ============================================= */
 
         updateButtons();
 
-        console.log(
-            "[EDIT TEXT] Toolbar controller initialized."
-        );
 
-        alert(
-            "[EDIT TEXT] INITIALIZED\n\n" +
-            "Save, Cancel, and Edit Text controls are ready."
+        /* =============================================
+           INITIALIZATION COMPLETE
+        ============================================= */
+
+        debugSuccess(
+            "Text Edit Toolbar controller initialized."
         );
 
     }

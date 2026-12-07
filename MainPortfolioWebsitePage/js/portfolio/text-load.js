@@ -5,36 +5,53 @@
    TEXT OVERRIDE LOADER
 
    RESPONSIBILITIES:
-   - Resolve repository root relative to THIS loader.
-   - Identify the current page relative to repository root.
-   - Load that page's individual overrides.json file.
-   - Restore saved text using original CSS selectors.
-   - Preserve text-edit controls and pencil slots.
-   - Support dynamically loaded content.
-   - Display a copyable debug report.
+   01. Resolve repository root relative to THIS loader.
+   02. Identify the current page relative to repository root.
+   03. Load that page's individual overrides.json file.
+   04. Restore saved text using original CSS selectors.
+   05. Preserve text-edit controls and pencil slots.
+   06. Support dynamically loaded content.
+   07. Communicate with separate debug script.
 
    NO GITHUB API.
    NO GITHUB TOKEN.
    NO GITHUB FETCHING.
+   NO DEBUG PANEL CREATION.
+
+   DEBUG HANDLED BY:
+   text-load-debug.js
+
+   IMPORTANT:
+   This loader never opens the debug panel.
+   It only sends diagnostic information.
 ========================================================= */
 
 
 /* =========================================================
+   DEBUG API
+========================================================= */
+
+const DEBUG = window.TextOverrideDebug;
+
+if (!DEBUG) {
+
+    throw new Error(
+        "TextOverrideDebug is missing. Load text-load-debug.js before text-load.js."
+    );
+
+}
+
+const debugData = DEBUG.data;
+
+const addDebugEvent = DEBUG.addEvent;
+
+const addDebugError = DEBUG.addError;
+
+const addDebugWarning = DEBUG.addWarning;
+
+
+/* =========================================================
    REPOSITORY PATH CONFIGURATION
-
-   Loader location:
-
-   Repository/
-   |
-   |-- ENCdata/
-   |   |-- textedit/
-   |
-   |-- MainPortfolioWebsitePage/
-       |-- js/
-           |-- portfolio/
-               |-- text-load.js
-
-   Three folders above this loader is the repository root.
 ========================================================= */
 
 const LOADER_URL = import.meta.url;
@@ -49,11 +66,7 @@ const REPOSITORY_ROOT = new URL(
    CONFIGURATION
 ========================================================= */
 
-const DEBUG_ENABLED = true;
-
 const MAX_WAIT_TIME = 15000;
-
-const DEBUG_PANEL_ID = "textOverrideDebugPanel";
 
 const TEXTEDIT_FOLDER = "ENCdata/textedit/";
 
@@ -96,186 +109,40 @@ let loadCompleted = false;
 
 let waitTimeout = null;
 
-let debugPanel = null;
-
-let debugReportElement = null;
-
-let debugStatusElement = null;
+let observerFrame = null;
 
 
 /* =========================================================
-   DEBUG DATA
+   UPDATE SEPARATE DEBUG SCRIPT
+
+   This only updates diagnostic information.
+
+   It does not display or open the debug panel.
 ========================================================= */
 
-const debugData = {
+function updateDebugPanel() {
 
-    startedAt: null,
+    DEBUG.setLoaderState({
 
-    completedAt: null,
+        loadStarted,
 
-    status: "Not started",
+        loadCompleted,
 
-    stage: "Waiting for initialization",
+        pendingCount: pendingOverrides.size,
 
-    loaderURL: LOADER_URL,
+        restoredCount: appliedOverrides.size,
 
-    repositoryRoot: REPOSITORY_ROOT.href,
+        failedCount: failedOverrides.size,
 
-    overridesURL: null,
-
-    currentPage: null,
-
-    originalPagePath: null,
-
-    normalizedPagePath: null,
-
-    httpStatus: null,
-
-    httpStatusText: null,
-
-    responseURL: null,
-
-    responseContentType: null,
-
-    fileSize: null,
-
-    jsonValid: false,
-
-    jsonVersion: null,
-
-    availablePages: [],
-
-    savedSelectorCount: 0,
-
-    restoredSelectors: [],
-
-    missingSelectors: [],
-
-    invalidSelectors: [],
-
-    failedSelectors: [],
-
-    errors: [],
-
-    warnings: [],
-
-    events: []
-
-};
-
-
-/* =========================================================
-   DEBUG EVENT
-========================================================= */
-
-function addDebugEvent(message, details = null) {
-
-    debugData.events.push({
-
-        time: new Date().toISOString(),
-
-        message,
-
-        details
+        observerRunning: mutationObserver !== null
 
     });
-
-    console.log(
-        "[TEXT OVERRIDE DEBUG]",
-        message,
-        details ?? ""
-    );
-
-    updateDebugPanel();
-
-}
-
-
-/* =========================================================
-   DEBUG ERROR
-========================================================= */
-
-function addDebugError(stage, error, details = null) {
-
-    const entry = {
-
-        time: new Date().toISOString(),
-
-        stage,
-
-        message:
-            error?.message ||
-            String(error),
-
-        stack:
-            error?.stack ||
-            null,
-
-        details
-
-    };
-
-    debugData.errors.push(entry);
-
-    debugData.status = "Failed";
-
-    debugData.stage = stage;
-
-    console.error(
-        "[TEXT OVERRIDE ERROR]",
-        entry
-    );
-
-    updateDebugPanel();
-
-}
-
-
-/* =========================================================
-   DEBUG WARNING
-========================================================= */
-
-function addDebugWarning(message, details = null) {
-
-    debugData.warnings.push({
-
-        time: new Date().toISOString(),
-
-        message,
-
-        details
-
-    });
-
-    console.warn(
-        "[TEXT OVERRIDE WARNING]",
-        message,
-        details ?? ""
-    );
-
-    updateDebugPanel();
 
 }
 
 
 /* =========================================================
    CALCULATE CURRENT PAGE KEY
-
-   Example browser URL path:
-
-   /ProjectsPage/Htmls/game-page/game-page.html
-
-   Result:
-
-   ProjectsPage/Htmls/game-page/game-page.html
-
-   IMPORTANT:
-   - Do not remove MainPortfolioWebsitePage.
-   - Do not remove ProjectsPage.
-   - Do not remove MyAccountPage.
-   - Keep the complete repository-relative path.
-
-   This must match the path used by the GitHub save controller.
 ========================================================= */
 
 function getCurrentPageKey() {
@@ -283,31 +150,11 @@ function getCurrentPageKey() {
     let pagePath = window.location.pathname;
 
     const repositoryPath =
-        new URL(
-            REPOSITORY_ROOT
-        ).pathname;
+        new URL(REPOSITORY_ROOT).pathname;
 
-    debugData.originalPagePath =
-        pagePath;
+    debugData.originalPagePath = pagePath;
 
-    /*
-       Remove the repository root from the browser URL.
-
-       Example:
-
-       Repository root:
-       /BriceMcRae-Development-Portfolio/
-
-       Browser page:
-       /BriceMcRae-Development-Portfolio/ProjectsPage/Htmls/game-page/game-page.html
-
-       Result:
-       ProjectsPage/Htmls/game-page/game-page.html
-    */
-
-    if (
-        pagePath.startsWith(repositoryPath)
-    ) {
+    if (pagePath.startsWith(repositoryPath)) {
 
         pagePath = pagePath.slice(
             repositoryPath.length
@@ -318,25 +165,16 @@ function getCurrentPageKey() {
         addDebugWarning(
             "The browser page URL does not begin with the calculated repository root.",
             {
-
-                browserPath:
-                    pagePath,
-
+                browserPath: pagePath,
                 repositoryPath
-
             }
         );
 
     }
 
-    /*
-       Decode URL characters.
-    */
-
     try {
 
-        pagePath =
-            decodeURIComponent(pagePath);
+        pagePath = decodeURIComponent(pagePath);
 
     } catch (error) {
 
@@ -347,18 +185,10 @@ function getCurrentPageKey() {
 
     }
 
-    /*
-       Remove leading and trailing slashes.
-    */
-
     pagePath = pagePath.replace(
         /^\/+|\/+$/g,
         ""
     );
-
-    /*
-       A page with no filename uses index.html.
-    */
 
     if (!pagePath) {
 
@@ -366,30 +196,9 @@ function getCurrentPageKey() {
 
     }
 
-    debugData.normalizedPagePath =
-        pagePath;
+    debugData.normalizedPagePath = pagePath;
 
-    debugData.currentPage =
-        pagePath;
-
-    addDebugEvent(
-        "Current repository-relative page key calculated.",
-        {
-
-            originalPagePath:
-                debugData.originalPagePath,
-
-            repositoryRoot:
-                repositoryPath,
-
-            normalizedPagePath:
-                pagePath,
-
-            finalPageKey:
-                pagePath
-
-        }
-    );
+    debugData.currentPage = pagePath;
 
     return pagePath;
 
@@ -398,19 +207,6 @@ function getCurrentPageKey() {
 
 /* =========================================================
    CALCULATE PAGE-SPECIFIC JSON LOCATION
-
-   Example:
-
-   Page key:
-   ProjectsPage/Htmls/game-page/game-page.html
-
-   JSON location:
-
-   ENCdata/textedit/
-   ProjectsPage/Htmls/game-page/game-page.html/
-   overrides.json
-
-   This is relative to the repository root.
 ========================================================= */
 
 function getOverridesFileURL(pageKey) {
@@ -439,590 +235,81 @@ function getOverridesFileURL(pageKey) {
 
 function initializePagePaths() {
 
-    currentPageKey =
-        getCurrentPageKey();
+    currentPageKey = getCurrentPageKey();
 
-    overridesURL =
-        getOverridesFileURL(
-            currentPageKey
-        );
+    overridesURL = getOverridesFileURL(
+        currentPageKey
+    );
 
-    debugData.currentPage =
-        currentPageKey;
+    debugData.loaderURL = LOADER_URL;
 
-    debugData.overridesURL =
-        overridesURL.href;
+    debugData.repositoryRoot = REPOSITORY_ROOT.href;
+
+    debugData.currentPage = currentPageKey;
+
+    debugData.overridesURL = overridesURL.href;
 
     addDebugEvent(
         "Page-specific JSON file location calculated.",
         {
-
-            repositoryRoot:
-                REPOSITORY_ROOT.href,
-
-            currentPage:
-                currentPageKey,
-
-            jsonFile:
-                overridesURL.href
-
+            loaderURL: LOADER_URL,
+            repositoryRoot: REPOSITORY_ROOT.href,
+            currentPage: currentPageKey,
+            jsonFile: overridesURL.href
         }
     );
-
-}
-
-
-/* =========================================================
-   DEBUG REPORT GENERATION
-========================================================= */
-
-function generateDebugReport() {
-
-    return JSON.stringify({
-
-        title: "TEXT OVERRIDE LOADER DEBUG REPORT",
-
-        generatedAt:
-            new Date().toISOString(),
-
-        configuration: {
-
-            debugEnabled:
-                DEBUG_ENABLED,
-
-            maxWaitTimeMilliseconds:
-                MAX_WAIT_TIME,
-
-            loaderURL:
-                LOADER_URL,
-
-            repositoryRoot:
-                REPOSITORY_ROOT.href,
-
-            textEditFolder:
-                TEXTEDIT_FOLDER,
-
-            overridesURL:
-                overridesURL?.href ?? null,
-
-            originalPagePath:
-                debugData.originalPagePath,
-
-            normalizedPagePath:
-                debugData.normalizedPagePath,
-
-            currentPage:
-                debugData.currentPage
-
-        },
-
-        loading: {
-
-            startedAt:
-                debugData.startedAt,
-
-            completedAt:
-                debugData.completedAt,
-
-            status:
-                debugData.status,
-
-            stage:
-                debugData.stage,
-
-            httpStatus:
-                debugData.httpStatus,
-
-            httpStatusText:
-                debugData.httpStatusText,
-
-            responseURL:
-                debugData.responseURL,
-
-            responseContentType:
-                debugData.responseContentType,
-
-            fileSize:
-                debugData.fileSize,
-
-            jsonValid:
-                debugData.jsonValid,
-
-            jsonVersion:
-                debugData.jsonVersion
-
-        },
-
-        overrides: {
-
-            availablePages:
-                debugData.availablePages,
-
-            savedSelectorCount:
-                debugData.savedSelectorCount,
-
-            restoredCount:
-                debugData.restoredSelectors.length,
-
-            restoredSelectors:
-                debugData.restoredSelectors,
-
-            pendingCount:
-                pendingOverrides.size,
-
-            missingSelectors:
-                debugData.missingSelectors,
-
-            invalidSelectors:
-                debugData.invalidSelectors,
-
-            failedSelectors:
-                debugData.failedSelectors
-
-        },
-
-        errors:
-            debugData.errors,
-
-        warnings:
-            debugData.warnings,
-
-        events:
-            debugData.events,
-
-        finalState: {
-
-            loadStarted,
-
-            loadCompleted,
-
-            pendingCount:
-                pendingOverrides.size,
-
-            restoredCount:
-                appliedOverrides.size,
-
-            failedCount:
-                failedOverrides.size,
-
-            observerRunning:
-                mutationObserver !== null
-
-        }
-
-    }, null, 4);
-
-}
-
-
-/* =========================================================
-   UPDATE DEBUG PANEL
-========================================================= */
-
-function updateDebugPanel() {
-
-    if (!DEBUG_ENABLED) {
-
-        return;
-
-    }
-
-    if (
-        !debugPanel ||
-        !debugPanel.isConnected
-    ) {
-
-        return;
-
-    }
-
-    if (debugStatusElement) {
-
-        debugStatusElement.textContent =
-
-            `${debugData.status} | ` +
-
-            `Restored: ${appliedOverrides.size} | ` +
-
-            `Waiting: ${pendingOverrides.size} | ` +
-
-            `Failed: ${failedOverrides.size}`;
-
-    }
-
-    if (debugReportElement) {
-
-        debugReportElement.value =
-            generateDebugReport();
-
-    }
-
-}
-
-
-/* =========================================================
-   DEBUG BUTTON
-========================================================= */
-
-function createDebugButton(label, background) {
-
-    const button =
-        document.createElement("button");
-
-    button.type = "button";
-
-    button.textContent = label;
-
-    button.style.cssText = `
-        padding: 9px 12px;
-        background: ${background};
-        color: white;
-        border: none;
-        border-radius: 5px;
-        cursor: pointer;
-        font-size: 12px;
-        font-weight: bold;
-    `;
-
-    return button;
-
-}
-
-
-/* =========================================================
-   CREATE DEBUG PANEL
-========================================================= */
-
-function createDebugPanel() {
-
-    if (!DEBUG_ENABLED) {
-
-        return;
-
-    }
-
-    const existing =
-        document.getElementById(
-            DEBUG_PANEL_ID
-        );
-
-    if (existing) {
-
-        debugPanel = existing;
-
-        debugReportElement =
-            existing.querySelector("textarea");
-
-        debugStatusElement =
-            existing.querySelector("[data-debug-status]");
-
-        return;
-
-    }
-
-    debugPanel =
-        document.createElement("section");
-
-    debugPanel.id =
-        DEBUG_PANEL_ID;
-
-    debugPanel.style.cssText = `
-        position: fixed;
-        top: 12px;
-        right: 12px;
-        width: min(560px, calc(100vw - 24px));
-        max-height: 85vh;
-        z-index: 2147483647;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        padding: 15px;
-        box-sizing: border-box;
-        overflow: hidden;
-        background: #171717;
-        color: #ffffff;
-        border: 2px solid #555555;
-        border-radius: 9px;
-        box-shadow: 0 5px 30px rgba(0,0,0,0.7);
-        font-family: Arial, sans-serif;
-        font-size: 13px;
-    `;
-
-    const heading =
-        document.createElement("h2");
-
-    heading.textContent =
-        "Text Override Loader Debug";
-
-    heading.style.cssText = `
-        margin: 0;
-        font-size: 18px;
-        color: #ffffff;
-    `;
-
-    debugStatusElement =
-        document.createElement("div");
-
-    debugStatusElement.dataset.debugStatus =
-        "true";
-
-    debugStatusElement.style.cssText = `
-        padding: 9px;
-        background: #292929;
-        border: 1px solid #555555;
-        border-radius: 5px;
-        color: #ffffff;
-        overflow-wrap: anywhere;
-    `;
-
-    const instructions =
-        document.createElement("div");
-
-    instructions.textContent =
-        "This report shows the repository root, page-specific JSON location, JSON loading, and text restoration. Copy it if anything fails.";
-
-    instructions.style.cssText = `
-        color: #cccccc;
-        line-height: 1.5;
-    `;
-
-    debugReportElement =
-        document.createElement("textarea");
-
-    debugReportElement.readOnly = true;
-
-    debugReportElement.spellcheck = false;
-
-    debugReportElement.setAttribute(
-        "aria-label",
-        "Complete text override debug report"
-    );
-
-    debugReportElement.style.cssText = `
-        width: 100%;
-        min-height: 240px;
-        max-height: 48vh;
-        resize: vertical;
-        box-sizing: border-box;
-        padding: 10px;
-        background: #080808;
-        color: #e5e5e5;
-        border: 1px solid #555555;
-        border-radius: 5px;
-        font-family: Consolas, monospace;
-        font-size: 11px;
-        line-height: 1.5;
-        white-space: pre;
-        overflow: auto;
-        user-select: text;
-    `;
-
-    const controls =
-        document.createElement("div");
-
-    controls.style.cssText = `
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        justify-content: flex-end;
-    `;
-
-    const copyButton =
-        createDebugButton(
-            "Copy Complete Report",
-            "#2678db"
-        );
-
-    copyButton.addEventListener(
-        "click",
-        async () => {
-
-            const report =
-                generateDebugReport();
-
-            try {
-
-                await navigator.clipboard.writeText(
-                    report
-                );
-
-                copyButton.textContent =
-                    "Copied Successfully";
-
-            } catch (error) {
-
-                debugReportElement.value =
-                    report;
-
-                debugReportElement.focus();
-
-                debugReportElement.select();
-
-                debugReportElement.setSelectionRange(
-                    0,
-                    debugReportElement.value.length
-                );
-
-                let copied = false;
-
-                try {
-
-                    copied =
-                        document.execCommand("copy");
-
-                } catch (copyError) {
-
-                    copied = false;
-
-                }
-
-                copyButton.textContent =
-                    copied
-                        ? "Copied Successfully"
-                        : "Report Selected - Press Ctrl+C";
-
-            }
-
-        }
-    );
-
-    const selectButton =
-        createDebugButton(
-            "Select Report",
-            "#555555"
-        );
-
-    selectButton.addEventListener(
-        "click",
-        () => {
-
-            debugReportElement.focus();
-
-            debugReportElement.select();
-
-            debugReportElement.setSelectionRange(
-                0,
-                debugReportElement.value.length
-            );
-
-        }
-    );
-
-    const refreshButton =
-        createDebugButton(
-            "Refresh Report",
-            "#555555"
-        );
-
-    refreshButton.addEventListener(
-        "click",
-        () => {
-
-            updateDebugPanel();
-
-            refreshButton.textContent =
-                "Refreshed";
-
-        }
-    );
-
-    const closeButton =
-        createDebugButton(
-            "Close Panel",
-            "#a83232"
-        );
-
-    closeButton.addEventListener(
-        "click",
-        () => {
-
-            debugPanel.remove();
-
-        }
-    );
-
-    controls.append(
-        copyButton,
-        selectButton,
-        refreshButton,
-        closeButton
-    );
-
-    debugPanel.append(
-        heading,
-        debugStatusElement,
-        instructions,
-        debugReportElement,
-        controls
-    );
-
-    document.body.appendChild(
-        debugPanel
-    );
-
-    updateDebugPanel();
 
 }
 
 
 /* =========================================================
    FIND ORIGINAL TEXT NODE
-
-   Do not modify:
-   - Pencil buttons
-   - Text-edit slots
-   - Text-edit editors
-   - Inputs
-   - Textareas
-   - Script or style elements
 ========================================================= */
 
 function findOriginalTextNode(target) {
 
-    const walker =
-        document.createTreeWalker(
-            target,
-            NodeFilter.SHOW_TEXT,
-            {
+    const walker = document.createTreeWalker(
+        target,
+        NodeFilter.SHOW_TEXT,
+        {
 
-                acceptNode(node) {
+            acceptNode(node) {
 
-                    const parent =
-                        node.parentElement;
+                const parent = node.parentElement;
 
-                    if (!parent) {
+                if (!parent) {
 
-                        return NodeFilter.FILTER_REJECT;
-
-                    }
-
-                    if (!node.textContent.trim()) {
-
-                        return NodeFilter.FILTER_REJECT;
-
-                    }
-
-                    if (
-                        parent.closest(
-                            "[data-text-edit-control], " +
-                            "[data-text-edit-slot], " +
-                            "[data-text-edit-editor], " +
-                            "[data-text-editor], " +
-                            "script, style, textarea, input, " +
-                            "[contenteditable='true']"
-                        )
-                    ) {
-
-                        return NodeFilter.FILTER_REJECT;
-
-                    }
-
-                    return NodeFilter.FILTER_ACCEPT;
+                    return NodeFilter.FILTER_REJECT;
 
                 }
 
+                if (!node.textContent.trim()) {
+
+                    return NodeFilter.FILTER_REJECT;
+
+                }
+
+                if (
+                    parent.closest(
+                        "[data-text-edit-control], " +
+                        "[data-text-edit-slot], " +
+                        "[data-text-edit-editor], " +
+                        "[data-text-editor], " +
+                        "script, style, textarea, input, " +
+                        "[contenteditable='true']"
+                    )
+                ) {
+
+                    return NodeFilter.FILTER_REJECT;
+
+                }
+
+                return NodeFilter.FILTER_ACCEPT;
+
             }
-        );
+
+        }
+    );
 
     return walker.nextNode();
 
@@ -1039,10 +326,12 @@ function restoreText(selector, newText) {
 
     try {
 
-        target =
-            document.querySelector(selector);
+        target = document.querySelector(selector);
 
     } catch (error) {
+
+        const reason =
+            "Invalid CSS selector: " + error.message;
 
         debugData.invalidSelectors.push({
 
@@ -1052,16 +341,13 @@ function restoreText(selector, newText) {
 
         });
 
-        failedOverrides.set(
-            selector,
-            "Invalid CSS selector: " + error.message
-        );
+        failedOverrides.set(selector, reason);
 
         debugData.failedSelectors.push({
 
             selector,
 
-            reason: error.message
+            reason
 
         });
 
@@ -1083,13 +369,11 @@ function restoreText(selector, newText) {
 
     try {
 
-        const textNode =
-            findOriginalTextNode(target);
+        const textNode = findOriginalTextNode(target);
 
         if (textNode) {
 
-            textNode.textContent =
-                newText;
+            textNode.textContent = newText;
 
             return true;
 
@@ -1097,20 +381,16 @@ function restoreText(selector, newText) {
 
         /*
            Preserve existing HTML and pencil slots.
-
-           Add the restored text without replacing
-           the target's existing child elements.
+           Never replace the target's child elements.
         */
 
-        const restoredNode =
-            document.createTextNode(
-                newText
-            );
+        const restoredNode = document.createTextNode(
+            newText
+        );
 
-        const slot =
-            target.querySelector(
-                "[data-text-edit-slot]"
-            );
+        const slot = target.querySelector(
+            "[data-text-edit-slot]"
+        );
 
         if (
             slot &&
@@ -1121,9 +401,7 @@ function restoreText(selector, newText) {
 
         } else {
 
-            target.appendChild(
-                restoredNode
-            );
+            target.appendChild(restoredNode);
 
         }
 
@@ -1153,6 +431,160 @@ function restoreText(selector, newText) {
         return false;
 
     }
+
+}
+
+
+/* =========================================================
+   STOP CONTENT OBSERVER
+========================================================= */
+
+function stopContentObserver() {
+
+    if (mutationObserver) {
+
+        mutationObserver.disconnect();
+
+        mutationObserver = null;
+
+    }
+
+    if (observerFrame !== null) {
+
+        cancelAnimationFrame(observerFrame);
+
+        observerFrame = null;
+
+    }
+
+    updateDebugPanel();
+
+}
+
+
+/* =========================================================
+   CLEAR WAIT TIMEOUT
+========================================================= */
+
+function clearWaitTimeout() {
+
+    if (waitTimeout === null) return;
+
+    clearTimeout(waitTimeout);
+
+    waitTimeout = null;
+
+}
+
+
+/* =========================================================
+   DISPATCH LOADED EVENT
+========================================================= */
+
+function dispatchLoadedEvent() {
+
+    const detail = {
+
+        page: currentPageKey,
+
+        restored: appliedOverrides.size,
+
+        pending: pendingOverrides.size,
+
+        failed: failedOverrides.size,
+
+        source: overridesURL?.href ?? null,
+
+        status: debugData.status
+
+    };
+
+    window.dispatchEvent(
+        new CustomEvent(
+            STORAGE_EVENT,
+            { detail }
+        )
+    );
+
+    addDebugEvent(
+        "textOverridesLoaded event dispatched.",
+        detail
+    );
+
+}
+
+
+/* =========================================================
+   DISPATCH FAILURE EVENT
+========================================================= */
+
+function dispatchFailureEvent(error, stage) {
+
+    const detail = {
+
+        error: error?.message || String(error),
+
+        stage,
+
+        page: currentPageKey,
+
+        source: overridesURL?.href ?? null,
+
+        debugReport: DEBUG.generateReport()
+
+    };
+
+    window.dispatchEvent(
+        new CustomEvent(
+            FAILURE_EVENT,
+            { detail }
+        )
+    );
+
+    addDebugEvent(
+        "textOverridesLoadFailed event dispatched.",
+        detail
+    );
+
+}
+
+
+/* =========================================================
+   FINISH RESTORATION
+========================================================= */
+
+function finishRestoration() {
+
+    if (loadCompleted) return;
+
+    loadCompleted = true;
+
+    stopContentObserver();
+
+    clearWaitTimeout();
+
+    debugData.completedAt = new Date().toISOString();
+
+    debugData.status =
+        failedOverrides.size > 0
+            ? "Completed with errors"
+            : "Completed successfully";
+
+    debugData.stage =
+        "Text restoration completed";
+
+    addDebugEvent(
+        "Text restoration completed.",
+        {
+            restored: appliedOverrides.size,
+            failed: failedOverrides.size,
+            pending: pendingOverrides.size
+        }
+    );
+
+    dispatchLoadedEvent();
+
+    updateDebugPanel();
 
 }
 
@@ -1192,11 +624,10 @@ function applyPendingOverrides() {
 
         }
 
-        const restored =
-            restoreText(
-                selector,
-                newText
-            );
+        const restored = restoreText(
+            selector,
+            newText
+        );
 
         if (restored) {
 
@@ -1204,27 +635,9 @@ function applyPendingOverrides() {
 
             pendingOverrides.delete(selector);
 
-            debugData.restoredSelectors.push(
-                selector
-            );
-
-            addDebugEvent(
-                "Text successfully restored.",
-                {
-
-                    selector,
-
-                    restoredText: newText
-
-                }
-            );
+            debugData.restoredSelectors.push(selector);
 
         } else if (failedOverrides.has(selector)) {
-
-            /*
-               Invalid selectors and restoration errors
-               should not remain pending until timeout.
-            */
 
             pendingOverrides.delete(selector);
 
@@ -1239,183 +652,6 @@ function applyPendingOverrides() {
         finishRestoration();
 
     }
-
-}
-
-
-/* =========================================================
-   STOP CONTENT OBSERVER
-========================================================= */
-
-function stopContentObserver() {
-
-    if (!mutationObserver) {
-
-        return;
-
-    }
-
-    mutationObserver.disconnect();
-
-    mutationObserver = null;
-
-    addDebugEvent(
-        "Dynamic content observer stopped."
-    );
-
-}
-
-
-/* =========================================================
-   CLEAR WAIT TIMEOUT
-========================================================= */
-
-function clearWaitTimeout() {
-
-    if (waitTimeout === null) {
-
-        return;
-
-    }
-
-    clearTimeout(waitTimeout);
-
-    waitTimeout = null;
-
-}
-
-
-/* =========================================================
-   DISPATCH LOADED EVENT
-========================================================= */
-
-function dispatchLoadedEvent() {
-
-    const detail = {
-
-        page:
-            currentPageKey,
-
-        restored:
-            appliedOverrides.size,
-
-        pending:
-            pendingOverrides.size,
-
-        failed:
-            failedOverrides.size,
-
-        source:
-            overridesURL?.href ?? null,
-
-        status:
-            debugData.status
-
-    };
-
-    window.dispatchEvent(
-        new CustomEvent(
-            STORAGE_EVENT,
-            { detail }
-        )
-    );
-
-    addDebugEvent(
-        "textOverridesLoaded event dispatched.",
-        detail
-    );
-
-}
-
-
-/* =========================================================
-   DISPATCH FAILURE EVENT
-========================================================= */
-
-function dispatchFailureEvent(error, stage) {
-
-    const detail = {
-
-        error:
-            error?.message ||
-            String(error),
-
-        stage,
-
-        page:
-            currentPageKey,
-
-        source:
-            overridesURL?.href ?? null,
-
-        debugReport:
-            generateDebugReport()
-
-    };
-
-    window.dispatchEvent(
-        new CustomEvent(
-            FAILURE_EVENT,
-            { detail }
-        )
-    );
-
-    addDebugEvent(
-        "textOverridesLoadFailed event dispatched.",
-        detail
-    );
-
-}
-
-
-/* =========================================================
-   FINISH RESTORATION
-========================================================= */
-
-function finishRestoration() {
-
-    if (loadCompleted) {
-
-        return;
-
-    }
-
-    loadCompleted = true;
-
-    stopContentObserver();
-
-    clearWaitTimeout();
-
-    debugData.completedAt =
-        new Date().toISOString();
-
-    debugData.status =
-        failedOverrides.size > 0
-            ? "Completed with errors"
-            : "Completed successfully";
-
-    debugData.stage =
-        "Text restoration completed";
-
-    addDebugEvent(
-        "All available text overrides have been processed.",
-        {
-
-            restored:
-                appliedOverrides.size,
-
-            failed:
-                failedOverrides.size,
-
-            pending:
-                pendingOverrides.size
-
-        }
-    );
-
-    dispatchLoadedEvent();
-
-    updateDebugPanel();
 
 }
 
@@ -1441,8 +677,7 @@ function handleUnresolvedSelectors() {
 
         try {
 
-            const element =
-                document.querySelector(selector);
+            const element = document.querySelector(selector);
 
             if (element) {
 
@@ -1454,8 +689,7 @@ function handleUnresolvedSelectors() {
         } catch (error) {
 
             reason =
-                "Invalid CSS selector: " +
-                error.message;
+                "Invalid CSS selector: " + error.message;
 
             debugData.invalidSelectors.push({
 
@@ -1475,10 +709,7 @@ function handleUnresolvedSelectors() {
 
         });
 
-        failedOverrides.set(
-            selector,
-            reason
-        );
+        failedOverrides.set(selector, reason);
 
         debugData.failedSelectors.push({
 
@@ -1491,11 +722,8 @@ function handleUnresolvedSelectors() {
         addDebugWarning(
             "Saved text could not be restored.",
             {
-
                 selector,
-
                 reason
-
             }
         );
 
@@ -1509,76 +737,86 @@ function handleUnresolvedSelectors() {
 
 
 /* =========================================================
+   SCHEDULE CONTENT CHECK
+
+   Groups multiple DOM changes into one check per frame.
+========================================================= */
+
+function schedulePendingOverrideCheck() {
+
+    if (observerFrame !== null) return;
+
+    observerFrame = requestAnimationFrame(() => {
+
+        observerFrame = null;
+
+        if (
+            pendingOverrides.size > 0 &&
+            !loadCompleted
+        ) {
+
+            applyPendingOverrides();
+
+        }
+
+    });
+
+}
+
+
+/* =========================================================
    WATCH DYNAMIC CONTENT
 ========================================================= */
 
 function startContentObserver() {
 
-    if (mutationObserver) {
+    if (mutationObserver) return;
 
-        return;
+    mutationObserver = new MutationObserver(() => {
 
-    }
+        if (
+            pendingOverrides.size > 0 &&
+            !loadCompleted
+        ) {
 
-    mutationObserver =
-        new MutationObserver(() => {
+            schedulePendingOverrideCheck();
 
-            if (
-                pendingOverrides.size > 0 &&
-                !loadCompleted
-            ) {
+        }
 
-                applyPendingOverrides();
-
-            }
-
-        });
+    });
 
     mutationObserver.observe(
         document.documentElement,
         {
-
             childList: true,
-
             subtree: true
-
         }
     );
 
-    addDebugEvent(
-        "Dynamic content observer started."
-    );
+    updateDebugPanel();
 
-    waitTimeout = setTimeout(
-        () => {
+    waitTimeout = setTimeout(() => {
 
-            if (
-                pendingOverrides.size > 0 &&
-                !loadCompleted
-            ) {
+        if (
+            pendingOverrides.size > 0 &&
+            !loadCompleted
+        ) {
 
-                addDebugWarning(
-                    "Maximum wait time reached. Some saved selectors were never found.",
-                    {
+            addDebugWarning(
+                "Maximum wait time reached. Some saved selectors were never found.",
+                {
+                    waitTimeMilliseconds: MAX_WAIT_TIME,
+                    pendingSelectors: Array.from(
+                        pendingOverrides.keys()
+                    )
+                }
+            );
 
-                        waitTimeMilliseconds:
-                            MAX_WAIT_TIME,
+            handleUnresolvedSelectors();
 
-                        pendingSelectors:
-                            Array.from(
-                                pendingOverrides.keys()
-                            )
+        }
 
-                    }
-                );
-
-                handleUnresolvedSelectors();
-
-            }
-
-        },
-        MAX_WAIT_TIME
-    );
+    }, MAX_WAIT_TIME);
 
 }
 
@@ -1589,8 +827,7 @@ function startContentObserver() {
 
 function validateOverridesJSON(data) {
 
-    debugData.stage =
-        "Validating JSON structure";
+    debugData.stage = "Validating JSON structure";
 
     if (
         !data ||
@@ -1616,24 +853,17 @@ function validateOverridesJSON(data) {
 
     }
 
-    debugData.jsonVersion =
-        data.version ?? null;
+    debugData.jsonVersion = data.version ?? null;
 
-    debugData.availablePages =
-        Object.keys(data.pages);
+    debugData.availablePages = Object.keys(data.pages);
 
     debugData.jsonValid = true;
 
     addDebugEvent(
         "JSON structure validated.",
         {
-
-            version:
-                data.version ?? null,
-
-            availablePages:
-                debugData.availablePages
-
+            version: data.version ?? null,
+            availablePages: debugData.availablePages
         }
     );
 
@@ -1646,18 +876,14 @@ function validateOverridesJSON(data) {
 
 function getCurrentPageOverrides(data) {
 
-    const pageKey =
-        currentPageKey;
+    const pageKey = currentPageKey;
 
-    const pageOverrides =
-        data.pages[pageKey];
+    const pageOverrides = data.pages[pageKey];
 
     addDebugEvent(
-        "Looking up current page in JSON.",
+        "Current page override lookup completed.",
         {
-
-            currentPageKey:
-                pageKey,
+            currentPageKey: pageKey,
 
             matchingKeyExists:
                 Object.prototype.hasOwnProperty.call(
@@ -1665,9 +891,7 @@ function getCurrentPageOverrides(data) {
                     pageKey
                 ),
 
-            availablePages:
-                Object.keys(data.pages)
-
+            availablePages: Object.keys(data.pages)
         }
     );
 
@@ -1676,13 +900,8 @@ function getCurrentPageOverrides(data) {
         addDebugWarning(
             "The JSON file was loaded, but it does not contain the current page key.",
             {
-
-                currentPage:
-                    pageKey,
-
-                availablePages:
-                    Object.keys(data.pages)
-
+                currentPage: pageKey,
+                availablePages: Object.keys(data.pages)
             }
         );
 
@@ -1697,8 +916,7 @@ function getCurrentPageOverrides(data) {
     ) {
 
         throw new Error(
-            "Invalid page override structure for: " +
-            pageKey
+            "Invalid page override structure for: " + pageKey
         );
 
     }
@@ -1714,24 +932,15 @@ function getCurrentPageOverrides(data) {
 
 async function loadTextOverrides() {
 
-    if (loadStarted) {
-
-        return;
-
-    }
+    if (loadStarted) return;
 
     loadStarted = true;
 
-    debugData.startedAt =
-        new Date().toISOString();
+    debugData.startedAt = new Date().toISOString();
 
-    debugData.status =
-        "Loading";
+    debugData.status = "Loading";
 
-    debugData.stage =
-        "Starting local JSON request";
-
-    createDebugPanel();
+    debugData.stage = "Starting local JSON request";
 
     updateDebugPanel();
 
@@ -1744,19 +953,10 @@ async function loadTextOverrides() {
         addDebugEvent(
             "Starting local page-specific text override loading.",
             {
-
-                loaderURL:
-                    LOADER_URL,
-
-                repositoryRoot:
-                    REPOSITORY_ROOT.href,
-
-                overridesURL:
-                    overridesURL.href,
-
-                currentPage:
-                    currentPageKey
-
+                loaderURL: LOADER_URL,
+                repositoryRoot: REPOSITORY_ROOT.href,
+                overridesURL: overridesURL.href,
+                currentPage: currentPageKey
             }
         );
 
@@ -1773,66 +973,35 @@ async function loadTextOverrides() {
         const response = await fetch(
             overridesURL.href,
             {
-
                 method: "GET",
-
                 cache: "no-store",
-
                 credentials: "same-origin"
-
             }
         );
 
-        debugData.httpStatus =
-            response.status;
+        debugData.httpStatus = response.status;
 
-        debugData.httpStatusText =
-            response.statusText;
+        debugData.httpStatusText = response.statusText;
 
-        debugData.responseURL =
-            response.url;
+        debugData.responseURL = response.url;
 
         debugData.responseContentType =
             response.headers.get("content-type");
-
-        addDebugEvent(
-            "Local page-specific JSON HTTP response received.",
-            {
-
-                status:
-                    response.status,
-
-                statusText:
-                    response.statusText,
-
-                responseURL:
-                    response.url,
-
-                contentType:
-                    debugData.responseContentType
-
-            }
-        );
 
         if (!response.ok) {
 
             throw new Error(
                 "Could not load the current page's overrides.json.\n\n" +
 
-                "HTTP status: " +
-                response.status + "\n" +
+                "HTTP status: " + response.status + "\n" +
 
-                "HTTP status text: " +
-                response.statusText + "\n\n" +
+                "HTTP status text: " + response.statusText + "\n\n" +
 
-                "Repository root:\n" +
-                REPOSITORY_ROOT.href + "\n\n" +
+                "Repository root:\n" + REPOSITORY_ROOT.href + "\n\n" +
 
-                "Current page key:\n" +
-                currentPageKey + "\n\n" +
+                "Current page key:\n" + currentPageKey + "\n\n" +
 
-                "Expected JSON file:\n" +
-                overridesURL.href + "\n\n" +
+                "Expected JSON file:\n" + overridesURL.href + "\n\n" +
 
                 "Check that the folder and overrides.json file exist."
             );
@@ -1844,27 +1013,11 @@ async function loadTextOverrides() {
            READ RESPONSE
         ============================================= */
 
-        debugData.stage =
-            "Reading JSON response";
+        debugData.stage = "Reading JSON response";
 
-        const responseText =
-            await response.text();
+        const responseText = await response.text();
 
-        debugData.fileSize =
-            responseText.length;
-
-        addDebugEvent(
-            "JSON response downloaded.",
-            {
-
-                characters:
-                    responseText.length,
-
-                contentType:
-                    debugData.responseContentType
-
-            }
-        );
+        debugData.fileSize = responseText.length;
 
         if (!responseText.trim()) {
 
@@ -1879,15 +1032,13 @@ async function loadTextOverrides() {
            PARSE JSON
         ============================================= */
 
-        debugData.stage =
-            "Parsing JSON";
+        debugData.stage = "Parsing JSON";
 
         let data;
 
         try {
 
-            data =
-                JSON.parse(responseText);
+            data = JSON.parse(responseText);
 
         } catch (error) {
 
@@ -1910,16 +1061,14 @@ async function loadTextOverrides() {
            IDENTIFY PAGE OVERRIDES
         ============================================= */
 
-        savedOverrides =
-            getCurrentPageOverrides(data);
+        savedOverrides = getCurrentPageOverrides(data);
 
 
         /* =============================================
            PREPARE SELECTORS
         ============================================= */
 
-        debugData.stage =
-            "Preparing saved selectors";
+        debugData.stage = "Preparing saved selectors";
 
         pendingOverrides.clear();
 
@@ -1959,28 +1108,18 @@ async function loadTextOverrides() {
                 const reason =
                     "Saved override value is not a string.";
 
-                failedOverrides.set(
-                    selector,
-                    reason
-                );
+                failedOverrides.set(selector, reason);
 
                 debugData.failedSelectors.push({
-
                     selector,
-
                     reason
-
                 });
 
                 addDebugWarning(
                     reason,
                     {
-
                         selector,
-
-                        valueType:
-                            typeof value
-
+                        valueType: typeof value
                     }
                 );
 
@@ -1988,30 +1127,19 @@ async function loadTextOverrides() {
 
             }
 
-            pendingOverrides.set(
-                selector,
-                value
-            );
+            pendingOverrides.set(selector, value);
 
         }
 
         debugData.savedSelectorCount =
-            pendingOverrides.size +
-            failedOverrides.size;
+            pendingOverrides.size + failedOverrides.size;
 
         addDebugEvent(
             "Saved selectors prepared.",
             {
-
-                savedSelectorCount:
-                    debugData.savedSelectorCount,
-
-                validSelectors:
-                    pendingOverrides.size,
-
-                invalidValues:
-                    failedOverrides.size
-
+                savedSelectorCount: debugData.savedSelectorCount,
+                validSelectors: pendingOverrides.size,
+                invalidValues: failedOverrides.size
             }
         );
 
@@ -2020,9 +1148,7 @@ async function loadTextOverrides() {
            NO SAVED OVERRIDES
         ============================================= */
 
-        if (
-            pendingOverrides.size === 0
-        ) {
+        if (pendingOverrides.size === 0) {
 
             debugData.status =
                 failedOverrides.size > 0
@@ -2050,8 +1176,7 @@ async function loadTextOverrides() {
            RESTORE EXISTING CONTENT
         ============================================= */
 
-        debugData.stage =
-            "Restoring saved text";
+        debugData.stage = "Restoring saved text";
 
         applyPendingOverrides();
 
@@ -2068,15 +1193,10 @@ async function loadTextOverrides() {
             addDebugWarning(
                 "Some saved selectors have not appeared yet. Waiting for dynamically loaded content.",
                 {
-
-                    pendingSelectors:
-                        Array.from(
-                            pendingOverrides.keys()
-                        ),
-
-                    maximumWaitMilliseconds:
-                        MAX_WAIT_TIME
-
+                    pendingSelectors: Array.from(
+                        pendingOverrides.keys()
+                    ),
+                    maximumWaitMilliseconds: MAX_WAIT_TIME
                 }
             );
 
@@ -2090,29 +1210,18 @@ async function loadTextOverrides() {
 
         clearWaitTimeout();
 
-        debugData.completedAt =
-            new Date().toISOString();
+        debugData.completedAt = new Date().toISOString();
 
-        debugData.status =
-            "Loading failed";
+        debugData.status = "Loading failed";
 
         addDebugError(
             debugData.stage,
             error,
             {
-
-                loaderURL:
-                    LOADER_URL,
-
-                repositoryRoot:
-                    REPOSITORY_ROOT.href,
-
-                currentPage:
-                    currentPageKey,
-
-                overridesURL:
-                    overridesURL?.href ?? null
-
+                loaderURL: LOADER_URL,
+                repositoryRoot: REPOSITORY_ROOT.href,
+                currentPage: currentPageKey,
+                overridesURL: overridesURL?.href ?? null
             }
         );
 
@@ -2138,12 +1247,9 @@ function initialize() {
         "Text override loader initialized."
     );
 
-    /*
-       Calculate the current page and its JSON location
-       before attempting to load the file.
-    */
-
     initializePagePaths();
+
+    updateDebugPanel();
 
     loadTextOverrides();
 
@@ -2160,9 +1266,7 @@ if (document.readyState === "loading") {
         "DOMContentLoaded",
         initialize,
         {
-
             once: true
-
         }
     );
 

@@ -15,25 +15,15 @@
    08. Arrange outer project groups using masonry row spans.
    09. Provide the created slots to other scripts.
 
+   IFRAME HEIGHT:
+   - Project card iframe receives an additional 10px.
+   - Debug iframe remains unchanged.
+   - Card content remains unchanged.
+
    DISCOVERY:
    - Does NOT start discovery.
    - Does NOT restart discovery.
-   - Does NOT call discoverProjectFiles().
-   - Does NOT call runDiscovery().
    - Waits for ProjectLoader.isScanCompleted().
-   - Reads ProjectLoader.getDiscoveredProjectFiles().
-
-   IFRAME RESTRICTIONS:
-   - Does not assign iframe width.
-   - Does not assign iframe height.
-   - Does not assign iframe inline styles.
-   - Does not resize iframes.
-   - Does not modify iframe content.
-   - Does not control card or debug content.
-
-   MASONRY:
-   - Only sets the outer project group's grid row span.
-   - Uses dimensions reported by the card and debug iframes.
 ========================================================= */
 
 (() => {
@@ -48,7 +38,9 @@
 
         DISCOVERY_TIMEOUT: 120000,
 
-        DISCOVERY_REPORT_INTERVAL: 1000
+        DISCOVERY_REPORT_INTERVAL: 1000,
+
+        CARD_IFRAME_EXTRA_HEIGHT: 10
 
     });
 
@@ -128,10 +120,6 @@
 
     /* =====================================================
        MASONRY GROUP ARRANGEMENT
-
-       Only the outer project group receives grid-row-end.
-
-       No iframe dimensions or styles are modified.
     ===================================================== */
 
     function updateProjectGroupSpans() {
@@ -236,8 +224,6 @@
 
     /* =====================================================
        OBSERVE IFRAME RESIZE MESSAGES
-
-       Messages are only used to update outer group spans.
     ===================================================== */
 
     function handleIframeMessage(event) {
@@ -320,9 +306,11 @@
     /* =====================================================
        CREATE IFRAME
 
-       NO DIMENSIONS.
-       NO INLINE STYLES.
-       NO CONTENT MODIFICATION.
+       PROJECT CARD:
+       - Adds 10px to the iframe's measured height.
+
+       DEBUG:
+       - No additional height.
     ===================================================== */
 
     function createIframeSlot(
@@ -366,6 +354,18 @@
         if (slotType === "project-card") {
 
             frame.dataset.cardLoaded = "false";
+
+            frame.dataset.extraHeight =
+                String(SETTINGS.CARD_IFRAME_EXTRA_HEIGHT);
+
+            frame.addEventListener("load", () => {
+
+                if (!frame.dataset.heightAdjusted) return;
+
+                frame.style.height =
+                    `${frame.dataset.calculatedHeight + SETTINGS.CARD_IFRAME_EXTRA_HEIGHT}px`;
+
+            });
         }
 
         if (slotType === "project-debug") {
@@ -465,9 +465,6 @@
 
     /* =====================================================
        CREATE COMPLETE PROJECT GROUP
-
-       CARD FIRST.
-       DEBUG SECOND.
     ===================================================== */
 
     function createProjectGroup(
@@ -626,9 +623,6 @@
 
     /* =====================================================
        PUBLIC SLOT MAKER API
-
-       This API creates and reads slots.
-       It has no discovery-start function.
     ===================================================== */
 
     window.ProjectSlots = projectSlots;
@@ -682,9 +676,6 @@
 
     /* =====================================================
        READ DISCOVERY REPORT
-
-       This is only used to show progress.
-       It never starts or changes discovery.
     ===================================================== */
 
     function readDiscoveryReport(loader) {
@@ -707,13 +698,6 @@
 
     /* =====================================================
        WAIT FOR PRIVATE SCANNER
-
-       The scanner starts itself.
-
-       This function only waits until the scanner
-       reports completion or failure.
-
-       It never invokes a discovery function.
     ===================================================== */
 
     function waitForDiscovery() {
@@ -848,12 +832,6 @@
 
     /* =====================================================
        INITIALIZE
-
-       Waits for project-loader.js.
-       Reads its completed results.
-       Creates slots.
-
-       Does not start discovery.
     ===================================================== */
 
     async function initialize() {
@@ -881,7 +859,6 @@
                 errorMessage.hidden = true;
             }
 
-            // Wait for the scanner to finish by itself.
             const jsonFiles = await waitForDiscovery();
 
             if (!Array.isArray(jsonFiles)) {
@@ -891,10 +868,8 @@
                 );
             }
 
-            // Only verified scanner results are used.
             updateCounters(jsonFiles);
 
-            // Create the existing project card/debug slots.
             createProjectSlots(jsonFiles);
 
             initializationCompleted = true;
@@ -941,13 +916,10 @@
 
                     debugSlots: projectSlots.length,
 
+                    cardIframeExtraHeight:
+                        SETTINGS.CARD_IFRAME_EXTRA_HEIGHT,
+
                     discoveryStartedBySlotMaker: false,
-
-                    iframeDimensionsModified: false,
-
-                    iframeStylesModified: false,
-
-                    cardContentModified: false,
 
                     masonryGroupsPositioned: true
 
@@ -975,9 +947,6 @@
 
     /* =====================================================
        START SLOT MAKER
-
-       This starts slot creation only.
-       It does not start project discovery.
     ===================================================== */
 
     if (document.readyState === "loading") {

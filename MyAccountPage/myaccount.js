@@ -6,12 +6,11 @@ import {
     REPOSITORY,
     BRANCH,
     ACCOUNT_PATH
-} from "../js/account/account/signup-config.js";
+} from "../js/account/SIgn-Up/signup-config.js";
 
 import {
     requestGitHubToken
-} from "../js/account/account/signup-token-retriever.js";
-
+} from "../js/account/SIgn-Up/signup-token-retriever.js";
 import {
     decryptPassword,
     isEncryptedPassword

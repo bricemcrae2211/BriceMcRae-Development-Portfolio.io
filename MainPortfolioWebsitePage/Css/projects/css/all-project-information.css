@@ -1,3 +1,4 @@
+
 /* =========================================
    SEARCHABLE PROJECT DATA TREE
 ========================================= */
@@ -37,6 +38,11 @@
     font-size: 12px;
 }
 
+
+/* =========================================
+   SEARCH
+========================================= */
+
 #projectInformationSearchContainer {
     margin-bottom: 14px;
 }
@@ -57,10 +63,20 @@
     outline-offset: 2px;
 }
 
+
+/* =========================================
+   PROJECT INFORMATION CONTENT
+========================================= */
+
 #allProjectInformationContent {
     display: grid;
     gap: 10px;
 }
+
+
+/* =========================================
+   PROJECT INFORMATION ENTRY
+========================================= */
 
 .allProjectInformationEntry {
     min-width: 0;
@@ -69,6 +85,11 @@
     background: #171717;
     overflow: hidden;
 }
+
+
+/* =========================================
+   PROJECT INFORMATION SUMMARY
+========================================= */
 
 .allProjectInformationEntry > summary {
     display: flex;
@@ -103,6 +124,11 @@
     font-size: 16px;
 }
 
+
+/* =========================================
+   PROJECT FILENAME
+========================================= */
+
 .projectInformationFilename {
     min-width: 0;
     color: #aaaaaa;
@@ -110,11 +136,21 @@
     overflow-wrap: anywhere;
 }
 
+
+/* =========================================
+   PROJECT PROPERTIES
+========================================= */
+
 .allProjectInformationProperties {
     display: grid;
     gap: 7px;
     padding: 0 15px 15px;
 }
+
+
+/* =========================================
+   INDIVIDUAL PROPERTY
+========================================= */
 
 .informationProperty {
     min-width: 0;
@@ -127,6 +163,11 @@
     overflow-wrap: anywhere;
 }
 
+
+/* =========================================
+   PROPERTY NAME
+========================================= */
+
 .informationPropertyName {
     color: #9dcaff;
     font-weight: 600;
@@ -136,11 +177,21 @@ details.informationProperty > .informationPropertyName {
     cursor: pointer;
 }
 
+
+/* =========================================
+   PROPERTY VALUE
+========================================= */
+
 .informationPropertyValue {
     margin-top: 4px;
     color: #dddddd;
     white-space: pre-wrap;
 }
+
+
+/* =========================================
+   NESTED INFORMATION
+========================================= */
 
 .informationNestedContent {
     display: grid;
@@ -148,7 +199,66 @@ details.informationProperty > .informationPropertyName {
     margin: 8px 0 0 12px;
 }
 
+
+/* =========================================
+   PROJECT DEBUG VISIBILITY
+========================================= */
+
+/* PROJECT STATUS */
+
+#projectStatusPanel[hidden] {
+    display: none !important;
+}
+
+
+/* PROJECT DIAGNOSTICS */
+
+#projectDiagnosticsSection[hidden] {
+    display: none !important;
+}
+
+
+/* ALL PROJECT INFORMATION */
+
+#allProjectInformationSection[hidden] {
+    display: none !important;
+}
+
+
+/* DEBUG OFF */
+
+#projectsSection[data-project-debug="off"]
+#projectStatusPanel,
+
+#projectsSection[data-project-debug="off"]
+#projectDiagnosticsSection,
+
+#projectsSection[data-project-debug="off"]
+#allProjectInformationSection {
+    display: none !important;
+}
+
+
+/* DEBUG ON */
+
+#projectsSection[data-project-debug="on"]
+#projectStatusPanel:not([hidden]),
+
+#projectsSection[data-project-debug="on"]
+#projectDiagnosticsSection:not([hidden]),
+
+#projectsSection[data-project-debug="on"]
+#allProjectInformationSection:not([hidden]) {
+    display: block;
+}
+
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
 @media (max-width: 650px) {
+
     #allProjectInformation {
         padding: 12px;
     }
@@ -160,4 +270,5 @@ details.informationProperty > .informationPropertyName {
     .allProjectInformationProperties {
         padding: 0 11px 11px;
     }
+
 }
