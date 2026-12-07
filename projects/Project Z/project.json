@@ -57,7 +57,7 @@
     "credits": "Project Name: Project Z\nProject Type: 3D Top-Down Sandbox\nCurrent Focus: Player control, world depth, digging, terrain interaction, and optimization\nDevelopment Team: Not specified",
     "additionalInformation": "The concept is inspired by the open-ended sandbox feel of games such as RimWorld, but Project Z is intended to use a 3D world with underground exploration. This is an inspiration for the general sandbox concept, not a claim that Project Z includes the same systems or gameplay.",
     "additionalNotes": "No AI-controlled characters are included in the current concept.\nThe player is directly controlled.\nThe world supports multiple levels of depth.\nThe player can dig downward along the Z axis.\nThe project is focused on optimizing the underlying systems.\nEngine, programming language, team size, dates, and release platforms have not yet been specified.",
-    "projectId": "project_1796629486358_vxmk1xf",
+    "projectId": "project_1796664166353_esc101a",
     "formFields": {
         "projectTitle": "Project Z",
         "shortDescription": "A 3D, top-down sandbox game where the player explores a world with multiple levels of depth, moves across the surface, and digs underground along the Z axis. The project focuses on player-controlled movement, terrain interaction, vertical exploration, and optimization, without AI-controlled characters.",
@@ -119,31 +119,85 @@
         "additionalNotes": "No AI-controlled characters are included in the current concept.\nThe player is directly controlled.\nThe world supports multiple levels of depth.\nThe player can dig downward along the Z axis.\nThe project is focused on optimizing the underlying systems.\nEngine, programming language, team size, dates, and release platforms have not yet been specified."
     },
     "projectImages": {
-        "cover": "",
-        "coverURL": "",
+        "cover": "images/cover images/cover_1.png",
+        "coverURL": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/images/cover%20images/cover_1.png",
         "screenshots": [],
-        "allImages": [],
-        "total": 0,
+        "allImages": [
+            {
+                "index": 1,
+                "name": "BIvEO5.png",
+                "path": "images/cover images/cover_1.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/images/cover%20images/cover_1.png",
+                "size": 196895,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "total": 1,
         "totalScreenshots": 0
     },
-    "projectDownloads": [],
+    "projectDownloads": [
+        {
+            "name": "BIvEO5.png",
+            "path": "downloads/BIvEO5.png",
+            "size": 196895,
+            "type": "image/png"
+        }
+    ],
     "projectDownloadLinks": [],
     "exportedFiles": {
-        "images": [],
-        "videos": [],
-        "downloads": []
+        "images": [
+            {
+                "index": 1,
+                "name": "BIvEO5.png",
+                "path": "images/cover images/cover_1.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/images/cover%20images/cover_1.png",
+                "size": 196895,
+                "type": "image/png",
+                "sha": "",
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "videos": [
+            {
+                "index": 1,
+                "name": "qable-sample-1080p-10s.webm",
+                "path": "videos/mainVideo/qable-sample-1080p-10s.webm",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/videos/mainVideo/qable-sample-1080p-10s.webm",
+                "size": 3079403,
+                "type": "video/webm",
+                "videoTag": "",
+                "videoCategory": "mainVideo",
+                "sourceKey": "",
+                "isMainVideo": true,
+                "isAdditional": false,
+                "uploadStatus": "UPLOADED"
+            }
+        ],
+        "downloads": [
+            {
+                "index": 1,
+                "name": "BIvEO5.png",
+                "path": "downloads/BIvEO5.png",
+                "url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/downloads/BIvEO5.png",
+                "size": 196895,
+                "type": "image/png",
+                "uploadStatus": "UPLOADED"
+            }
+        ]
     },
     "exportTotals": {
-        "images": 0,
-        "videos": 0,
-        "downloads": 0,
-        "total": 0
+        "images": 1,
+        "videos": 1,
+        "downloads": 1,
+        "total": 3
     },
     "exportFormat": "GitHub Project Folder",
-    "exportedAt": "2026-12-07T07:44:46.358Z",
+    "exportedAt": "2026-12-07T17:22:46.353Z",
     "saveReport": {
         "status": "IN PROGRESS",
-        "startedAt": "2026-12-07T07:44:46.240Z",
+        "startedAt": "2026-12-07T17:22:37.355Z",
         "completedAt": null,
         "project": "Project Z",
         "projectJSON": {
@@ -153,20 +207,51 @@
             "error": ""
         },
         "totals": {
-            "imagesFound": 0,
-            "imagesUploaded": 0,
-            "videosFound": 0,
-            "videosUploaded": 0,
-            "downloadsFound": 0,
-            "downloadsUploaded": 0,
+            "imagesFound": 1,
+            "imagesUploaded": 1,
+            "videosFound": 1,
+            "videosUploaded": 1,
+            "downloadsFound": 1,
+            "downloadsUploaded": 1,
             "skipped": 0,
             "failed": 0,
-            "imagesCollected": 0,
+            "imagesCollected": 1,
             "missingImages": 0,
             "imagesSaved": 0,
             "imagePlaceholders": 0
         },
-        "uploaded": [],
+        "uploaded": [
+            {
+                "type": "IMAGE",
+                "name": "BIvEO5.png",
+                "path": "images/cover images/cover_1.png",
+                "fullPath": "projects/Project Z/images/cover images/cover_1.png",
+                "size": 196895,
+                "sizeMB": 0.19,
+                "mimeType": "image/png",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/images/cover%20images/cover_1.png"
+            },
+            {
+                "type": "VIDEO",
+                "name": "qable-sample-1080p-10s.webm",
+                "path": "videos/mainVideo/qable-sample-1080p-10s.webm",
+                "fullPath": "projects/Project Z/videos/mainVideo/qable-sample-1080p-10s.webm",
+                "size": 3079403,
+                "sizeMB": 2.94,
+                "mimeType": "video/webm",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/videos/mainVideo/qable-sample-1080p-10s.webm"
+            },
+            {
+                "type": "DOWNLOAD / ARCHIVE",
+                "name": "BIvEO5.png",
+                "path": "downloads/BIvEO5.png",
+                "fullPath": "projects/Project Z/downloads/BIvEO5.png",
+                "size": 196895,
+                "sizeMB": 0.19,
+                "mimeType": "image/png",
+                "html_url": "https://github.com/bricemcrae2211/BriceMcRae-Development-Portfolio.io/blob/main/projects/Project%20Z/downloads/BIvEO5.png"
+            }
+        ],
         "skipped": [],
         "failed": [],
         "warnings": []
