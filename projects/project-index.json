@@ -1,3 +1,11 @@
 {
-    "projects": []
+    "projects": [
+        {
+            "name": "AnchorBound",
+            "folder": "AnchorBound/",
+            "jsonFiles": [
+                "project.json"
+            ]
+        }
+    ]
 }
